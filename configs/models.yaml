@@ -1,0 +1,72 @@
+# Neural network architecture configuration for all 7 modality experts and fusion core
+
+unified_latent_dim: 128
+num_classes: 2
+num_subtypes: 6
+supported_vision_backbones: ["lightweight", "efficientnet", "resnet", "convnext", "densenet", "mobilenet", "vit"]
+
+experts:
+  mammography:
+    architecture: "LightweightVisionClassifier"
+    backbone: "lightweight"
+    in_channels: 1
+    d_embed: 128
+    classifier_hidden_dim: 64
+    dropout: 0.15
+  ultrasound:
+    architecture: "LightweightVisionClassifier"
+    backbone: "lightweight"
+    in_channels: 1
+    d_embed: 128
+    classifier_hidden_dim: 64
+    dropout: 0.15
+  histopathology:
+    architecture: "LightweightVisionClassifier"
+    backbone: "lightweight"
+    in_channels: 3
+    d_embed: 128
+    classifier_hidden_dim: 64
+    dropout: 0.15
+  mri:
+    architecture: "LightweightVisionClassifier"
+    backbone: "lightweight"
+    in_channels: 1
+    d_embed: 128
+    classifier_hidden_dim: 64
+    dropout: 0.15
+  clinical:
+    architecture: "ClinicalDiagnosticMLP"
+    in_features: 30
+    hidden_dims: [128, 64, 32]
+    d_embed: 128
+    dropout: 0.15
+  ehr:
+    architecture: "EHRExpertMLP"
+    in_features: 33
+    d_embed: 128
+    dropout: 0.15
+  genomic:
+    architecture: "GenomicExpertNetwork"
+    in_features: 54675
+    bottleneck_dim: 256
+    residual_dim: 128
+    latent_dim: 128
+    classifier_hidden_dim: 64
+    dropout: 0.30
+
+fusion:
+  architecture: "BreastCancerMultimodalFusionNetwork"
+  num_modalities: 7
+  d_embed: 128
+  num_heads: 4
+  num_layers: 2
+  d_ff: 256
+  dropout: 0.15
+  subtype_aux_weight: 0.20
+
+lightweight_multimodal:
+  architecture: "LightweightMultimodalNet"
+  d_embed: 128
+  num_heads: 4
+  dropout: 0.10
+  genomic_in_features: 331

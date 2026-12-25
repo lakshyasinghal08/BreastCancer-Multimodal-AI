@@ -1,0 +1,22 @@
+{
+  "track": "Part A (TCGA Unimodal CV Baseline)",
+  "model_id": "tcga_ehr_33",
+  "display_name": "TCGA EHR-33 (Patient T-Stage)",
+  "cohort": "TCGA-BRCA (n=47)",
+  "n_eval": 47,
+  "evaluation_protocol": "5-Fold Patient-Disjoint CV (T1 vs T2+)",
+  "accuracy": 0.7021,
+  "balanced_accuracy": 0.6992,
+  "precision": 0.7692,
+  "recall_sensitivity": 0.7143,
+  "specificity": 0.6842,
+  "f1_score": 0.7407,
+  "roc_auc": 0.7331,
+  "pr_auc": 0.7516,
+  "cv_roc_auc_mean_sd": "0.7194 \u00b1 0.1719",
+  "brier_score": 0.2131,
+  "ece": 0.1374,
+  "total_parameters": 23170,
+  "weight_memory_mb": 0.088,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\tcga_ehr_33\\best_model.pt"
+}

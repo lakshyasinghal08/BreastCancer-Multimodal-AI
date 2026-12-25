@@ -1,0 +1,142 @@
+{
+  "modality": "histopathology",
+  "architecture": "HistopathologyClassifier",
+  "in_features_or_shape": [
+    224,
+    224
+  ],
+  "total_parameters": 153650,
+  "weight_memory_mb": 0.586,
+  "train_samples": 2568,
+  "val_samples": 544,
+  "test_samples": 544,
+  "best_epoch": 6,
+  "epochs_completed": 7,
+  "best_train_loss": 0.3475,
+  "best_val_loss": 0.4699,
+  "best_val_roc_auc": 0.8997,
+  "sample_metrics": {
+    "accuracy": 0.8069852941176471,
+    "balanced_accuracy": 0.806985294117647,
+    "precision": 0.7992831541218638,
+    "recall": 0.8198529411764706,
+    "sensitivity": 0.8198529411764706,
+    "specificity": 0.7941176470588235,
+    "npv": 0.8150943396226416,
+    "f1_score": 0.8094373865698731,
+    "mcc": 0.614174007291777,
+    "cohen_kappa": 0.6139705882352942,
+    "roc_auc": 0.8837991998269896,
+    "pr_auc": 0.8798972666892446,
+    "brier_score": 0.1400394720654239,
+    "log_loss": 0.44702270618221973,
+    "confusion_matrix": [
+      [
+        216,
+        56
+      ],
+      [
+        49,
+        223
+      ]
+    ],
+    "tp": 223,
+    "tn": 216,
+    "fp": 56,
+    "fn": 49,
+    "test_loss": 0.48032894399431014,
+    "sample_count": 544,
+    "patient_count": 34
+  },
+  "patient_metrics": {
+    "accuracy": 0.5882352941176471,
+    "balanced_accuracy": 0.29411764705882354,
+    "precision": 1.0,
+    "recall": 0.5882352941176471,
+    "sensitivity": 0.5882352941176471,
+    "specificity": 0.0,
+    "npv": 0.0,
+    "f1_score": 0.7407407407407407,
+    "mcc": 0.0,
+    "cohen_kappa": 0.0,
+    "roc_auc": 0.5,
+    "pr_auc": 1.0,
+    "brier_score": 0.2528888213781939,
+    "log_loss": 0.7014686596262799,
+    "confusion_matrix": [
+      [
+        0,
+        0
+      ],
+      [
+        14,
+        20
+      ]
+    ],
+    "tp": 20,
+    "tn": 0,
+    "fp": 0,
+    "fn": 14
+  },
+  "error_analysis": {
+    "total_test_samples": 544,
+    "misclassified_count": 105,
+    "error_rate_pct": 19.3,
+    "false_positives": 56,
+    "false_negatives": 49,
+    "test_positive_count": 272,
+    "test_negative_count": 272,
+    "imbalance_ratio_pos_to_neg": 1.0,
+    "top_failure_cases": [
+      {
+        "sample_id": "HISTO_SMP_10253_1_485",
+        "patient_id": "HISTO_10253",
+        "subtype_label": "idc_1",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.012366005219519138,
+        "abs_error": 0.9876339947804809
+      },
+      {
+        "sample_id": "HISTO_SMP_10253_1_488",
+        "patient_id": "HISTO_10253",
+        "subtype_label": "idc_1",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.022543171420693398,
+        "abs_error": 0.9774568285793066
+      },
+      {
+        "sample_id": "HISTO_SMP_12898_0_92553",
+        "patient_id": "HISTO_12898",
+        "subtype_label": "idc_0",
+        "y_true": 0,
+        "y_pred": 1,
+        "prob_pos": 0.9703972935676575,
+        "abs_error": 0.9703972935676575
+      },
+      {
+        "sample_id": "HISTO_SMP_13916_1_144095",
+        "patient_id": "HISTO_13916",
+        "subtype_label": "idc_1",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.031227275729179382,
+        "abs_error": 0.9687727242708206
+      },
+      {
+        "sample_id": "HISTO_SMP_12883_1_83313",
+        "patient_id": "HISTO_12883",
+        "subtype_label": "idc_1",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.03140733391046524,
+        "abs_error": 0.9685926660895348
+      }
+    ]
+  },
+  "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\histopathology\\best_model.pt",
+  "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\histopathology\\final_model.pt",
+  "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\histopathology\\test_predictions.parquet",
+  "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\histopathology\\misclassified_samples.csv"
+}

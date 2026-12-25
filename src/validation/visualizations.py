@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
+from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 
 logger = logging.getLogger("BreastCancer-Multimodal-AI")
@@ -22,7 +23,7 @@ plt.rcParams["axes.edgecolor"] = "#333333"
 plt.rcParams["axes.linewidth"] = 0.8
 
 
-def save_multiformat(fig: plt.Figure, base_name: str, figures_dir: Path) -> List[Path]:
+def save_multiformat(fig: Figure, base_name: str, figures_dir: Path) -> List[Path]:
     """Saves a matplotlib figure in PNG (300 DPI), SVG, and PDF formats."""
     figures_dir.mkdir(parents=True, exist_ok=True)
     paths = []

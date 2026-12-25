@@ -1,0 +1,23 @@
+{
+  "track": "Part B (Dual-Modal 5-Fold CV)",
+  "model_id": "mri_histopathology",
+  "display_name": "Dual: MRI + Histopathology (SVS)",
+  "cohort": "TCGA-BRCA Paired (n=115)",
+  "n_eval": 115,
+  "evaluation_protocol": "5-Fold Patient-Disjoint CV (T1 vs T2+)",
+  "accuracy": 0.6,
+  "balanced_accuracy": 0.5895,
+  "precision": 0.6667,
+  "recall_sensitivity": 0.6471,
+  "specificity": 0.5319,
+  "f1_score": 0.6567,
+  "roc_auc": 0.627,
+  "pr_auc": 0.6949,
+  "cv_roc_auc_mean_sd": "0.6432 \u00b1 0.0807",
+  "cv_f1_mean_sd": "0.6316 \u00b1 0.1686",
+  "brier_score": 0.2553,
+  "ece": 0.1792,
+  "total_parameters": 325003,
+  "weight_memory_mb": 1.24,
+  "checkpoint_path": "outputs\\final_experiments\\dual_modal\\mri_histopathology\\best_model.pt"
+}

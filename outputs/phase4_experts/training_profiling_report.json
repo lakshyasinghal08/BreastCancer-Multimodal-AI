@@ -1,0 +1,57 @@
+{
+  "generated_at": "2026-12-13T00:07:34.562304",
+  "cpu_percent": 77.4,
+  "ram_used_gb": 6.79,
+  "ram_total_gb": 7.65,
+  "experts": {
+    "mammography": {
+      "modality": "mammography",
+      "batch_size": 8,
+      "inference_ms_per_batch": 178.6251,
+      "explainability_hook_attached": true,
+      "activation_hook_captured": true
+    },
+    "ultrasound": {
+      "modality": "ultrasound",
+      "batch_size": 8,
+      "inference_ms_per_batch": 324.3439,
+      "explainability_hook_attached": true,
+      "activation_hook_captured": true
+    },
+    "histopathology": {
+      "modality": "histopathology",
+      "batch_size": 8,
+      "inference_ms_per_batch": 112.5963,
+      "explainability_hook_attached": true,
+      "activation_hook_captured": true
+    },
+    "mri": {
+      "modality": "mri",
+      "batch_size": 8,
+      "inference_ms_per_batch": 288.3457,
+      "explainability_hook_attached": true,
+      "activation_hook_captured": true
+    },
+    "clinical": {
+      "modality": "clinical",
+      "batch_size": 8,
+      "inference_ms_per_batch": 1.4526,
+      "explainability_hook_attached": false,
+      "activation_hook_captured": false
+    },
+    "ehr": {
+      "modality": "ehr",
+      "batch_size": 8,
+      "inference_ms_per_batch": 1.3802,
+      "explainability_hook_attached": false,
+      "activation_hook_captured": false
+    },
+    "genomic": {
+      "modality": "genomic",
+      "batch_size": 8,
+      "inference_ms_per_batch": 12.2557,
+      "explainability_hook_attached": false,
+      "activation_hook_captured": false
+    }
+  }
+}

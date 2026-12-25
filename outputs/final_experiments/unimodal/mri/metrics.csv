@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part A (Unimodal Screening / Benchmark),mri,TCGA Breast MRI (Slices),mri,288,Held-Out Patient-Disjoint Test Split,0.5556,0.4896,0.66,0.6875,0.2917,0.6735,0.4808,0.6436,0.3054,0.248,153362,0.585,outputs\final_experiments\unimodal\mri\best_model.pt

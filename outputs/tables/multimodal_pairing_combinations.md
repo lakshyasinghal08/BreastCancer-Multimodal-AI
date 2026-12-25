@@ -1,0 +1,15 @@
+|   modality_count | combination_label              | availability_mask   |   patient_count |   train_patients |   val_patients |   test_patients |   percentage | status                                  |
+|-----------------:|:-------------------------------|:--------------------|----------------:|-----------------:|---------------:|----------------:|-------------:|:----------------------------------------|
+|                1 | ultrasound                     | [0 1 0 0 0 0 0]     |             780 |              546 |            118 |             116 |      28.8996 | genuine_real_overlap                    |
+|                1 | clinical                       | [0 0 0 0 1 0 0]     |             569 |              398 |             86 |              85 |      21.0819 | genuine_real_overlap                    |
+|                1 | mammography                    | [1 0 0 0 0 0 0]     |             561 |              392 |             84 |              85 |      20.7855 | genuine_real_overlap                    |
+|                1 | ehr                            | [0 0 0 0 0 1 0]     |             287 |              201 |             43 |              43 |      10.6336 | genuine_real_overlap                    |
+|                1 | histopathology                 | [0 0 1 0 0 0 0]     |             229 |              161 |             34 |              34 |       8.4846 | genuine_real_overlap                    |
+|                1 | genomic                        | [0 0 0 0 0 0 1]     |             151 |              106 |             21 |              24 |       5.5947 | genuine_real_overlap                    |
+|                2 | mri+genomic                    | [0 0 0 1 0 0 1]     |               1 |                1 |              0 |               0 |       0.0371 | genuine_real_overlap                    |
+|                3 | histopathology+mri+genomic     | [0 0 1 1 0 0 1]     |              74 |               52 |             11 |              11 |       2.7418 | genuine_real_overlap                    |
+|                3 | mri+ehr+genomic                | [0 0 0 1 0 1 1]     |               6 |                4 |              2 |               0 |       0.2223 | genuine_real_overlap                    |
+|                4 | histopathology+mri+ehr+genomic | [0 0 1 1 0 1 1]     |              41 |               29 |              5 |               7 |       1.5191 | genuine_real_overlap                    |
+|                5 | none_available_for_k_5         | none                |               0 |                0 |              0 |               0 |       0      | no_genuine_cross_cohort_patient_linkage |
+|                6 | none_available_for_k_6         | none                |               0 |                0 |              0 |               0 |       0      | no_genuine_cross_cohort_patient_linkage |
+|                7 | none_available_for_k_7         | none                |               0 |                0 |              0 |               0 |       0      | no_genuine_cross_cohort_patient_linkage |

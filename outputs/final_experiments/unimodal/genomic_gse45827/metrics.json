@@ -1,0 +1,21 @@
+{
+  "track": "Part A (Unimodal Screening / Benchmark)",
+  "model_id": "genomic_gse45827",
+  "display_name": "Genomic GSE45827",
+  "cohort": "genomic",
+  "n_eval": 22,
+  "evaluation_protocol": "Held-Out Patient-Disjoint Test Split",
+  "accuracy": 0.8636,
+  "balanced_accuracy": 0.9286,
+  "precision": 1.0,
+  "recall_sensitivity": 0.8571,
+  "specificity": 1.0,
+  "f1_score": 0.9231,
+  "roc_auc": 1.0,
+  "pr_auc": 1.0,
+  "brier_score": 0.1481,
+  "ece": 0.3562,
+  "total_parameters": 14114568,
+  "weight_memory_mb": 53.843,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\genomic_gse45827\\best_model.pt"
+}

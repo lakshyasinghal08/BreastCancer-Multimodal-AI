@@ -1,0 +1,21 @@
+{
+  "filepath": "checkpoint_epoch_003.pt",
+  "sha256": "2c57cd8e37f1fac5ceaf85a0fc7a167d1de6c884db781c23e982457f91d3c9f9",
+  "epoch": 3,
+  "global_step": 123,
+  "metrics": {
+    "loss": 0.5244385368294187,
+    "accuracy": 0.7886029411764706,
+    "balanced_accuracy": 0.7886029411764706,
+    "precision": 0.7507987220447284,
+    "recall": 0.8639705882352942,
+    "sensitivity": 0.8639705882352942,
+    "specificity": 0.7132352941176471,
+    "f1_score": 0.8034188034188035,
+    "roc_auc": 0.8762029628027682,
+    "pr_auc": 0.8536087759074047,
+    "mcc": 0.5838771690863415,
+    "brier_score": 0.14822138173200958
+  },
+  "timestamp": "2026-12-12T18:15:49.735922"
+}

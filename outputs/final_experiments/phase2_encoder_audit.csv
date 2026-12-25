@@ -1,0 +1,12 @@
+encoder_name,modality,cohort,in_spec,embed_dim,total_parameters,weight_memory_mb,gse45827_instantiated,n_cached,tensor_shape,nan_count,inf_count,status,cache_file
+MammographyClassifier,mammography,CBIS-DDSM,224x224x1,128,153362,0.585,False,561,"(561, 128)",0,0,VERIFIED,outputs\final_experiments\phase2_embeddings\mammography_embeddings.pt
+UltrasoundClassifier,ultrasound,Dataset_BUSI_with_GT,224x224x1,128,153362,0.585,False,780,"(780, 128)",0,0,VERIFIED,outputs\final_experiments\phase2_embeddings\ultrasound_embeddings.pt
+HistopathologyClassifier,histopathology,Histopathology,224x224x3,128,153650,0.586,False,229,"(229, 128)",0,0,VERIFIED,outputs\final_experiments\phase2_embeddings\histopathology_idc_embeddings.pt
+ClinicalDiagnosticMLP,clinical,WBCD,30 features,128,43490,0.166,False,569,"(569, 128)",0,0,VERIFIED,outputs\final_experiments\phase2_embeddings\clinical_wbcd_embeddings.pt
+EHRExpertMLP(in_features=33),ehr,EHR_BRCA,33 features,128,63618,0.243,False,321,"(321, 128)",0,0,VERIFIED,outputs\final_experiments\phase2_embeddings\ehr_brca_embeddings.pt
+GenomicExpertNetwork(54675) [Unimodal Isolated],genomic,GSE45827,54675 probes,128,14114568,53.843,True,137,"(137, 128)",0,0,VERIFIED,outputs\final_experiments\phase2_embeddings\genomic_gse45827_embeddings.pt
+MRIClassifier [TCGA Detached],mri,TCGA-BRCA-122,224x224x1 (16-slice mean),128,153362,0.585,False,122,"(122, 128)",0,0,VERIFIED,outputs\final_experiments\phase2_embeddings\tcga_mri_embeddings.pt
+HistopathologyClassifier [TCGA Detached],histopathology,TCGA-BRCA-115,224x224x3 (16-tile mean),128,153650,0.586,False,115,"(122, 128)",0,0,VERIFIED,outputs\final_experiments\phase2_embeddings\tcga_svs_embeddings.pt
+GenomicMicroarrayEncoder(331) [TCGA Detached],rna_cnv,TCGA-BRCA-122 (Fold 0-4),331 features (train z-score),128,59520,0.227,False,122,"(122, 128) x 5 folds",0,0,VERIFIED,outputs/final_experiments/phase2_embeddings/tcga_fold_0..4_embeddings.pt
+GenomicMicroarrayEncoder(16) [Fold-PCA16 Detached],rna_cnv_pca16,TCGA-BRCA-122 (Fold 0-4),16 PCA comps (train SVD),128,19200,0.073,False,122,"(122, 128) x 5 folds",0,0,VERIFIED,outputs/final_experiments/phase2_embeddings/tcga_fold_0..4_embeddings.pt
+TCGAEHREncoder(32) [TCGA Detached],ehr,TCGA-BRCA-47 (Fold 0-4),Fold train-fit EHR (~32 cols),128,15040,0.057,False,47,"(122, 128) x 5 folds",0,0,VERIFIED,outputs/final_experiments/phase2_embeddings/tcga_fold_0..4_embeddings.pt

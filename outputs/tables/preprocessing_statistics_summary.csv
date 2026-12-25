@@ -1,0 +1,8 @@
+modality,data_kind,tensor_shape,feature_count,valid_samples,train_samples,patient_count,label_0_count,label_1_count,global_mean,global_std,global_min,global_max,probed_tensors
+clinical,tabular_or_genomic,[30],30,569,398,569,357,212,0.01276,1.018081,-2.980875,14.979714,
+ehr,tabular_or_genomic,[33],33,321,225,334,255,66,0.214155,0.567933,-3.892675,3.982902,
+genomic,tabular_or_genomic,[54675],54675,151,106,151,7,130,0.000488,1.011518,-29.621817,44.196045,
+mammography,image_2d,"[1, 224, 224]",50176,881,613,561,519,362,-0.722654,0.473593,-1.0,1.0,24.0
+ultrasound,image_2d,"[1, 224, 224]",50176,780,546,780,570,210,-0.361425,0.499879,-1.0,1.0,24.0
+mri,image_2d,"[1, 224, 224]",50176,173487,129480,122,0,173487,-0.792142,0.286767,-1.0,0.960784,24.0
+histopathology,image_2d,"[3, 224, 224]",150528,301627,208841,344,159128,142499,0.838348,0.851914,-1.773109,2.605142,24.0

@@ -1,0 +1,68 @@
+{
+  "experiment_id": "phase4_unimodal_clinical",
+  "run_uuid": "fb7515e0-7a4c-4af1-9720-04d6504f1dfe",
+  "started_at": "2026-12-25T23:03:03.782346",
+  "git_commit_hash": "1183320111dbc81d05818ca8a6957f47b699ab7d",
+  "dataset_version": "7f2a3a159e199e33",
+  "random_seed": 42,
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.9",
+  "torch": "2.14.1+cpu",
+  "completed_at": "2026-12-25T23:03:04.134043",
+  "duration_sec": 0.35,
+  "hardware_summary": {
+    "cpu_percent": 66.7,
+    "ram_used_gb": 6.82,
+    "ram_total_gb": 7.65,
+    "disk_free_gb": 60.47,
+    "cuda_available": false,
+    "cuda_device_name": "N/A"
+  },
+  "software_versions": {
+    "python": "3.13.9",
+    "torch": "2.14.1+cpu",
+    "numpy": "2.5.1",
+    "pandas": "3.0.6"
+  },
+  "hyperparameters": {
+    "modality": "clinical",
+    "architecture": "ClinicalDiagnosticMLP",
+    "backbone": "lightweight",
+    "in_features": 30,
+    "encoder_metadata": {
+      "encoder_name": "clinical_wbcd",
+      "numeric_feature_count": 30,
+      "categorical_feature_columns": [],
+      "categorical_vocab_sizes": {},
+      "output_dim": 30,
+      "add_missing_indicators": false,
+      "apply_log2p1": false,
+      "variance_threshold": 0.0
+    },
+    "model_spec": {
+      "architecture": "ClinicalDiagnosticMLP",
+      "in_features": 30,
+      "hidden_dims": [
+        128,
+        64,
+        32
+      ],
+      "d_embed": 128,
+      "dropout": 0.15
+    },
+    "training_spec": {
+      "epochs": 2,
+      "lr": 0.001,
+      "batch_size": 32,
+      "patience": 8,
+      "monitor_metric": "roc_auc"
+    },
+    "random_seed": 42
+  },
+  "summary_metrics": {
+    "best_epoch": 2,
+    "epochs_completed": 2,
+    "best_roc_auc": 0.9989939637826962
+  },
+  "event_count": 2
+}

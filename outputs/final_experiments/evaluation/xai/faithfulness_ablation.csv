@@ -1,0 +1,3 @@
+perturbation,n_eligible,mean_abs_delta_p,std_abs_delta_p,median_abs_delta_p,decision_flip_rate_pct,faithful_gating_verified
+mask_highest_weighted_modality (w_max),122,0.304865,0.294894,0.206616,36.07,True
+mask_lowest_weighted_modality (w_min),122,0.01148,0.023583,0.003,0.82,True

@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-13T00:09:38.304586",
+  "figures": {
+    "fig01_unimodal_learning_curves": {
+      "png": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig01_unimodal_learning_curves.png",
+      "svg": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig01_unimodal_learning_curves.svg",
+      "pdf": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig01_unimodal_learning_curves.pdf"
+    },
+    "fig02_unimodal_roc_and_pr_curves": {
+      "png": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig02_unimodal_roc_and_pr_curves.png",
+      "svg": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig02_unimodal_roc_and_pr_curves.svg",
+      "pdf": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig02_unimodal_roc_and_pr_curves.pdf"
+    },
+    "fig03_unimodal_confusion_matrices": {
+      "png": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig03_unimodal_confusion_matrices.png",
+      "svg": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig03_unimodal_confusion_matrices.svg",
+      "pdf": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig03_unimodal_confusion_matrices.pdf"
+    },
+    "fig04_cross_validation_and_comparison": {
+      "png": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig04_cross_validation_and_comparison.png",
+      "svg": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig04_cross_validation_and_comparison.svg",
+      "pdf": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig04_cross_validation_and_comparison.pdf"
+    },
+    "fig05_phase4_training_dashboard": {
+      "png": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig05_phase4_training_dashboard.png",
+      "svg": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig05_phase4_training_dashboard.svg",
+      "pdf": "D:\\BreastCancer-Multimodal-AI\\outputs\\figures\\phase4_experts\\fig05_phase4_training_dashboard.pdf"
+    }
+  }
+}

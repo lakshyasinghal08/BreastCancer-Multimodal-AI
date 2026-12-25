@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,cv_roc_auc_mean_sd,cv_f1_mean_sd,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part B (Dual-Modal 5-Fold CV),rna_cnv_ehr,Dual: RNA_CNV (331) + EHR (33),TCGA-BRCA Paired (n=47),47,5-Fold Patient-Disjoint CV (T1 vs T2+),0.6383,0.6118,0.6774,0.75,0.4737,0.7119,0.6147,0.6376,0.6556 ± 0.1091,0.6977 ± 0.1490,0.3269,0.3382,399179,1.523,outputs\final_experiments\dual_modal\rna_cnv_ehr\best_model.pt

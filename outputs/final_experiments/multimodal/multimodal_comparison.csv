@@ -1,0 +1,4 @@
+arch,model,rna_representation,rna_in_features,cv_roc_auc_mean,cv_roc_auc_sd,cv_f1_mean,cv_f1_sd,cv_acc_mean,cv_acc_sd,oof_roc_auc,oof_roc_auc_95ci,oof_pr_auc,oof_accuracy,oof_f1,oof_ece_raw,oof_ece_temp_scaled,oof_brier_raw,oof_brier_temp_scaled,total_parameters,weight_memory_mb
+concat,"Exp 2: ConcatFusionNet (Zero-Pad, No Dropout)",pca_16,16,0.5007,0.1731,0.5803,0.1607,0.5104,0.1599,0.4461,"[0.3387, 0.5492]",0.5619,0.5082,0.5833,0.4853,0.1734,0.4783,0.2723,157442,0.601
+late_fusion,Exp 3: LateFusionEnsemble (Active Expert Avg),pca_16,16,0.5235,0.1091,0.5608,0.119,0.4843,0.1202,0.5031,"[0.3941, 0.6065]",0.5872,0.4836,0.5655,0.2666,0.1209,0.322,0.2551,93454,0.356
+proposed_7mod,Exp 4: Proposed Unified 7-Mod Masked Attn + Dropout,pca_16,16,0.5701,0.1027,0.6454,0.0863,0.5648,0.1252,0.5286,"[0.4204, 0.6329]",0.6426,0.5656,0.6443,0.3408,0.125,0.3723,0.2615,85638,0.327

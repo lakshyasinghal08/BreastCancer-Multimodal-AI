@@ -1,0 +1,98 @@
+{
+  "generated_at": "2026-12-11T22:09:03.523299",
+  "seed": 42,
+  "fit_scope": "train_split_only",
+  "image_targets": {
+    "mammography": {
+      "size": [
+        224,
+        224
+      ],
+      "channels": 1,
+      "normalization": "zero_one_centered"
+    },
+    "ultrasound": {
+      "size": [
+        224,
+        224
+      ],
+      "channels": 1,
+      "normalization": "zero_one_centered"
+    },
+    "histopathology": {
+      "size": [
+        224,
+        224
+      ],
+      "channels": 3,
+      "normalization": "imagenet",
+      "imagenet_mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "imagenet_std": [
+        0.229,
+        0.224,
+        0.225
+      ]
+    },
+    "mri": {
+      "size": [
+        224,
+        224
+      ],
+      "channels": 1,
+      "normalization": "zero_one_centered"
+    }
+  },
+  "tabular_encoders": {
+    "clinical": {
+      "encoder_name": "clinical_wbcd",
+      "numeric_feature_count": 30,
+      "categorical_feature_columns": [],
+      "categorical_vocab_sizes": {},
+      "output_dim": 30,
+      "add_missing_indicators": false,
+      "apply_log2p1": false,
+      "variance_threshold": 0.0
+    },
+    "ehr": {
+      "encoder_name": "ehr_brca",
+      "numeric_feature_count": 5,
+      "categorical_feature_columns": [
+        "Gender",
+        "Tumour_Stage",
+        "Histology",
+        "ER status",
+        "PR status",
+        "HER2 status",
+        "Surgery_type"
+      ],
+      "categorical_vocab_sizes": {
+        "Gender": 3,
+        "Tumour_Stage": 4,
+        "Histology": 4,
+        "ER status": 2,
+        "PR status": 2,
+        "HER2 status": 3,
+        "Surgery_type": 5
+      },
+      "output_dim": 33,
+      "add_missing_indicators": true,
+      "apply_log2p1": false,
+      "variance_threshold": 0.0
+    },
+    "genomic": {
+      "encoder_name": "genomic_gse45827",
+      "numeric_feature_count": 54675,
+      "categorical_feature_columns": [],
+      "categorical_vocab_sizes": {},
+      "output_dim": 54675,
+      "add_missing_indicators": false,
+      "apply_log2p1": false,
+      "variance_threshold": 0.0
+    }
+  },
+  "augmentation_applied": false
+}

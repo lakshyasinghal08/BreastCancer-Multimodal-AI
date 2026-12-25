@@ -1,0 +1,21 @@
+{
+  "track": "Part A (Unimodal Screening / Benchmark)",
+  "model_id": "clinical_wbcd",
+  "display_name": "Clinical WBCD",
+  "cohort": "clinical",
+  "n_eval": 85,
+  "evaluation_protocol": "Held-Out Patient-Disjoint Test Split",
+  "accuracy": 0.9412,
+  "balanced_accuracy": 0.9466,
+  "precision": 0.8857,
+  "recall_sensitivity": 0.9688,
+  "specificity": 0.9245,
+  "f1_score": 0.9254,
+  "roc_auc": 0.9882,
+  "pr_auc": 0.9872,
+  "brier_score": 0.041,
+  "ece": 0.0647,
+  "total_parameters": 43490,
+  "weight_memory_mb": 0.166,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\clinical_wbcd\\best_model.pt"
+}

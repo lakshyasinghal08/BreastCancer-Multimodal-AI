@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,cv_roc_auc_mean_sd,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part A (TCGA Unimodal CV Baseline),tcga_rna_cnv_331,TCGA RNA_CNV-331 (Patient T-Stage),TCGA-BRCA (n=122),122,5-Fold Patient-Disjoint CV (T1 vs T2+),0.5574,0.5517,0.6364,0.5833,0.52,0.6087,0.4825,0.559,0.5125 ± 0.1483,0.3591,0.3014,68034,0.26,outputs\final_experiments\unimodal\tcga_rna_cnv_331\best_model.pt

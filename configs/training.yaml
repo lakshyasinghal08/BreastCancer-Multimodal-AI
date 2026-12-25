@@ -1,0 +1,113 @@
+# Training, optimization, scheduler, mixed precision, and checkpointing configuration
+
+training:
+  epochs: 20
+  batch_size: 32
+  gradient_accumulation_steps: 1
+  gradient_clip_max_norm: 1.0
+  weight_init_scheme: "composite"
+
+loss:
+  loss_type: "label_smoothing"  # Options: label_smoothing, focal, class_balanced, weighted_bce, cross_entropy
+  smoothing: 0.05
+  focal_alpha: 0.25
+  focal_gamma: 2.0
+
+optimizer:
+  optimizer_type: "AdamW"
+  lr: 0.0005
+  weight_decay: 0.0001
+  betas: [0.9, 0.999]
+  eps: 0.00000001
+  use_param_groups: true
+  encoder_lr_ratio: 0.5
+  head_lr_ratio: 1.5
+  no_decay_bias_norm: true
+
+scheduler:
+  scheduler_type: "warmup_cosine"  # Options: warmup_cosine, CosineAnnealingLR, ReduceLROnPlateau, OneCycleLR, StepLR
+  warmup_steps: 2
+  total_steps: 20
+  min_lr: 0.000001
+
+mixed_precision:
+  enabled: true
+
+ema:
+  enabled: true
+  decay: 0.999
+
+early_stopping:
+  enabled: true
+  patience: 7
+  min_delta: 0.0001
+  mode: "max"
+  metric_name: "roc_auc"
+
+checkpoints:
+  experiment_name: "multimodal_fusion"
+  verify_checksum: true
+  weights_only: true
+
+unimodal_training:
+  checkpoints_root: "outputs/checkpoints/phase3"
+  outputs_root: "outputs/phase3"
+  phase4_outputs_root: "outputs/phase4_experts"
+  scheduler_type: "CosineAnnealingLR"
+  use_class_weights: true
+  use_ema: true
+  use_tensorboard: true
+  gradient_accumulation_steps: 1
+  cross_validation_folds: 5
+  export_torchscript: true
+  export_onnx: true
+  export_tolerance: 0.0001
+  resume: false
+  modalities:
+    clinical:
+      epochs: 25
+      lr: 0.001
+      batch_size: 32
+      patience: 8
+      monitor_metric: "roc_auc"
+    ehr:
+      epochs: 25
+      lr: 0.0008
+      batch_size: 16
+      patience: 8
+      monitor_metric: "roc_auc"
+    genomic:
+      epochs: 20
+      lr: 0.0005
+      batch_size: 16
+      patience: 7
+      monitor_metric: "val_loss"
+      exclude_cell_lines: true
+    mammography:
+      epochs: 15
+      lr: 0.0005
+      batch_size: 32
+      patience: 6
+      monitor_metric: "roc_auc"
+    ultrasound:
+      epochs: 15
+      lr: 0.0005
+      batch_size: 32
+      patience: 6
+      monitor_metric: "roc_auc"
+    histopathology:
+      epochs: 8
+      lr: 0.0005
+      batch_size: 64
+      patience: 5
+      monitor_metric: "roc_auc"
+      dataset_name: "Histopathology"
+      patient_sample_cap: 8
+    mri:
+      epochs: 12
+      lr: 0.0005
+      batch_size: 32
+      patience: 5
+      monitor_metric: "roc_auc"
+      mri_target_task: "pathologic_t_ge_2"
+      patient_sample_cap: 16

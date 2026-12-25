@@ -1,0 +1,22 @@
+{
+  "track": "Part A (TCGA Unimodal CV Baseline)",
+  "model_id": "tcga_svs",
+  "display_name": "TCGA Histopathology SVS (Patient T-Stage)",
+  "cohort": "TCGA-BRCA (n=115)",
+  "n_eval": 115,
+  "evaluation_protocol": "5-Fold Patient-Disjoint CV (T1 vs T2+)",
+  "accuracy": 0.5304,
+  "balanced_accuracy": 0.5175,
+  "precision": 0.6061,
+  "recall_sensitivity": 0.5882,
+  "specificity": 0.4468,
+  "f1_score": 0.597,
+  "roc_auc": 0.479,
+  "pr_auc": 0.5909,
+  "cv_roc_auc_mean_sd": "0.5091 \u00b1 0.1581",
+  "brier_score": 0.259,
+  "ece": 0.0866,
+  "total_parameters": 8514,
+  "weight_memory_mb": 0.032,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\tcga_svs\\best_model.pt"
+}

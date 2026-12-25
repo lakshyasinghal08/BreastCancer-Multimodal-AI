@@ -1,0 +1,23 @@
+{
+  "modality": "genomic",
+  "exported_at": "2026-12-13T00:07:25.451654",
+  "input_shape": [
+    2,
+    54675
+  ],
+  "tolerance": 0.0001,
+  "torchscript": {
+    "status": "verified",
+    "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\genomic\\model_torchscript.pt",
+    "size_bytes": 56501217,
+    "sha256": "89442e2cdf0120f003003a1fa59e9e44c2455ce3d0a1b8787152c50903b19779",
+    "max_logit_abs_diff": 0.0,
+    "max_embed_abs_diff": 0.0,
+    "parity_passed": true
+  },
+  "onnx": {
+    "status": "blocked_by_environment",
+    "parity_passed": false,
+    "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+  }
+}

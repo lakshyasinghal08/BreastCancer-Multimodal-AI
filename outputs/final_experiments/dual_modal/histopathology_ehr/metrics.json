@@ -1,0 +1,23 @@
+{
+  "track": "Part B (Dual-Modal 5-Fold CV)",
+  "model_id": "histopathology_ehr",
+  "display_name": "Dual: Histopathology (SVS) + EHR (33)",
+  "cohort": "TCGA-BRCA Paired (n=41)",
+  "n_eval": 41,
+  "evaluation_protocol": "5-Fold Patient-Disjoint CV (T1 vs T2+)",
+  "accuracy": 0.5854,
+  "balanced_accuracy": 0.5925,
+  "precision": 0.7,
+  "recall_sensitivity": 0.56,
+  "specificity": 0.625,
+  "f1_score": 0.6222,
+  "roc_auc": 0.625,
+  "pr_auc": 0.7594,
+  "cv_roc_auc_mean_sd": "0.6017 \u00b1 0.2651",
+  "cv_f1_mean_sd": "0.6244 \u00b1 0.1867",
+  "brier_score": 0.2715,
+  "ece": 0.2599,
+  "total_parameters": 339659,
+  "weight_memory_mb": 1.296,
+  "checkpoint_path": "outputs\\final_experiments\\dual_modal\\histopathology_ehr\\best_model.pt"
+}

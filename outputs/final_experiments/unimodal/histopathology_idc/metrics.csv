@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part A (Unimodal Screening / Benchmark),histopathology_idc,Histopathology IDC,histopathology,544,Held-Out Patient-Disjoint Test Split,0.807,0.807,0.7993,0.8199,0.7941,0.8094,0.8838,0.8799,0.14,0.0474,153650,0.586,outputs\final_experiments\unimodal\histopathology_idc\best_model.pt

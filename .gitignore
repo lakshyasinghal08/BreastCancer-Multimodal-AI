@@ -127,10 +127,12 @@ lightning_logs/
 htmlcov/
 .pytest_cache/
 
-# --- Cache, Temporary Directories & Intermediate Scratch Files ---
+# --- Cache, Temporary Directories & Legacy Archive ---
 cache/
 .cache/
 scratch/
+archive/
+archive_legacy/
 mpl_config/
 tmp/
 temp/

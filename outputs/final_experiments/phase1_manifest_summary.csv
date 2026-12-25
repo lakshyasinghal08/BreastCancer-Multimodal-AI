@@ -1,0 +1,16 @@
+section,key,task_type,unique_patients_clean,readable_samples_clean,train_patients,val_patients,test_patients,note
+modality_breakdown,mammography,diagnosis (Benign vs Malignant),561,881,392,84,85,7-bit mask verified on disk
+modality_breakdown,ultrasound,diagnosis (Benign vs Malignant),780,780,546,118,116,7-bit mask verified on disk
+modality_breakdown,histopathology,diagnosis (IDC) + t_stage (TCGA SVS),344,301627,242,50,52,7-bit mask verified on disk
+modality_breakdown,mri,t_stage (TCGA T1 vs T2+),122,173487,86,18,18,7-bit mask verified on disk
+modality_breakdown,clinical,diagnosis (WBCD Benign vs Malignant),569,569,398,86,85,7-bit mask verified on disk
+modality_breakdown,ehr,survival (BRCA Alive vs Dead) + t_stage (TCGA-47 overlap),334,334,234,50,50,7-bit mask verified on disk
+modality_breakdown,genomic,diagnosis (GSE45827) + t_stage (TCGA RNA_CNV-331),259,137,182,37,40,7-bit mask verified on disk
+pairing_cardinality,k=1,all_cohorts,2563,2563,1794,384,385,Patients with exactly 1 active modalities
+pairing_cardinality,k=2,tcga_paired_cohort,1,1,1,0,0,Patients with exactly 2 active modalities
+pairing_cardinality,k=3,tcga_paired_cohort,80,80,56,13,11,Patients with exactly 3 active modalities
+pairing_cardinality,k=4,tcga_paired_cohort,41,41,29,5,7,Patients with exactly 4 active modalities
+pairing_cardinality,k=5,tcga_paired_cohort,0,0,0,0,0,Patients with exactly 5 active modalities
+pairing_cardinality,k=6,tcga_paired_cohort,0,0,0,0,0,Patients with exactly 6 active modalities
+pairing_cardinality,k=7,tcga_paired_cohort,0,0,0,0,0,Patients with exactly 7 active modalities
+leakage_verification,global_split_70_15_15_and_tcga_5fold,diagnosis+t_stage+survival,2685,477815,1890,404,405,"ZERO_LEAKAGE_PASSED | Raw collisions prevented: ['8913'] | CBIS scanned: 882, BUSI scanned: 1578"

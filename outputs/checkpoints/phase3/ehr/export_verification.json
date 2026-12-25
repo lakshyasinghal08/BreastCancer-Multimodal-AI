@@ -1,0 +1,23 @@
+{
+  "modality": "ehr",
+  "exported_at": "2026-12-13T00:07:24.454209",
+  "input_shape": [
+    2,
+    33
+  ],
+  "tolerance": 0.0001,
+  "torchscript": {
+    "status": "verified",
+    "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ehr\\model_torchscript.pt",
+    "size_bytes": 299109,
+    "sha256": "75750ff737cd2376cee103f37acc12bbe07fa29f70b7751cb139810b663dca3a",
+    "max_logit_abs_diff": 0.0,
+    "max_embed_abs_diff": 0.0,
+    "parity_passed": true
+  },
+  "onnx": {
+    "status": "blocked_by_environment",
+    "parity_passed": false,
+    "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+  }
+}

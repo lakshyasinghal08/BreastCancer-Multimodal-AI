@@ -1,0 +1,23 @@
+{
+  "track": "Part B (Dual-Modal 5-Fold CV)",
+  "model_id": "mri_ehr",
+  "display_name": "Dual: MRI + EHR (33)",
+  "cohort": "TCGA-BRCA Paired (n=47)",
+  "n_eval": 47,
+  "evaluation_protocol": "5-Fold Patient-Disjoint CV (T1 vs T2+)",
+  "accuracy": 0.6596,
+  "balanced_accuracy": 0.6297,
+  "precision": 0.6875,
+  "recall_sensitivity": 0.7857,
+  "specificity": 0.4737,
+  "f1_score": 0.7333,
+  "roc_auc": 0.6165,
+  "pr_auc": 0.6226,
+  "cv_roc_auc_mean_sd": "0.5917 \u00b1 0.2092",
+  "cv_f1_mean_sd": "0.7277 \u00b1 0.0931",
+  "brier_score": 0.2798,
+  "ece": 0.2722,
+  "total_parameters": 339659,
+  "weight_memory_mb": 1.296,
+  "checkpoint_path": "outputs\\final_experiments\\dual_modal\\mri_ehr\\best_model.pt"
+}

@@ -1,0 +1,16 @@
+feature,mean_abs_shap,mean_signed_shap
+Gender__FEMALE,0.15098016,0.06125464
+Tumour_Stage__II,0.14810891,-0.04087081
+Age,0.08394495,-0.06750173
+Protein4,0.078735776,0.006730411
+HER2 status__Negative,0.069864124,-0.019237485
+ER status__Positive,0.06801558,-0.027531877
+Histology__Infiltrating Ductal Carcinoma,0.06798944,-0.0425635
+PR status__Positive,0.065643676,0.035880465
+Protein2,0.0625676,0.050175574
+Surgery_type__Other,0.060661778,-0.04524362
+Surgery_type__Modified Radical Mastectomy,0.05689773,-0.018102413
+Protein3,0.046872225,-0.0076788925
+Tumour_Stage__III,0.029782021,0.02347812
+Surgery_type__Lumpectomy,0.025352133,0.025352133
+Tumour_Stage__I,0.017272316,0.002844372

@@ -1,0 +1,21 @@
+{
+  "track": "Part A (Unimodal Screening / Benchmark)",
+  "model_id": "mri",
+  "display_name": "TCGA Breast MRI (Slices)",
+  "cohort": "mri",
+  "n_eval": 288,
+  "evaluation_protocol": "Held-Out Patient-Disjoint Test Split",
+  "accuracy": 0.5556,
+  "balanced_accuracy": 0.4896,
+  "precision": 0.66,
+  "recall_sensitivity": 0.6875,
+  "specificity": 0.2917,
+  "f1_score": 0.6735,
+  "roc_auc": 0.4808,
+  "pr_auc": 0.6436,
+  "brier_score": 0.3054,
+  "ece": 0.248,
+  "total_parameters": 153362,
+  "weight_memory_mb": 0.585,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\mri\\best_model.pt"
+}

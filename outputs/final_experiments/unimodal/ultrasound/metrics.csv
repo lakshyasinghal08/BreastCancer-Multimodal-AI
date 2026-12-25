@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part A (Unimodal Screening / Benchmark),ultrasound,BUSI Ultrasound,ultrasound,116,Held-Out Patient-Disjoint Test Split,0.7845,0.6787,0.6364,0.4516,0.9059,0.5283,0.7689,0.5093,0.1745,0.1233,153362,0.585,outputs\final_experiments\unimodal\ultrasound\best_model.pt

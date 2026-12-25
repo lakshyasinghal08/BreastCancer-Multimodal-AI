@@ -1,0 +1,45 @@
+{
+  "modality": "ehr",
+  "architecture": "EHRExpertMLP",
+  "in_features": 33,
+  "encoder_metadata": {
+    "encoder_name": "ehr_brca",
+    "numeric_feature_count": 5,
+    "categorical_feature_columns": [
+      "Gender",
+      "Tumour_Stage",
+      "Histology",
+      "ER status",
+      "PR status",
+      "HER2 status",
+      "Surgery_type"
+    ],
+    "categorical_vocab_sizes": {
+      "Gender": 3,
+      "Tumour_Stage": 4,
+      "Histology": 4,
+      "ER status": 2,
+      "PR status": 2,
+      "HER2 status": 3,
+      "Surgery_type": 5
+    },
+    "output_dim": 33,
+    "add_missing_indicators": true,
+    "apply_log2p1": false,
+    "variance_threshold": 0.0
+  },
+  "model_spec": {
+    "architecture": "EHRExpertMLP",
+    "in_features": 33,
+    "d_embed": 128,
+    "dropout": 0.15
+  },
+  "training_spec": {
+    "epochs": 25,
+    "lr": 0.0008,
+    "batch_size": 16,
+    "patience": 8,
+    "monitor_metric": "roc_auc"
+  },
+  "random_seed": 42
+}

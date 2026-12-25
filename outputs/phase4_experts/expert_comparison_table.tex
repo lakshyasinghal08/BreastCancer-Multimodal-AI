@@ -1,0 +1,13 @@
+\begin{tabular}{llrrrrrrrrrrrrrrrrrrrrl}
+\toprule
+modality & architecture & total\_parameters & weight\_memory\_mb & best\_epoch & epochs\_completed & train\_samples & val\_samples & test\_samples & test\_accuracy & test\_balanced\_accuracy & test\_precision & test\_recall\_sensitivity & test\_specificity & test\_f1\_score & test\_roc\_auc & test\_pr\_auc & test\_mcc & patient\_roc\_auc & misclassified & torchscript\_parity\_ok & torchscript\_max\_diff & onnx\_status \\
+\midrule
+mammography & MammographyClassifier & 153362 & 0.585000 & 4 & 10 & 613 & 133 & 135 & 0.585200 & 0.533000 & 0.636400 & 0.118600 & 0.947400 & 0.200000 & 0.570000 & 0.549100 & 0.119700 & 0.547300 & 56 & True & 0.000000 & blocked\_by\_environment \\
+ultrasound & UltrasoundClassifier & 153362 & 0.585000 & 7 & 13 & 546 & 118 & 116 & 0.784500 & 0.678700 & 0.636400 & 0.451600 & 0.905900 & 0.528300 & 0.768900 & 0.509300 & 0.403500 & 0.768900 & 25 & True & 0.000000 & blocked\_by\_environment \\
+histopathology & HistopathologyClassifier & 153650 & 0.586000 & 6 & 7 & 2568 & 544 & 544 & 0.807000 & 0.807000 & 0.799300 & 0.819900 & 0.794100 & 0.809400 & 0.883800 & 0.879900 & 0.614200 & 0.500000 & 105 & True & 0.000000 & blocked\_by\_environment \\
+mri & MRIClassifier & 153362 & 0.585000 & 8 & 12 & 1376 & 277 & 288 & 0.555600 & 0.489600 & 0.660000 & 0.687500 & 0.291700 & 0.673500 & 0.480800 & 0.643600 & -0.021300 & 0.430600 & 128 & True & 0.000000 & blocked\_by\_environment \\
+clinical & ClinicalDiagnosticMLP & 43490 & 0.166000 & 1 & 9 & 398 & 86 & 85 & 0.941200 & 0.946600 & 0.885700 & 0.968800 & 0.924500 & 0.925400 & 0.988200 & 0.987200 & 0.879400 & 0.988200 & 5 & True & 0.000000 & blocked\_by\_environment \\
+ehr & EHRExpertMLP & 63618 & 0.243000 & 1 & 9 & 225 & 48 & 48 & 0.750000 & 0.717900 & 0.400000 & 0.666700 & 0.769200 & 0.500000 & 0.612500 & 0.295000 & 0.367100 & 0.612500 & 12 & True & 0.000000 & blocked\_by\_environment \\
+genomic & GenomicExpertNetwork & 14114568 & 53.843000 & 3 & 10 & 96 & 19 & 22 & 0.863600 & 0.928600 & 1.000000 & 0.857100 & 1.000000 & 0.923100 & 1.000000 & 1.000000 & 0.462900 & 1.000000 & 3 & True & 0.000000 & blocked\_by\_environment \\
+\bottomrule
+\end{tabular}

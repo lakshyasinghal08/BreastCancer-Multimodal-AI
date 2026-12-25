@@ -1,0 +1,21 @@
+{
+  "track": "Part A (Unimodal Screening / Benchmark)",
+  "model_id": "histopathology_idc",
+  "display_name": "Histopathology IDC",
+  "cohort": "histopathology",
+  "n_eval": 544,
+  "evaluation_protocol": "Held-Out Patient-Disjoint Test Split",
+  "accuracy": 0.807,
+  "balanced_accuracy": 0.807,
+  "precision": 0.7993,
+  "recall_sensitivity": 0.8199,
+  "specificity": 0.7941,
+  "f1_score": 0.8094,
+  "roc_auc": 0.8838,
+  "pr_auc": 0.8799,
+  "brier_score": 0.14,
+  "ece": 0.0474,
+  "total_parameters": 153650,
+  "weight_memory_mb": 0.586,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\histopathology_idc\\best_model.pt"
+}

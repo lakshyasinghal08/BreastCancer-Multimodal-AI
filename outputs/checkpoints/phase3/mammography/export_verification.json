@@ -1,0 +1,25 @@
+{
+  "modality": "mammography",
+  "exported_at": "2026-12-13T00:07:00.984519",
+  "input_shape": [
+    2,
+    1,
+    224,
+    224
+  ],
+  "tolerance": 0.0001,
+  "torchscript": {
+    "status": "verified",
+    "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mammography\\model_torchscript.pt",
+    "size_bytes": 780767,
+    "sha256": "85c8027dc5332e7696fa17711cbd96c48a282c2fd5d73be60b054a3b810cb508",
+    "max_logit_abs_diff": 0.0,
+    "max_embed_abs_diff": 0.0,
+    "parity_passed": true
+  },
+  "onnx": {
+    "status": "blocked_by_environment",
+    "parity_passed": false,
+    "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "modality": "ultrasound",
+  "architecture": "UltrasoundClassifier",
+  "in_features_or_shape": [
+    224,
+    224
+  ],
+  "total_parameters": 153362,
+  "weight_memory_mb": 0.585,
+  "train_samples": 546,
+  "val_samples": 118,
+  "test_samples": 116,
+  "best_epoch": 7,
+  "epochs_completed": 13,
+  "best_train_loss": 0.2702,
+  "best_val_loss": 0.7993,
+  "best_val_roc_auc": 0.7024,
+  "sample_metrics": {
+    "accuracy": 0.7844827586206896,
+    "balanced_accuracy": 0.6787476280834914,
+    "precision": 0.6363636363636364,
+    "recall": 0.45161290322580644,
+    "specificity": 0.9058823529411765,
+    "npv": 0.8191489361702128,
+    "f1_score": 0.5283018867924528,
+    "mcc": 0.40353882564787963,
+    "cohen_kappa": 0.3938127090301001,
+    "roc_auc": 0.7688804554079696,
+    "pr_auc": 0.509311178874056,
+    "brier_score": 0.17447739121077205,
+    "log_loss": 0.568061640885953,
+    "tp": 14,
+    "tn": 77,
+    "fp": 8,
+    "fn": 17,
+    "test_loss": 0.7158281207084656,
+    "sample_count": 116,
+    "patient_count": 116
+  },
+  "patient_metrics": {
+    "accuracy": 0.7844827586206896,
+    "balanced_accuracy": 0.6787476280834914,
+    "precision": 0.6363636363636364,
+    "recall": 0.45161290322580644,
+    "specificity": 0.9058823529411765,
+    "npv": 0.8191489361702128,
+    "f1_score": 0.5283018867924528,
+    "mcc": 0.40353882564787963,
+    "cohen_kappa": 0.3938127090301001,
+    "roc_auc": 0.7688804554079696,
+    "pr_auc": 0.509311178874056,
+    "brier_score": 0.17447739121077202,
+    "log_loss": 0.568061640885953,
+    "tp": 14,
+    "tn": 77,
+    "fp": 8,
+    "fn": 17
+  },
+  "error_analysis": {
+    "total_test_samples": 116,
+    "misclassified_count": 25,
+    "error_rate_pct": 21.55,
+    "false_positives": 8,
+    "false_negatives": 17,
+    "test_positive_count": 31,
+    "test_negative_count": 85,
+    "imbalance_ratio_pos_to_neg": 0.365,
+    "top_failure_cases": [
+      {
+        "sample_id": "BUSI_SMP_benign_413",
+        "patient_id": "BUSI_benign_413",
+        "subtype_label": "benign",
+        "y_true": 0,
+        "y_pred": 1,
+        "prob_pos": 0.9876701831817627,
+        "abs_error": 0.9876701831817627
+      },
+      {
+        "sample_id": "BUSI_SMP_malignant_066",
+        "patient_id": "BUSI_malignant_066",
+        "subtype_label": "malignant",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.015965353697538376,
+        "abs_error": 0.9840346463024616
+      },
+      {
+        "sample_id": "BUSI_SMP_malignant_110",
+        "patient_id": "BUSI_malignant_110",
+        "subtype_label": "malignant",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.03016197867691517,
+        "abs_error": 0.9698380213230848
+      },
+      {
+        "sample_id": "BUSI_SMP_malignant_088",
+        "patient_id": "BUSI_malignant_088",
+        "subtype_label": "malignant",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.04972601681947708,
+        "abs_error": 0.9502739831805229
+      },
+      {
+        "sample_id": "BUSI_SMP_benign_131",
+        "patient_id": "BUSI_benign_131",
+        "subtype_label": "benign",
+        "y_true": 0,
+        "y_pred": 1,
+        "prob_pos": 0.9459626078605652,
+        "abs_error": 0.9459626078605652
+      }
+    ]
+  },
+  "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ultrasound\\best_model.pt",
+  "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ultrasound\\final_model.pt",
+  "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\ultrasound\\test_predictions.parquet",
+  "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\ultrasound\\misclassified_samples.csv"
+}

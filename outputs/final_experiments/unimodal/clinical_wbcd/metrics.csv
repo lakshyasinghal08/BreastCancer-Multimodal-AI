@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part A (Unimodal Screening / Benchmark),clinical_wbcd,Clinical WBCD,clinical,85,Held-Out Patient-Disjoint Test Split,0.9412,0.9466,0.8857,0.9688,0.9245,0.9254,0.9882,0.9872,0.041,0.0647,43490,0.166,outputs\final_experiments\unimodal\clinical_wbcd\best_model.pt

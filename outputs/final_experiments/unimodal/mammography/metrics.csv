@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part A (Unimodal Screening / Benchmark),mammography,CBIS-DDSM Mammography,mammography,135,Held-Out Patient-Disjoint Test Split,0.5852,0.533,0.6364,0.1186,0.9474,0.2,0.57,0.5491,0.2792,0.2262,153362,0.585,outputs\final_experiments\unimodal\mammography\best_model.pt

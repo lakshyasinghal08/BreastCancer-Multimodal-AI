@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,cv_roc_auc_mean_sd,cv_f1_mean_sd,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part B (Dual-Modal 5-Fold CV),mri_rna_cnv,Dual: MRI + RNA_CNV (331),TCGA-BRCA Paired (n=122),122,5-Fold Patient-Disjoint CV (T1 vs T2+),0.4508,0.4186,0.5309,0.5972,0.24,0.5621,0.46,0.5995,0.4531 ± 0.0782,0.5594 ± 0.1196,0.4692,0.4736,384523,1.467,outputs\final_experiments\dual_modal\mri_rna_cnv\best_model.pt

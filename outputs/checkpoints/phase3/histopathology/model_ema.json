@@ -1,0 +1,5 @@
+{
+  "filepath": "model_ema.pt",
+  "sha256": "0da7b0babdaf45f2ddb21c2ddb580db75b2d914fcb5f5bfb456ba43f602afe2f",
+  "best_epoch": 6
+}

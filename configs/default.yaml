@@ -1,0 +1,30 @@
+# Default global configuration for BreastCancer-Multimodal-AI
+# Paths are relative to project root (resolved via src.utils.paths.get_project_root
+# or overridden by the BCA_BASE_DIR environment variable).
+
+project:
+  name: "BreastCancer-Multimodal-AI"
+  version: "1.0.0"
+  random_seed: 42
+  deterministic: true
+  device: "auto"  # Options: auto, cpu, cuda
+
+paths:
+  datasets_dir: "datasets"
+  outputs_dir: "outputs"
+  splits_dir: "outputs/splits"
+  models_dir: "outputs/models"
+  checkpoints_dir: "outputs/checkpoints"
+  logs_dir: "outputs/logs"
+  figures_dir: "outputs/figures"
+  tables_dir: "outputs/tables"
+  reports_dir: "outputs/reports"
+  cache_dir: "outputs/cache/tensors"
+  experiments_dir: "outputs/experiments"
+
+logging:
+  level: "INFO"
+  log_filename: "framework.log"
+  max_bytes: 10485760  # 10 MB
+  backup_count: 5
+  console: true

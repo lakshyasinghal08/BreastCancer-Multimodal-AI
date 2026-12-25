@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part A (Unimodal Screening / Benchmark),genomic_gse45827,Genomic GSE45827,genomic,22,Held-Out Patient-Disjoint Test Split,0.8636,0.9286,1.0,0.8571,1.0,0.9231,1.0,1.0,0.1481,0.3562,14114568,53.843,outputs\final_experiments\unimodal\genomic_gse45827\best_model.pt

@@ -1,0 +1,171 @@
+{
+  "mammography": {
+    "modality": "mammography",
+    "exported_at": "2026-12-13T00:07:00.984519",
+    "input_shape": [
+      2,
+      1,
+      224,
+      224
+    ],
+    "tolerance": 0.0001,
+    "torchscript": {
+      "status": "verified",
+      "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mammography\\model_torchscript.pt",
+      "size_bytes": 780767,
+      "sha256": "85c8027dc5332e7696fa17711cbd96c48a282c2fd5d73be60b054a3b810cb508",
+      "max_logit_abs_diff": 0.0,
+      "max_embed_abs_diff": 0.0,
+      "parity_passed": true
+    },
+    "onnx": {
+      "status": "blocked_by_environment",
+      "parity_passed": false,
+      "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+    }
+  },
+  "ultrasound": {
+    "modality": "ultrasound",
+    "exported_at": "2026-12-13T00:07:11.196783",
+    "input_shape": [
+      2,
+      1,
+      224,
+      224
+    ],
+    "tolerance": 0.0001,
+    "torchscript": {
+      "status": "verified",
+      "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ultrasound\\model_torchscript.pt",
+      "size_bytes": 783109,
+      "sha256": "158a3bddd206ce27384dbfc31d69edb0ac1fa52ccb87245d3c1d011f898614ca",
+      "max_logit_abs_diff": 0.0,
+      "max_embed_abs_diff": 0.0,
+      "parity_passed": true
+    },
+    "onnx": {
+      "status": "blocked_by_environment",
+      "parity_passed": false,
+      "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+    }
+  },
+  "histopathology": {
+    "modality": "histopathology",
+    "exported_at": "2026-12-13T00:07:17.690380",
+    "input_shape": [
+      2,
+      3,
+      224,
+      224
+    ],
+    "tolerance": 0.0001,
+    "torchscript": {
+      "status": "verified",
+      "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\histopathology\\model_torchscript.pt",
+      "size_bytes": 784267,
+      "sha256": "a68e53a8850967354c229b708d4529894213b17cfddce6f03665f7484453eb7f",
+      "max_logit_abs_diff": 0.0,
+      "max_embed_abs_diff": 0.0,
+      "parity_passed": true
+    },
+    "onnx": {
+      "status": "blocked_by_environment",
+      "parity_passed": false,
+      "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+    }
+  },
+  "mri": {
+    "modality": "mri",
+    "exported_at": "2026-12-13T00:07:21.188411",
+    "input_shape": [
+      2,
+      1,
+      224,
+      224
+    ],
+    "tolerance": 0.0001,
+    "torchscript": {
+      "status": "verified",
+      "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mri\\model_torchscript.pt",
+      "size_bytes": 783157,
+      "sha256": "76a0a72f2b0ea90f34a8dce2dfb79324342a21170068d789df3f259549417787",
+      "max_logit_abs_diff": 0.0,
+      "max_embed_abs_diff": 0.0,
+      "parity_passed": true
+    },
+    "onnx": {
+      "status": "blocked_by_environment",
+      "parity_passed": false,
+      "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+    }
+  },
+  "clinical": {
+    "modality": "clinical",
+    "exported_at": "2026-12-13T00:07:23.496777",
+    "input_shape": [
+      2,
+      30
+    ],
+    "tolerance": 0.0001,
+    "torchscript": {
+      "status": "verified",
+      "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\clinical\\model_torchscript.pt",
+      "size_bytes": 228333,
+      "sha256": "476812c637e87c354eec77770c7172f43bd08a79f45032f2eba62a276fe33a04",
+      "max_logit_abs_diff": 0.0,
+      "max_embed_abs_diff": 0.0,
+      "parity_passed": true
+    },
+    "onnx": {
+      "status": "blocked_by_environment",
+      "parity_passed": false,
+      "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+    }
+  },
+  "ehr": {
+    "modality": "ehr",
+    "exported_at": "2026-12-13T00:07:24.454209",
+    "input_shape": [
+      2,
+      33
+    ],
+    "tolerance": 0.0001,
+    "torchscript": {
+      "status": "verified",
+      "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ehr\\model_torchscript.pt",
+      "size_bytes": 299109,
+      "sha256": "75750ff737cd2376cee103f37acc12bbe07fa29f70b7751cb139810b663dca3a",
+      "max_logit_abs_diff": 0.0,
+      "max_embed_abs_diff": 0.0,
+      "parity_passed": true
+    },
+    "onnx": {
+      "status": "blocked_by_environment",
+      "parity_passed": false,
+      "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+    }
+  },
+  "genomic": {
+    "modality": "genomic",
+    "exported_at": "2026-12-13T00:07:25.451654",
+    "input_shape": [
+      2,
+      54675
+    ],
+    "tolerance": 0.0001,
+    "torchscript": {
+      "status": "verified",
+      "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\genomic\\model_torchscript.pt",
+      "size_bytes": 56501217,
+      "sha256": "89442e2cdf0120f003003a1fa59e9e44c2455ce3d0a1b8787152c50903b19779",
+      "max_logit_abs_diff": 0.0,
+      "max_embed_abs_diff": 0.0,
+      "parity_passed": true
+    },
+    "onnx": {
+      "status": "blocked_by_environment",
+      "parity_passed": false,
+      "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+    }
+  }
+}

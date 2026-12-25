@@ -1,0 +1,57 @@
+{
+  "architecture": "Unified7ModalityFusionNet",
+  "active_rna_representation": "pca_16",
+  "rna_in_features": 16,
+  "ehr_in_features": 30,
+  "pca16_selected_over_raw": true,
+  "modality_dropout_prob": 0.25,
+  "gse45827_instantiated_in_tcga_mode": false,
+  "checkpoint_path": "outputs/final_experiments/multimodal/final_proposed_7mod.pt",
+  "task_heads": {
+    "head_a_diagnosis": {
+      "task_type": "diagnosis",
+      "n_train": 1593,
+      "n_val": 341,
+      "n_test": 342,
+      "val_roc_auc": 0.8855,
+      "test_roc_auc": 0.8822,
+      "test_pr_auc": 0.8873,
+      "test_accuracy": 0.7865,
+      "test_f1_score": 0.7559
+    },
+    "head_b_t_stage_5fold": {
+      "arch": "proposed_7mod",
+      "model": "Exp 4: Proposed Unified 7-Mod Masked Attn + Dropout",
+      "rna_representation": "pca_16",
+      "rna_in_features": 16,
+      "cv_roc_auc_mean": 0.5701,
+      "cv_roc_auc_sd": 0.1027,
+      "cv_f1_mean": 0.6454,
+      "cv_f1_sd": 0.0863,
+      "cv_acc_mean": 0.5648,
+      "cv_acc_sd": 0.1252,
+      "oof_roc_auc": 0.5286,
+      "oof_roc_auc_95ci": "[0.4204, 0.6329]",
+      "oof_pr_auc": 0.6426,
+      "oof_accuracy": 0.5656,
+      "oof_f1": 0.6443,
+      "oof_ece_raw": 0.3408,
+      "oof_ece_temp_scaled": 0.125,
+      "oof_brier_raw": 0.3723,
+      "oof_brier_temp_scaled": 0.2615,
+      "total_parameters": 85638,
+      "weight_memory_mb": 0.327
+    },
+    "head_c_survival": {
+      "task_type": "survival",
+      "n_train": 225,
+      "n_val": 48,
+      "n_test": 48,
+      "val_roc_auc": 0.5394,
+      "test_roc_auc": 0.5798,
+      "test_pr_auc": 0.4109,
+      "test_accuracy": 0.375,
+      "test_f1_score": 0.4643
+    }
+  }
+}

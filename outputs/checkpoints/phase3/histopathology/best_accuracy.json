@@ -1,0 +1,19 @@
+{
+  "filepath": "best_accuracy.pt",
+  "sha256": "18a4084914300ee8f44326e8d554322d9c4bde312dd2bad05dde179d16becf9b",
+  "epoch": 6,
+  "metrics": {
+    "loss": 0.4698844386471642,
+    "accuracy": 0.8400735294117647,
+    "balanced_accuracy": 0.8400735294117647,
+    "precision": 0.8222996515679443,
+    "recall": 0.8676470588235294,
+    "sensitivity": 0.8676470588235294,
+    "specificity": 0.8125,
+    "f1_score": 0.8443649373881933,
+    "roc_auc": 0.8997215614186851,
+    "pr_auc": 0.8648076732818428,
+    "mcc": 0.6811836547643022,
+    "brier_score": 0.12360380181356646
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "total_unique_clean_patients": 2685,
+  "raw_numeric_collisions_prevented_by_namespace": [
+    "8913"
+  ],
+  "cbis_images_scanned": 882,
+  "busi_images_scanned": 1578,
+  "excluded_records_count": 118,
+  "split_patients": {
+    "train": 1890,
+    "val": 404,
+    "test": 405
+  },
+  "split_overlaps": {
+    "train_val": 0,
+    "train_test": 0,
+    "val_test": 0
+  },
+  "tcga_5fold_patients": {
+    "fold_0": 26,
+    "fold_1": 25,
+    "fold_2": 24,
+    "fold_3": 24,
+    "fold_4": 23
+  },
+  "pairing_cardinality": {
+    "k=1": 2563,
+    "k=2": 1,
+    "k=3": 80,
+    "k=4": 41,
+    "k=5": 0,
+    "k=6": 0,
+    "k=7": 0
+  }
+}

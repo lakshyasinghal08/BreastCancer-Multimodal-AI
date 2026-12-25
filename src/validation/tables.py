@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Dict, Optional
 
 import pandas as pd
 
@@ -54,13 +54,13 @@ def export_publication_table(
 
     # 3. Export Markdown
     md_p = reports_dir / f"{table_name}.md"
-    md_content = f"# Table: {table_name.replace('_', ' ').title()}\n\n" + df.to_markdown(index=False) + "\n"
+    md_content = f"# Table: {table_name.replace('_', ' ').title()}\n\n" + (df.to_markdown(index=False) or "") + "\n"
     md_p.write_text(md_content, encoding="utf-8")
     exported["md"] = md_p
 
     # 4. Export LaTeX (.tex)
     tex_p = reports_dir / f"{table_name}.tex"
-    tex_content = df.to_latex(index=False, caption=table_name.replace('_', ' ').title(), label=f"tab:{table_name}")
+    tex_content = df.to_latex(index=False, caption=table_name.replace('_', ' ').title(), label=f"tab:{table_name}") or ""
     tex_p.write_text(tex_content, encoding="utf-8")
     exported["tex"] = tex_p
 

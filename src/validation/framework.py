@@ -6,14 +6,14 @@ and computing empirical research readiness scores.
 """
 from __future__ import annotations
 
-import sys
-import time
 import logging
+import time
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Any, Dict, Optional
 
-import pandas as pd
 import numpy as np
+import pandas as pd
+from PIL import Image
 
 # Project internal imports
 from src.validation.image_validator import validate_image_file, compute_image_quality_metrics
@@ -212,7 +212,7 @@ class DatasetValidationFramework:
 
         # Table 2: Image Quality Summary
         quality_rows = []
-        for mod, w, h, n in image_quality_records["resolutions"]:
+        for mod, w, h, _n in image_quality_records["resolutions"]:
             quality_rows.append({
                 "Modality": mod,
                 "Representative Resolution": f"{w} x {h}",

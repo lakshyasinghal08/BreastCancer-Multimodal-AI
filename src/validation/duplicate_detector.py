@@ -5,13 +5,12 @@ detection, and filename collision analysis without altering or deleting any file
 """
 from __future__ import annotations
 
-import os
-import time
 import hashlib
 import logging
-from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
+import time
 from collections import defaultdict
+from pathlib import Path
+from typing import Any, Dict, Optional
 
 import pandas as pd
 from PIL import Image

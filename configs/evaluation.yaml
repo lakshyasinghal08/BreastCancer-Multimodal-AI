@@ -1,0 +1,31 @@
+# Evaluation, calibration, statistical validation, explainability, and deployment configuration
+
+evaluation:
+  threshold: 0.5
+  bootstrap_resamples: 1000
+  confidence_alpha: 0.05
+
+calibration:
+  n_bins: 10
+  initial_temperature: 1.0
+  min_temperature: 0.05
+  max_temperature: 10.0
+
+explainability:
+  ig_steps: 50
+  target_vision_layer: "stage3"
+
+deployment:
+  backend: "pytorch"  # Options: pytorch, torchscript, onnx
+  pytorch_checkpoint: "outputs/models/best_model.pt"
+  torchscript_checkpoint: "outputs/models/best_model_scripted.pt"
+  onnx_checkpoint: "outputs/models/best_model.onnx"
+  triage:
+    low_risk_prob_threshold: 0.10
+    low_risk_entropy_threshold: 0.15
+    high_risk_prob_threshold: 0.50
+    high_risk_entropy_threshold: 0.50
+
+visualization:
+  dpi: 300
+  formats: ["png", "svg", "pdf"]

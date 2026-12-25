@@ -9,8 +9,7 @@ import os
 import time
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple, Set
-from collections import defaultdict
+from typing import Any, Dict, List, Optional, Set
 
 import pandas as pd
 
@@ -72,7 +71,6 @@ def analyze_patient_consistency(
         svs_patients: Set[str] = set()
         rna_patients: Set[str] = set()
         cnv_patients: Set[str] = set()
-        mut_patients: Set[str] = set()
 
         # MRI folder inspection
         mri_dir = fusion_dir / "MRI"

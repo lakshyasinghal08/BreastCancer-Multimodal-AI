@@ -1,0 +1,21 @@
+{
+  "modality": "mammography",
+  "architecture": "LightweightVisionClassifier",
+  "in_features": null,
+  "encoder_metadata": {},
+  "model_spec": {
+    "architecture": "LightweightVisionClassifier",
+    "in_channels": 1,
+    "d_embed": 128,
+    "classifier_hidden_dim": 64,
+    "dropout": 0.15
+  },
+  "training_spec": {
+    "epochs": 15,
+    "lr": 0.0005,
+    "batch_size": 32,
+    "patience": 6,
+    "monitor_metric": "roc_auc"
+  },
+  "random_seed": 42
+}

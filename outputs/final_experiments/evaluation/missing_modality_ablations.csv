@@ -1,0 +1,34 @@
+experiment_group,model_id,model_label,scenario,n_eligible,roc_auc,pr_auc,accuracy,f1_score,brier_score,ece,auc_retention_pct,f1_retention_pct
+Exp 5 (Single-Drop),concat,Exp 2: ConcatFusionNet,all_observed,122,0.4461,0.5619,0.5082,0.5833,0.4783,0.4853,100.0,100.0
+Exp 5 (Single-Drop),concat,Exp 2: ConcatFusionNet,drop_histopathology,122,0.4636,0.5787,0.4672,0.5255,0.4943,0.4956,103.92,90.09
+Exp 5 (Single-Drop),concat,Exp 2: ConcatFusionNet,drop_mri,122,0.4389,0.5473,0.459,0.5417,0.4936,0.4936,98.38,92.86
+Exp 5 (Single-Drop),concat,Exp 2: ConcatFusionNet,drop_ehr,122,0.3736,0.5271,0.4344,0.5036,0.5298,0.539,83.75,86.33
+Exp 5 (Single-Drop),concat,Exp 2: ConcatFusionNet,drop_rna_cnv,122,0.6025,0.6731,0.5574,0.6301,0.3855,0.4058,135.06,108.02
+Exp 6 (Fallback),concat,Exp 2: ConcatFusionNet,mri_only,122,0.595,0.7177,0.541,0.6111,0.3996,0.402,133.37,104.76
+Exp 6 (Fallback),concat,Exp 2: ConcatFusionNet,rna_only,122,0.3747,0.5215,0.4344,0.4964,0.5179,0.5081,84.0,85.09
+Exp 6 (Fallback),concat,Exp 2: ConcatFusionNet,svs_only,115,0.4143,0.5536,0.4957,0.6081,0.4424,0.4243,92.86,104.25
+Exp 6 (Fallback),concat,Exp 2: ConcatFusionNet,mri_plus_rna,122,0.3843,0.5362,0.418,0.4662,0.5372,0.5358,86.15,79.91
+Exp 6 (Fallback),concat,Exp 2: ConcatFusionNet,svs_plus_mri,122,0.5433,0.668,0.5492,0.6309,0.4063,0.4093,121.79,108.15
+Exp 6 (Fallback),concat,Exp 2: ConcatFusionNet,svs_mri_rna,122,0.3736,0.5271,0.4344,0.5036,0.5298,0.539,83.75,86.33
+Exp 5 (Single-Drop),late_fusion,Exp 3: LateFusionEnsemble,all_observed,122,0.5031,0.5872,0.4836,0.5655,0.322,0.2666,100.0,100.0
+Exp 5 (Single-Drop),late_fusion,Exp 3: LateFusionEnsemble,drop_histopathology,122,0.5078,0.5823,0.5246,0.5797,0.3518,0.3182,100.94,102.51
+Exp 5 (Single-Drop),late_fusion,Exp 3: LateFusionEnsemble,drop_mri,122,0.4656,0.5674,0.4672,0.5578,0.3636,0.3262,92.55,98.64
+Exp 5 (Single-Drop),late_fusion,Exp 3: LateFusionEnsemble,drop_ehr,122,0.4486,0.5488,0.4672,0.539,0.3517,0.2947,89.18,95.31
+Exp 5 (Single-Drop),late_fusion,Exp 3: LateFusionEnsemble,drop_rna_cnv,122,0.6292,0.7144,0.5902,0.6269,0.2543,0.1516,125.07,110.85
+Exp 6 (Fallback),late_fusion,Exp 3: LateFusionEnsemble,mri_only,122,0.5581,0.6612,0.5164,0.5203,0.3303,0.2743,110.93,92.01
+Exp 6 (Fallback),late_fusion,Exp 3: LateFusionEnsemble,rna_only,122,0.4078,0.5163,0.4426,0.5143,0.461,0.4524,81.06,90.94
+Exp 6 (Fallback),late_fusion,Exp 3: LateFusionEnsemble,svs_only,115,0.418,0.5272,0.5478,0.679,0.2747,0.1393,83.1,120.07
+Exp 6 (Fallback),late_fusion,Exp 3: LateFusionEnsemble,mri_plus_rna,122,0.4486,0.5471,0.5,0.5481,0.3855,0.3552,89.18,96.93
+Exp 6 (Fallback),late_fusion,Exp 3: LateFusionEnsemble,svs_plus_mri,122,0.54,0.6503,0.5,0.5197,0.2875,0.199,107.34,91.9
+Exp 6 (Fallback),late_fusion,Exp 3: LateFusionEnsemble,svs_mri_rna,122,0.4486,0.5488,0.4672,0.539,0.3517,0.2947,89.18,95.31
+Exp 5 (Single-Drop),proposed_7mod,Exp 4: Proposed Unified 7-Mod,all_observed,122,0.5286,0.6426,0.5656,0.6443,0.3723,0.3408,100.0,100.0
+Exp 5 (Single-Drop),proposed_7mod,Exp 4: Proposed Unified 7-Mod,drop_histopathology,122,0.5269,0.6419,0.5656,0.6443,0.3736,0.347,99.68,100.0
+Exp 5 (Single-Drop),proposed_7mod,Exp 4: Proposed Unified 7-Mod,drop_mri,122,0.4908,0.6085,0.5246,0.5915,0.397,0.3816,92.85,91.81
+Exp 5 (Single-Drop),proposed_7mod,Exp 4: Proposed Unified 7-Mod,drop_ehr,122,0.5192,0.6068,0.541,0.5942,0.388,0.369,98.21,92.23
+Exp 5 (Single-Drop),proposed_7mod,Exp 4: Proposed Unified 7-Mod,drop_rna_cnv,122,0.6197,0.6953,0.6066,0.6757,0.295,0.2339,117.24,104.87
+Exp 6 (Fallback),proposed_7mod,Exp 4: Proposed Unified 7-Mod,mri_only,122,0.5947,0.6862,0.5656,0.6187,0.3158,0.3024,112.51,96.03
+Exp 6 (Fallback),proposed_7mod,Exp 4: Proposed Unified 7-Mod,rna_only,122,0.4653,0.5788,0.5,0.5481,0.4236,0.4345,88.02,85.08
+Exp 6 (Fallback),proposed_7mod,Exp 4: Proposed Unified 7-Mod,svs_only,115,0.5382,0.6064,0.513,0.5172,0.2839,0.2131,101.81,80.28
+Exp 6 (Fallback),proposed_7mod,Exp 4: Proposed Unified 7-Mod,mri_plus_rna,122,0.5167,0.6061,0.5246,0.5797,0.3926,0.3642,97.74,89.98
+Exp 6 (Fallback),proposed_7mod,Exp 4: Proposed Unified 7-Mod,svs_plus_mri,122,0.5978,0.6899,0.5574,0.6143,0.3044,0.2657,113.08,95.34
+Exp 6 (Fallback),proposed_7mod,Exp 4: Proposed Unified 7-Mod,svs_mri_rna,122,0.5192,0.6068,0.541,0.5942,0.388,0.369,98.21,92.23

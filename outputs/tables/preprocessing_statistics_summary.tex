@@ -1,0 +1,13 @@
+\begin{tabular}{lllrrrrrrrrrrr}
+\toprule
+modality & data\_kind & tensor\_shape & feature\_count & valid\_samples & train\_samples & patient\_count & label\_0\_count & label\_1\_count & global\_mean & global\_std & global\_min & global\_max & probed\_tensors \\
+\midrule
+clinical & tabular\_or\_genomic & [30] & 30 & 569 & 398 & 569 & 357 & 212 & 0.012760 & 1.018081 & -2.980875 & 14.979714 & NaN \\
+ehr & tabular\_or\_genomic & [33] & 33 & 321 & 225 & 334 & 255 & 66 & 0.214155 & 0.567933 & -3.892675 & 3.982902 & NaN \\
+genomic & tabular\_or\_genomic & [54675] & 54675 & 151 & 106 & 151 & 7 & 130 & 0.000488 & 1.011518 & -29.621817 & 44.196045 & NaN \\
+mammography & image\_2d & [1, 224, 224] & 50176 & 881 & 613 & 561 & 519 & 362 & -0.722654 & 0.473593 & -1.000000 & 1.000000 & 24.000000 \\
+ultrasound & image\_2d & [1, 224, 224] & 50176 & 780 & 546 & 780 & 570 & 210 & -0.361425 & 0.499879 & -1.000000 & 1.000000 & 24.000000 \\
+mri & image\_2d & [1, 224, 224] & 50176 & 173487 & 129480 & 122 & 0 & 173487 & -0.792142 & 0.286767 & -1.000000 & 0.960784 & 24.000000 \\
+histopathology & image\_2d & [3, 224, 224] & 150528 & 301627 & 208841 & 344 & 159128 & 142499 & 0.838348 & 0.851914 & -1.773109 & 2.605142 & 24.000000 \\
+\bottomrule
+\end{tabular}

@@ -5,16 +5,11 @@ and calculates quality metrics including brightness, contrast, and sharpness.
 """
 from __future__ import annotations
 
-import os
-import time
-import math
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
-from collections import Counter, defaultdict
+from typing import Any, Dict
 
 import numpy as np
-import pandas as pd
 from PIL import Image
 
 logger = logging.getLogger("BreastCancer-Multimodal-AI")

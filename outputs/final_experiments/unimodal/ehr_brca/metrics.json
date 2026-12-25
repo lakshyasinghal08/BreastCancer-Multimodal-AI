@@ -1,0 +1,21 @@
+{
+  "track": "Part A (Unimodal Screening / Benchmark)",
+  "model_id": "ehr_brca",
+  "display_name": "EHR BRCA",
+  "cohort": "ehr",
+  "n_eval": 48,
+  "evaluation_protocol": "Held-Out Patient-Disjoint Test Split",
+  "accuracy": 0.75,
+  "balanced_accuracy": 0.7179,
+  "precision": 0.4,
+  "recall_sensitivity": 0.6667,
+  "specificity": 0.7692,
+  "f1_score": 0.5,
+  "roc_auc": 0.6125,
+  "pr_auc": 0.295,
+  "brier_score": 0.2134,
+  "ece": 0.2555,
+  "total_parameters": 63618,
+  "weight_memory_mb": 0.243,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\ehr_brca\\best_model.pt"
+}

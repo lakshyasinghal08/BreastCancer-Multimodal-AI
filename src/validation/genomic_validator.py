@@ -6,11 +6,10 @@ and completeness without performing normalization.
 """
 from __future__ import annotations
 
-import os
-import time
 import logging
+import time
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Any, Dict, Optional
 
 import numpy as np
 import pandas as pd
@@ -38,16 +37,8 @@ def validate_genomic_dataset(
     start_time = time.perf_counter()
     logger.info(f"Auditing genomic dataset: {file_path.name} in {dataset_name}...")
 
-    # Load file
     sep = "\t" if file_path.suffix in [".tsv", ".txt"] else ","
-    # Sample header first to understand orientation (samples as rows or columns)
-    df_head = pd.read_csv(file_path, sep=sep, nrows=5)
-    
-    # Determine orientation
-    # In GSE45827: rows are samples (151), columns are probes (54,677)
-    # Check if first column has sample identifiers
-    n_head_cols = len(df_head.columns)
-    
+
     # Load full dataset or high-dimensional matrix
     try:
         df = pd.read_csv(file_path, sep=sep, low_memory=False)
@@ -55,13 +46,8 @@ def validate_genomic_dataset(
         logger.error(f"Failed to read genomic file {file_path}: {e}")
         return {"error": str(e), "dataset_name": dataset_name}
 
-    n_rows, n_cols = df.shape
+    n_rows, _n_cols = df.shape
 
-    # Identify gene/probe feature columns vs metadata/sample columns
-    # Find sample ID column (usually first column or contains sample/id/gsm/tcga)
-    sample_id_candidates = [c for c in df.columns if any(k in str(c).lower() for k in ["sample", "id", "gsm", "tcga", "patient"])]
-    sample_col = sample_id_candidates[0] if sample_id_candidates else df.columns[0]
-    
     # Feature columns: numeric columns
     numeric_df = df.select_dtypes(include=[np.number])
     feature_cols = numeric_df.columns.tolist()

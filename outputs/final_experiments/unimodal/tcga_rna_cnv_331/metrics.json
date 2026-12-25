@@ -1,0 +1,22 @@
+{
+  "track": "Part A (TCGA Unimodal CV Baseline)",
+  "model_id": "tcga_rna_cnv_331",
+  "display_name": "TCGA RNA_CNV-331 (Patient T-Stage)",
+  "cohort": "TCGA-BRCA (n=122)",
+  "n_eval": 122,
+  "evaluation_protocol": "5-Fold Patient-Disjoint CV (T1 vs T2+)",
+  "accuracy": 0.5574,
+  "balanced_accuracy": 0.5517,
+  "precision": 0.6364,
+  "recall_sensitivity": 0.5833,
+  "specificity": 0.52,
+  "f1_score": 0.6087,
+  "roc_auc": 0.4825,
+  "pr_auc": 0.559,
+  "cv_roc_auc_mean_sd": "0.5125 \u00b1 0.1483",
+  "brier_score": 0.3591,
+  "ece": 0.3014,
+  "total_parameters": 68034,
+  "weight_memory_mb": 0.26,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\tcga_rna_cnv_331\\best_model.pt"
+}

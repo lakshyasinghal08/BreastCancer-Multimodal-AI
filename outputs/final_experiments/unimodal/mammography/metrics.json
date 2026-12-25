@@ -1,0 +1,21 @@
+{
+  "track": "Part A (Unimodal Screening / Benchmark)",
+  "model_id": "mammography",
+  "display_name": "CBIS-DDSM Mammography",
+  "cohort": "mammography",
+  "n_eval": 135,
+  "evaluation_protocol": "Held-Out Patient-Disjoint Test Split",
+  "accuracy": 0.5852,
+  "balanced_accuracy": 0.533,
+  "precision": 0.6364,
+  "recall_sensitivity": 0.1186,
+  "specificity": 0.9474,
+  "f1_score": 0.2,
+  "roc_auc": 0.57,
+  "pr_auc": 0.5491,
+  "brier_score": 0.2792,
+  "ece": 0.2262,
+  "total_parameters": 153362,
+  "weight_memory_mb": 0.585,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\mammography\\best_model.pt"
+}

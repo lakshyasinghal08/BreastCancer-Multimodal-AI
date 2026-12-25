@@ -1,0 +1,4 @@
+triage_tier,patient_count,pct_of_cohort,calibrated_accuracy,mean_mc_std,mean_entropy
+Tier1_AutoReport,26,21.31,0.5,0.0224,0.1229
+Tier2_StandardReview,39,31.97,0.6154,0.06,0.2546
+Tier3_EscalateUncertain,57,46.72,0.5614,0.2044,0.5628

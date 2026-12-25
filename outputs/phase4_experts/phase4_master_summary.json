@@ -1,0 +1,1132 @@
+{
+  "results": {
+    "mammography": {
+      "modality": "mammography",
+      "architecture": "MammographyClassifier",
+      "in_features_or_shape": [
+        224,
+        224
+      ],
+      "total_parameters": 153362,
+      "weight_memory_mb": 0.585,
+      "train_samples": 613,
+      "val_samples": 133,
+      "test_samples": 135,
+      "best_epoch": 4,
+      "epochs_completed": 10,
+      "best_train_loss": 0.4324,
+      "best_val_loss": 0.9225,
+      "best_val_roc_auc": 0.6172,
+      "sample_metrics": {
+        "accuracy": 0.5851851851851851,
+        "balanced_accuracy": 0.5330062444246209,
+        "precision": 0.6363636363636364,
+        "recall": 0.11864406779661017,
+        "specificity": 0.9473684210526315,
+        "npv": 0.5806451612903226,
+        "f1_score": 0.2,
+        "mcc": 0.11968830701166812,
+        "cohen_kappa": 0.07262021589793902,
+        "roc_auc": 0.5700267618198037,
+        "pr_auc": 0.5490544537601267,
+        "brier_score": 0.2792385099499795,
+        "log_loss": 0.7965022299190575,
+        "tp": 7,
+        "tn": 72,
+        "fp": 4,
+        "fn": 52,
+        "test_loss": 0.8138132393360138,
+        "sample_count": 135,
+        "patient_count": 85
+      },
+      "patient_metrics": {
+        "accuracy": 0.5882352941176471,
+        "balanced_accuracy": 0.5301238738738738,
+        "precision": 0.75,
+        "recall": 0.08108108108108109,
+        "specificity": 0.9791666666666666,
+        "npv": 0.5802469135802469,
+        "f1_score": 0.14634146341463414,
+        "mcc": 0.14105542436877416,
+        "cohen_kappa": 0.06710567576042645,
+        "roc_auc": 0.5472972972972973,
+        "pr_auc": 0.5396398434260194,
+        "brier_score": 0.27806472221868817,
+        "log_loss": 0.7923791915240161,
+        "tp": 3,
+        "tn": 47,
+        "fp": 1,
+        "fn": 34
+      },
+      "error_analysis": {
+        "total_test_samples": 135,
+        "misclassified_count": 56,
+        "error_rate_pct": 41.48,
+        "false_positives": 4,
+        "false_negatives": 52,
+        "test_positive_count": 59,
+        "test_negative_count": 76,
+        "imbalance_ratio_pos_to_neg": 0.776,
+        "top_failure_cases": [
+          {
+            "sample_id": "CBIS_SMP_train_Calc-Training_P_00638_LEFT_CC_FULL_PRE",
+            "patient_id": "CBIS_P_00638",
+            "subtype_label": "MALIGNANT",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.05859385058283806,
+            "abs_error": 0.9414061494171619
+          },
+          {
+            "sample_id": "CBIS_SMP_test_Mass-Test_P_00875_RIGHT_CC_FULL_PRE",
+            "patient_id": "CBIS_P_00875",
+            "subtype_label": "MALIGNANT",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.07636257261037827,
+            "abs_error": 0.9236374273896217
+          },
+          {
+            "sample_id": "CBIS_SMP_train_Mass-Training_P_01071_LEFT_CC_FULL_PRE",
+            "patient_id": "CBIS_P_01071",
+            "subtype_label": "MALIGNANT",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.07987014204263687,
+            "abs_error": 0.9201298579573631
+          },
+          {
+            "sample_id": "CBIS_SMP_train_Calc-Training_P_00584_LEFT_CC_FULL_PRE",
+            "patient_id": "CBIS_P_00584",
+            "subtype_label": "MALIGNANT",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.08078920096158981,
+            "abs_error": 0.9192107990384102
+          },
+          {
+            "sample_id": "CBIS_SMP_test_Calc-Test_P_00353_LEFT_CC_FULL_PRE",
+            "patient_id": "CBIS_P_00353",
+            "subtype_label": "MALIGNANT",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.08365490287542343,
+            "abs_error": 0.9163450971245766
+          }
+        ]
+      },
+      "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mammography\\best_model.pt",
+      "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mammography\\final_model.pt",
+      "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\mammography\\test_predictions.parquet",
+      "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\mammography\\misclassified_samples.csv"
+    },
+    "ultrasound": {
+      "modality": "ultrasound",
+      "architecture": "UltrasoundClassifier",
+      "in_features_or_shape": [
+        224,
+        224
+      ],
+      "total_parameters": 153362,
+      "weight_memory_mb": 0.585,
+      "train_samples": 546,
+      "val_samples": 118,
+      "test_samples": 116,
+      "best_epoch": 7,
+      "epochs_completed": 13,
+      "best_train_loss": 0.2702,
+      "best_val_loss": 0.7993,
+      "best_val_roc_auc": 0.7024,
+      "sample_metrics": {
+        "accuracy": 0.7844827586206896,
+        "balanced_accuracy": 0.6787476280834914,
+        "precision": 0.6363636363636364,
+        "recall": 0.45161290322580644,
+        "specificity": 0.9058823529411765,
+        "npv": 0.8191489361702128,
+        "f1_score": 0.5283018867924528,
+        "mcc": 0.40353882564787963,
+        "cohen_kappa": 0.3938127090301001,
+        "roc_auc": 0.7688804554079696,
+        "pr_auc": 0.509311178874056,
+        "brier_score": 0.17447739121077205,
+        "log_loss": 0.568061640885953,
+        "tp": 14,
+        "tn": 77,
+        "fp": 8,
+        "fn": 17,
+        "test_loss": 0.7158281207084656,
+        "sample_count": 116,
+        "patient_count": 116
+      },
+      "patient_metrics": {
+        "accuracy": 0.7844827586206896,
+        "balanced_accuracy": 0.6787476280834914,
+        "precision": 0.6363636363636364,
+        "recall": 0.45161290322580644,
+        "specificity": 0.9058823529411765,
+        "npv": 0.8191489361702128,
+        "f1_score": 0.5283018867924528,
+        "mcc": 0.40353882564787963,
+        "cohen_kappa": 0.3938127090301001,
+        "roc_auc": 0.7688804554079696,
+        "pr_auc": 0.509311178874056,
+        "brier_score": 0.17447739121077202,
+        "log_loss": 0.568061640885953,
+        "tp": 14,
+        "tn": 77,
+        "fp": 8,
+        "fn": 17
+      },
+      "error_analysis": {
+        "total_test_samples": 116,
+        "misclassified_count": 25,
+        "error_rate_pct": 21.55,
+        "false_positives": 8,
+        "false_negatives": 17,
+        "test_positive_count": 31,
+        "test_negative_count": 85,
+        "imbalance_ratio_pos_to_neg": 0.365,
+        "top_failure_cases": [
+          {
+            "sample_id": "BUSI_SMP_benign_413",
+            "patient_id": "BUSI_benign_413",
+            "subtype_label": "benign",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.9876701831817627,
+            "abs_error": 0.9876701831817627
+          },
+          {
+            "sample_id": "BUSI_SMP_malignant_066",
+            "patient_id": "BUSI_malignant_066",
+            "subtype_label": "malignant",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.015965353697538376,
+            "abs_error": 0.9840346463024616
+          },
+          {
+            "sample_id": "BUSI_SMP_malignant_110",
+            "patient_id": "BUSI_malignant_110",
+            "subtype_label": "malignant",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.03016197867691517,
+            "abs_error": 0.9698380213230848
+          },
+          {
+            "sample_id": "BUSI_SMP_malignant_088",
+            "patient_id": "BUSI_malignant_088",
+            "subtype_label": "malignant",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.04972601681947708,
+            "abs_error": 0.9502739831805229
+          },
+          {
+            "sample_id": "BUSI_SMP_benign_131",
+            "patient_id": "BUSI_benign_131",
+            "subtype_label": "benign",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.9459626078605652,
+            "abs_error": 0.9459626078605652
+          }
+        ]
+      },
+      "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ultrasound\\best_model.pt",
+      "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ultrasound\\final_model.pt",
+      "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\ultrasound\\test_predictions.parquet",
+      "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\ultrasound\\misclassified_samples.csv"
+    },
+    "histopathology": {
+      "modality": "histopathology",
+      "architecture": "HistopathologyClassifier",
+      "in_features_or_shape": [
+        224,
+        224
+      ],
+      "total_parameters": 153650,
+      "weight_memory_mb": 0.586,
+      "train_samples": 2568,
+      "val_samples": 544,
+      "test_samples": 544,
+      "best_epoch": 6,
+      "epochs_completed": 7,
+      "best_train_loss": 0.3475,
+      "best_val_loss": 0.4699,
+      "best_val_roc_auc": 0.8997,
+      "sample_metrics": {
+        "accuracy": 0.8069852941176471,
+        "balanced_accuracy": 0.806985294117647,
+        "precision": 0.7992831541218638,
+        "recall": 0.8198529411764706,
+        "sensitivity": 0.8198529411764706,
+        "specificity": 0.7941176470588235,
+        "npv": 0.8150943396226416,
+        "f1_score": 0.8094373865698731,
+        "mcc": 0.614174007291777,
+        "cohen_kappa": 0.6139705882352942,
+        "roc_auc": 0.8837991998269896,
+        "pr_auc": 0.8798972666892446,
+        "brier_score": 0.1400394720654239,
+        "log_loss": 0.44702270618221973,
+        "confusion_matrix": [
+          [
+            216,
+            56
+          ],
+          [
+            49,
+            223
+          ]
+        ],
+        "tp": 223,
+        "tn": 216,
+        "fp": 56,
+        "fn": 49,
+        "test_loss": 0.48032894399431014,
+        "sample_count": 544,
+        "patient_count": 34
+      },
+      "patient_metrics": {
+        "accuracy": 0.5882352941176471,
+        "balanced_accuracy": 0.29411764705882354,
+        "precision": 1.0,
+        "recall": 0.5882352941176471,
+        "sensitivity": 0.5882352941176471,
+        "specificity": 0.0,
+        "npv": 0.0,
+        "f1_score": 0.7407407407407407,
+        "mcc": 0.0,
+        "cohen_kappa": 0.0,
+        "roc_auc": 0.5,
+        "pr_auc": 1.0,
+        "brier_score": 0.2528888213781939,
+        "log_loss": 0.7014686596262799,
+        "confusion_matrix": [
+          [
+            0,
+            0
+          ],
+          [
+            14,
+            20
+          ]
+        ],
+        "tp": 20,
+        "tn": 0,
+        "fp": 0,
+        "fn": 14
+      },
+      "error_analysis": {
+        "total_test_samples": 544,
+        "misclassified_count": 105,
+        "error_rate_pct": 19.3,
+        "false_positives": 56,
+        "false_negatives": 49,
+        "test_positive_count": 272,
+        "test_negative_count": 272,
+        "imbalance_ratio_pos_to_neg": 1.0,
+        "top_failure_cases": [
+          {
+            "sample_id": "HISTO_SMP_10253_1_485",
+            "patient_id": "HISTO_10253",
+            "subtype_label": "idc_1",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.012366005219519138,
+            "abs_error": 0.9876339947804809
+          },
+          {
+            "sample_id": "HISTO_SMP_10253_1_488",
+            "patient_id": "HISTO_10253",
+            "subtype_label": "idc_1",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.022543171420693398,
+            "abs_error": 0.9774568285793066
+          },
+          {
+            "sample_id": "HISTO_SMP_12898_0_92553",
+            "patient_id": "HISTO_12898",
+            "subtype_label": "idc_0",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.9703972935676575,
+            "abs_error": 0.9703972935676575
+          },
+          {
+            "sample_id": "HISTO_SMP_13916_1_144095",
+            "patient_id": "HISTO_13916",
+            "subtype_label": "idc_1",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.031227275729179382,
+            "abs_error": 0.9687727242708206
+          },
+          {
+            "sample_id": "HISTO_SMP_12883_1_83313",
+            "patient_id": "HISTO_12883",
+            "subtype_label": "idc_1",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.03140733391046524,
+            "abs_error": 0.9685926660895348
+          }
+        ]
+      },
+      "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\histopathology\\best_model.pt",
+      "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\histopathology\\final_model.pt",
+      "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\histopathology\\test_predictions.parquet",
+      "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\histopathology\\misclassified_samples.csv"
+    },
+    "mri": {
+      "modality": "mri",
+      "architecture": "MRIClassifier",
+      "in_features_or_shape": [
+        224,
+        224
+      ],
+      "total_parameters": 153362,
+      "weight_memory_mb": 0.585,
+      "train_samples": 1376,
+      "val_samples": 277,
+      "test_samples": 288,
+      "best_epoch": 8,
+      "epochs_completed": 12,
+      "best_train_loss": 0.3444,
+      "best_val_loss": 0.9786,
+      "best_val_roc_auc": 0.5645,
+      "sample_metrics": {
+        "accuracy": 0.5555555555555556,
+        "balanced_accuracy": 0.48958333333333337,
+        "precision": 0.66,
+        "recall": 0.6875,
+        "specificity": 0.2916666666666667,
+        "npv": 0.3181818181818182,
+        "f1_score": 0.673469387755102,
+        "mcc": -0.021320071635561044,
+        "cohen_kappa": -0.021276595744680687,
+        "roc_auc": 0.4808485243055556,
+        "pr_auc": 0.6436066071203188,
+        "brier_score": 0.30543171528201263,
+        "log_loss": 0.9434317656029629,
+        "tp": 132,
+        "tn": 28,
+        "fp": 68,
+        "fn": 60,
+        "test_loss": 0.9665975040859647,
+        "sample_count": 288,
+        "patient_count": 18
+      },
+      "patient_metrics": {
+        "accuracy": 0.6111111111111112,
+        "balanced_accuracy": 0.4583333333333333,
+        "precision": 0.6470588235294118,
+        "recall": 0.9166666666666666,
+        "specificity": 0.0,
+        "npv": 0.0,
+        "f1_score": 0.7586206896551724,
+        "mcc": -0.17149858514250885,
+        "cohen_kappa": -0.10526315789473667,
+        "roc_auc": 0.4305555555555556,
+        "pr_auc": 0.5752555451084863,
+        "brier_score": 0.23934271731684062,
+        "log_loss": 0.6797176762885478,
+        "tp": 11,
+        "tn": 0,
+        "fp": 6,
+        "fn": 1
+      },
+      "error_analysis": {
+        "total_test_samples": 288,
+        "misclassified_count": 128,
+        "error_rate_pct": 44.44,
+        "false_positives": 68,
+        "false_negatives": 60,
+        "test_positive_count": 192,
+        "test_negative_count": 96,
+        "imbalance_ratio_pos_to_neg": 2.0,
+        "top_failure_cases": [
+          {
+            "sample_id": "VGF_SMP_TCGA-E2-A159_MRI_146161",
+            "patient_id": "TCGA-E2-A159",
+            "subtype_label": "Stage IIA",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.0035725163761526346,
+            "abs_error": 0.9964274836238474
+          },
+          {
+            "sample_id": "VGF_SMP_TCGA-AR-A24S_MRI_25798",
+            "patient_id": "TCGA-AR-A24S",
+            "subtype_label": "Stage I",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.9959767460823059,
+            "abs_error": 0.9959767460823059
+          },
+          {
+            "sample_id": "VGF_SMP_TCGA-BH-A201_MRI_124175",
+            "patient_id": "TCGA-BH-A201",
+            "subtype_label": "Stage IA",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.9951627254486084,
+            "abs_error": 0.9951627254486084
+          },
+          {
+            "sample_id": "VGF_SMP_TCGA-BH-A201_MRI_124596",
+            "patient_id": "TCGA-BH-A201",
+            "subtype_label": "Stage IA",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.9927775859832764,
+            "abs_error": 0.9927775859832764
+          },
+          {
+            "sample_id": "VGF_SMP_TCGA-BH-A0H7_MRI_98168",
+            "patient_id": "TCGA-BH-A0H7",
+            "subtype_label": "Stage IIIA",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.990376889705658,
+            "abs_error": 0.990376889705658
+          }
+        ]
+      },
+      "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mri\\best_model.pt",
+      "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mri\\final_model.pt",
+      "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\mri\\test_predictions.parquet",
+      "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\mri\\misclassified_samples.csv"
+    },
+    "clinical": {
+      "modality": "clinical",
+      "architecture": "ClinicalDiagnosticMLP",
+      "in_features_or_shape": 30,
+      "total_parameters": 43490,
+      "weight_memory_mb": 0.166,
+      "train_samples": 398,
+      "val_samples": 86,
+      "test_samples": 85,
+      "best_epoch": 1,
+      "epochs_completed": 9,
+      "best_train_loss": 0.4129,
+      "best_val_loss": 0.1727,
+      "best_val_roc_auc": 1.0,
+      "sample_metrics": {
+        "accuracy": 0.9411764705882353,
+        "balanced_accuracy": 0.9466391509433962,
+        "precision": 0.8857142857142857,
+        "recall": 0.96875,
+        "specificity": 0.9245283018867925,
+        "npv": 0.98,
+        "f1_score": 0.9253731343283582,
+        "mcc": 0.8793883027775584,
+        "cohen_kappa": 0.8769898697539797,
+        "roc_auc": 0.9882075471698113,
+        "pr_auc": 0.987249108060563,
+        "brier_score": 0.04096904592649554,
+        "log_loss": 0.1463103405468238,
+        "tp": 31,
+        "tn": 49,
+        "fp": 4,
+        "fn": 1,
+        "test_loss": 0.22506948312123617,
+        "sample_count": 85,
+        "patient_count": 85
+      },
+      "patient_metrics": {
+        "accuracy": 0.9411764705882353,
+        "balanced_accuracy": 0.9466391509433962,
+        "precision": 0.8857142857142857,
+        "recall": 0.96875,
+        "specificity": 0.9245283018867925,
+        "npv": 0.98,
+        "f1_score": 0.9253731343283582,
+        "mcc": 0.8793883027775584,
+        "cohen_kappa": 0.8769898697539797,
+        "roc_auc": 0.9882075471698113,
+        "pr_auc": 0.987249108060563,
+        "brier_score": 0.04096904592649554,
+        "log_loss": 0.1463103405468238,
+        "tp": 31,
+        "tn": 49,
+        "fp": 4,
+        "fn": 1
+      },
+      "error_analysis": {
+        "total_test_samples": 85,
+        "misclassified_count": 5,
+        "error_rate_pct": 5.88,
+        "false_positives": 4,
+        "false_negatives": 1,
+        "test_positive_count": 32,
+        "test_negative_count": 53,
+        "imbalance_ratio_pos_to_neg": 0.604,
+        "top_failure_cases": [
+          {
+            "sample_id": "CLIN_SMP_0297_892189",
+            "patient_id": "CLIN_892189",
+            "subtype_label": "M",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.06230372190475464,
+            "abs_error": 0.9376962780952454
+          },
+          {
+            "sample_id": "CLIN_SMP_0238_883270",
+            "patient_id": "CLIN_883270",
+            "subtype_label": "B",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.8693180680274963,
+            "abs_error": 0.8693180680274963
+          },
+          {
+            "sample_id": "CLIN_SMP_0465_9113239",
+            "patient_id": "CLIN_9113239",
+            "subtype_label": "B",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.7518347501754761,
+            "abs_error": 0.7518347501754761
+          },
+          {
+            "sample_id": "CLIN_SMP_0455_9112085",
+            "patient_id": "CLIN_9112085",
+            "subtype_label": "B",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.6673978567123413,
+            "abs_error": 0.6673978567123413
+          },
+          {
+            "sample_id": "CLIN_SMP_0363_9010872",
+            "patient_id": "CLIN_9010872",
+            "subtype_label": "B",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.6457171440124512,
+            "abs_error": 0.6457171440124512
+          }
+        ]
+      },
+      "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\clinical\\best_model.pt",
+      "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\clinical\\final_model.pt",
+      "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\clinical\\test_predictions.parquet",
+      "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\clinical\\misclassified_samples.csv"
+    },
+    "ehr": {
+      "modality": "ehr",
+      "architecture": "EHRExpertMLP",
+      "in_features_or_shape": 33,
+      "total_parameters": 63618,
+      "weight_memory_mb": 0.243,
+      "train_samples": 225,
+      "val_samples": 48,
+      "test_samples": 48,
+      "best_epoch": 1,
+      "epochs_completed": 9,
+      "best_train_loss": 0.8314,
+      "best_val_loss": 0.6846,
+      "best_val_roc_auc": 0.6809,
+      "sample_metrics": {
+        "accuracy": 0.75,
+        "balanced_accuracy": 0.717948717948718,
+        "precision": 0.4,
+        "recall": 0.6666666666666666,
+        "specificity": 0.7692307692307693,
+        "npv": 0.9090909090909091,
+        "f1_score": 0.5,
+        "mcc": 0.3670584895244009,
+        "cohen_kappa": 0.3469387755102041,
+        "roc_auc": 0.6125356125356125,
+        "pr_auc": 0.29501141797200514,
+        "brier_score": 0.21336099478179835,
+        "log_loss": 0.6193617072456772,
+        "tp": 6,
+        "tn": 30,
+        "fp": 9,
+        "fn": 3,
+        "test_loss": 0.7279213666915894,
+        "sample_count": 48,
+        "patient_count": 48
+      },
+      "patient_metrics": {
+        "accuracy": 0.75,
+        "balanced_accuracy": 0.717948717948718,
+        "precision": 0.4,
+        "recall": 0.6666666666666666,
+        "specificity": 0.7692307692307693,
+        "npv": 0.9090909090909091,
+        "f1_score": 0.5,
+        "mcc": 0.3670584895244009,
+        "cohen_kappa": 0.3469387755102041,
+        "roc_auc": 0.6125356125356125,
+        "pr_auc": 0.29501141797200514,
+        "brier_score": 0.21336099478179835,
+        "log_loss": 0.6193617072456772,
+        "tp": 6,
+        "tn": 30,
+        "fp": 9,
+        "fn": 3
+      },
+      "error_analysis": {
+        "total_test_samples": 48,
+        "misclassified_count": 12,
+        "error_rate_pct": 25.0,
+        "false_positives": 9,
+        "false_negatives": 3,
+        "test_positive_count": 9,
+        "test_negative_count": 39,
+        "imbalance_ratio_pos_to_neg": 0.231,
+        "top_failure_cases": [
+          {
+            "sample_id": "EHR_SMP_0327_TCGA-E2-A1B5",
+            "patient_id": "TCGA-E2-A1B5",
+            "subtype_label": "II",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.2275000661611557,
+            "abs_error": 0.7724999338388443
+          },
+          {
+            "sample_id": "EHR_SMP_0131_TCGA-EW-A1PE",
+            "patient_id": "TCGA-EW-A1PE",
+            "subtype_label": "II",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.23596669733524323,
+            "abs_error": 0.7640333026647568
+          },
+          {
+            "sample_id": "EHR_SMP_0025_TCGA-AC-A62Y",
+            "patient_id": "TCGA-AC-A62Y",
+            "subtype_label": "II",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.3210313618183136,
+            "abs_error": 0.6789686381816864
+          },
+          {
+            "sample_id": "EHR_SMP_0020_TCGA-AC-A3HN",
+            "patient_id": "TCGA-AC-A3HN",
+            "subtype_label": "II",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.6275328993797302,
+            "abs_error": 0.6275328993797302
+          },
+          {
+            "sample_id": "EHR_SMP_0019_TCGA-E2-A1B4",
+            "patient_id": "TCGA-E2-A1B4",
+            "subtype_label": "III",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.6110720038414001,
+            "abs_error": 0.6110720038414001
+          }
+        ]
+      },
+      "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ehr\\best_model.pt",
+      "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ehr\\final_model.pt",
+      "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\ehr\\test_predictions.parquet",
+      "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\ehr\\misclassified_samples.csv"
+    },
+    "genomic": {
+      "modality": "genomic",
+      "architecture": "GenomicExpertNetwork",
+      "in_features_or_shape": 54675,
+      "total_parameters": 14114568,
+      "weight_memory_mb": 53.843,
+      "train_samples": 96,
+      "val_samples": 19,
+      "test_samples": 22,
+      "best_epoch": 3,
+      "epochs_completed": 10,
+      "best_train_loss": 0.6766,
+      "best_val_loss": 0.7081,
+      "best_val_roc_auc": 1.0,
+      "sample_metrics": {
+        "accuracy": 0.8636363636363636,
+        "balanced_accuracy": 0.9285714285714286,
+        "precision": 1.0,
+        "recall": 0.8571428571428571,
+        "specificity": 1.0,
+        "npv": 0.25,
+        "f1_score": 0.923076923076923,
+        "mcc": 0.4629100498862757,
+        "cohen_kappa": 0.35294117647058815,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0000000000000002,
+        "brier_score": 0.14811004695288588,
+        "log_loss": 0.46557620767955166,
+        "tp": 18,
+        "tn": 1,
+        "fp": 0,
+        "fn": 3,
+        "test_loss": 0.7075532078742981,
+        "sample_count": 22,
+        "patient_count": 22
+      },
+      "patient_metrics": {
+        "accuracy": 0.8636363636363636,
+        "balanced_accuracy": 0.9285714285714286,
+        "precision": 1.0,
+        "recall": 0.8571428571428571,
+        "specificity": 1.0,
+        "npv": 0.25,
+        "f1_score": 0.923076923076923,
+        "mcc": 0.4629100498862757,
+        "cohen_kappa": 0.35294117647058815,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0000000000000002,
+        "brier_score": 0.14811004695288588,
+        "log_loss": 0.46557620767955155,
+        "tp": 18,
+        "tn": 1,
+        "fp": 0,
+        "fn": 3
+      },
+      "error_analysis": {
+        "total_test_samples": 22,
+        "misclassified_count": 3,
+        "error_rate_pct": 13.64,
+        "false_positives": 0,
+        "false_negatives": 3,
+        "test_positive_count": 21,
+        "test_negative_count": 1,
+        "imbalance_ratio_pos_to_neg": 21.0,
+        "top_failure_cases": [
+          {
+            "sample_id": "GSE_SMP_0039_149",
+            "patient_id": "GSE_149",
+            "subtype_label": "basal",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.4167359471321106,
+            "abs_error": 0.5832640528678894
+          },
+          {
+            "sample_id": "GSE_SMP_0063_134",
+            "patient_id": "GSE_134",
+            "subtype_label": "HER",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.4524734318256378,
+            "abs_error": 0.5475265681743622
+          },
+          {
+            "sample_id": "GSE_SMP_0127_192",
+            "patient_id": "GSE_192",
+            "subtype_label": "luminal_B",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.4867013692855835,
+            "abs_error": 0.5132986307144165
+          }
+        ]
+      },
+      "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\genomic\\best_model.pt",
+      "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\genomic\\final_model.pt",
+      "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\genomic\\test_predictions.parquet",
+      "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\genomic\\misclassified_samples.csv"
+    }
+  },
+  "exports": {
+    "mammography": {
+      "modality": "mammography",
+      "exported_at": "2026-12-13T00:07:00.984519",
+      "input_shape": [
+        2,
+        1,
+        224,
+        224
+      ],
+      "tolerance": 0.0001,
+      "torchscript": {
+        "status": "verified",
+        "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mammography\\model_torchscript.pt",
+        "size_bytes": 780767,
+        "sha256": "85c8027dc5332e7696fa17711cbd96c48a282c2fd5d73be60b054a3b810cb508",
+        "max_logit_abs_diff": 0.0,
+        "max_embed_abs_diff": 0.0,
+        "parity_passed": true
+      },
+      "onnx": {
+        "status": "blocked_by_environment",
+        "parity_passed": false,
+        "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+      }
+    },
+    "ultrasound": {
+      "modality": "ultrasound",
+      "exported_at": "2026-12-13T00:07:11.196783",
+      "input_shape": [
+        2,
+        1,
+        224,
+        224
+      ],
+      "tolerance": 0.0001,
+      "torchscript": {
+        "status": "verified",
+        "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ultrasound\\model_torchscript.pt",
+        "size_bytes": 783109,
+        "sha256": "158a3bddd206ce27384dbfc31d69edb0ac1fa52ccb87245d3c1d011f898614ca",
+        "max_logit_abs_diff": 0.0,
+        "max_embed_abs_diff": 0.0,
+        "parity_passed": true
+      },
+      "onnx": {
+        "status": "blocked_by_environment",
+        "parity_passed": false,
+        "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+      }
+    },
+    "histopathology": {
+      "modality": "histopathology",
+      "exported_at": "2026-12-13T00:07:17.690380",
+      "input_shape": [
+        2,
+        3,
+        224,
+        224
+      ],
+      "tolerance": 0.0001,
+      "torchscript": {
+        "status": "verified",
+        "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\histopathology\\model_torchscript.pt",
+        "size_bytes": 784267,
+        "sha256": "a68e53a8850967354c229b708d4529894213b17cfddce6f03665f7484453eb7f",
+        "max_logit_abs_diff": 0.0,
+        "max_embed_abs_diff": 0.0,
+        "parity_passed": true
+      },
+      "onnx": {
+        "status": "blocked_by_environment",
+        "parity_passed": false,
+        "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+      }
+    },
+    "mri": {
+      "modality": "mri",
+      "exported_at": "2026-12-13T00:07:21.188411",
+      "input_shape": [
+        2,
+        1,
+        224,
+        224
+      ],
+      "tolerance": 0.0001,
+      "torchscript": {
+        "status": "verified",
+        "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mri\\model_torchscript.pt",
+        "size_bytes": 783157,
+        "sha256": "76a0a72f2b0ea90f34a8dce2dfb79324342a21170068d789df3f259549417787",
+        "max_logit_abs_diff": 0.0,
+        "max_embed_abs_diff": 0.0,
+        "parity_passed": true
+      },
+      "onnx": {
+        "status": "blocked_by_environment",
+        "parity_passed": false,
+        "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+      }
+    },
+    "clinical": {
+      "modality": "clinical",
+      "exported_at": "2026-12-13T00:07:23.496777",
+      "input_shape": [
+        2,
+        30
+      ],
+      "tolerance": 0.0001,
+      "torchscript": {
+        "status": "verified",
+        "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\clinical\\model_torchscript.pt",
+        "size_bytes": 228333,
+        "sha256": "476812c637e87c354eec77770c7172f43bd08a79f45032f2eba62a276fe33a04",
+        "max_logit_abs_diff": 0.0,
+        "max_embed_abs_diff": 0.0,
+        "parity_passed": true
+      },
+      "onnx": {
+        "status": "blocked_by_environment",
+        "parity_passed": false,
+        "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+      }
+    },
+    "ehr": {
+      "modality": "ehr",
+      "exported_at": "2026-12-13T00:07:24.454209",
+      "input_shape": [
+        2,
+        33
+      ],
+      "tolerance": 0.0001,
+      "torchscript": {
+        "status": "verified",
+        "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\ehr\\model_torchscript.pt",
+        "size_bytes": 299109,
+        "sha256": "75750ff737cd2376cee103f37acc12bbe07fa29f70b7751cb139810b663dca3a",
+        "max_logit_abs_diff": 0.0,
+        "max_embed_abs_diff": 0.0,
+        "parity_passed": true
+      },
+      "onnx": {
+        "status": "blocked_by_environment",
+        "parity_passed": false,
+        "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+      }
+    },
+    "genomic": {
+      "modality": "genomic",
+      "exported_at": "2026-12-13T00:07:25.451654",
+      "input_shape": [
+        2,
+        54675
+      ],
+      "tolerance": 0.0001,
+      "torchscript": {
+        "status": "verified",
+        "path": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\genomic\\model_torchscript.pt",
+        "size_bytes": 56501217,
+        "sha256": "89442e2cdf0120f003003a1fa59e9e44c2455ce3d0a1b8787152c50903b19779",
+        "max_logit_abs_diff": 0.0,
+        "max_embed_abs_diff": 0.0,
+        "parity_passed": true
+      },
+      "onnx": {
+        "status": "blocked_by_environment",
+        "parity_passed": false,
+        "reason": "VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading onnx/onnx-ml.proto: gencode 6.31.1 runtime 5.29.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee."
+      }
+    }
+  },
+  "cv": [
+    {
+      "modality": "clinical",
+      "n_folds": 5,
+      "accuracy_mean": 0.9737,
+      "accuracy_std": 0.0186,
+      "accuracy_ci95_low": 0.9573,
+      "accuracy_ci95_high": 0.99,
+      "balanced_accuracy_mean": 0.9732,
+      "balanced_accuracy_std": 0.0192,
+      "balanced_accuracy_ci95_low": 0.9564,
+      "balanced_accuracy_ci95_high": 0.9901,
+      "precision_mean": 0.9589,
+      "precision_std": 0.0324,
+      "precision_ci95_low": 0.9305,
+      "precision_ci95_high": 0.9873,
+      "recall_mean": 0.9717,
+      "recall_std": 0.0261,
+      "recall_ci95_low": 0.9487,
+      "recall_ci95_high": 0.9946,
+      "specificity_mean": 0.9748,
+      "specificity_std": 0.0206,
+      "specificity_ci95_low": 0.9568,
+      "specificity_ci95_high": 0.9929,
+      "f1_score_mean": 0.965,
+      "f1_score_std": 0.0247,
+      "f1_score_ci95_low": 0.9433,
+      "f1_score_ci95_high": 0.9867,
+      "roc_auc_mean": 0.9957,
+      "roc_auc_std": 0.0065,
+      "roc_auc_ci95_low": 0.99,
+      "roc_auc_ci95_high": 1.0,
+      "pr_auc_mean": 0.9948,
+      "pr_auc_std": 0.0071,
+      "pr_auc_ci95_low": 0.9886,
+      "pr_auc_ci95_high": 1.0,
+      "mcc_mean": 0.9442,
+      "mcc_std": 0.0393,
+      "mcc_ci95_low": 0.9098,
+      "mcc_ci95_high": 0.9787
+    },
+    {
+      "modality": "ehr",
+      "n_folds": 5,
+      "accuracy_mean": 0.5765,
+      "accuracy_std": 0.0806,
+      "accuracy_ci95_low": 0.5059,
+      "accuracy_ci95_high": 0.6471,
+      "balanced_accuracy_mean": 0.5302,
+      "balanced_accuracy_std": 0.0651,
+      "balanced_accuracy_ci95_low": 0.4732,
+      "balanced_accuracy_ci95_high": 0.5872,
+      "precision_mean": 0.2304,
+      "precision_std": 0.072,
+      "precision_ci95_low": 0.1674,
+      "precision_ci95_high": 0.2935,
+      "recall_mean": 0.4513,
+      "recall_std": 0.177,
+      "recall_ci95_low": 0.2961,
+      "recall_ci95_high": 0.6065,
+      "specificity_mean": 0.6091,
+      "specificity_std": 0.1271,
+      "specificity_ci95_low": 0.4977,
+      "specificity_ci95_high": 0.7205,
+      "f1_score_mean": 0.3001,
+      "f1_score_std": 0.0901,
+      "f1_score_ci95_low": 0.2211,
+      "f1_score_ci95_high": 0.3791,
+      "roc_auc_mean": 0.551,
+      "roc_auc_std": 0.078,
+      "roc_auc_ci95_low": 0.4825,
+      "roc_auc_ci95_high": 0.6194,
+      "pr_auc_mean": 0.2525,
+      "pr_auc_std": 0.0598,
+      "pr_auc_ci95_low": 0.2001,
+      "pr_auc_ci95_high": 0.305,
+      "mcc_mean": 0.0516,
+      "mcc_std": 0.112,
+      "mcc_ci95_low": 0.0,
+      "mcc_ci95_high": 0.1497
+    },
+    {
+      "modality": "genomic",
+      "n_folds": 5,
+      "accuracy_mean": 0.9579,
+      "accuracy_std": 0.0566,
+      "accuracy_ci95_low": 0.9083,
+      "accuracy_ci95_high": 1.0,
+      "balanced_accuracy_mean": 0.9775,
+      "balanced_accuracy_std": 0.0304,
+      "balanced_accuracy_ci95_low": 0.9509,
+      "balanced_accuracy_ci95_high": 1.0,
+      "precision_mean": 1.0,
+      "precision_std": 0.0,
+      "precision_ci95_low": 1.0,
+      "precision_ci95_high": 1.0,
+      "recall_mean": 0.955,
+      "recall_std": 0.0608,
+      "recall_ci95_low": 0.9017,
+      "recall_ci95_high": 1.0,
+      "specificity_mean": 1.0,
+      "specificity_std": 0.0,
+      "specificity_ci95_low": 1.0,
+      "specificity_ci95_high": 1.0,
+      "f1_score_mean": 0.9762,
+      "f1_score_std": 0.0329,
+      "f1_score_ci95_low": 0.9473,
+      "f1_score_ci95_high": 1.0,
+      "roc_auc_mean": 1.0,
+      "roc_auc_std": 0.0,
+      "roc_auc_ci95_low": 1.0,
+      "roc_auc_ci95_high": 1.0,
+      "pr_auc_mean": 1.0,
+      "pr_auc_std": 0.0,
+      "pr_auc_ci95_low": 1.0,
+      "pr_auc_ci95_high": 1.0,
+      "mcc_mean": 0.8054,
+      "mcc_std": 0.2016,
+      "mcc_ci95_low": 0.6287,
+      "mcc_ci95_high": 0.9821
+    }
+  ]
+}

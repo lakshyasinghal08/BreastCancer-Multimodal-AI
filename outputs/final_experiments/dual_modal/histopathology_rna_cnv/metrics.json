@@ -1,0 +1,23 @@
+{
+  "track": "Part B (Dual-Modal 5-Fold CV)",
+  "model_id": "histopathology_rna_cnv",
+  "display_name": "Dual: Histopathology (SVS) + RNA_CNV (331)",
+  "cohort": "TCGA-BRCA Paired (n=115)",
+  "n_eval": 115,
+  "evaluation_protocol": "5-Fold Patient-Disjoint CV (T1 vs T2+)",
+  "accuracy": 0.487,
+  "balanced_accuracy": 0.4479,
+  "precision": 0.5556,
+  "recall_sensitivity": 0.6618,
+  "specificity": 0.234,
+  "f1_score": 0.604,
+  "roc_auc": 0.4703,
+  "pr_auc": 0.6433,
+  "cv_roc_auc_mean_sd": "0.4451 \u00b1 0.1533",
+  "cv_f1_mean_sd": "0.5993 \u00b1 0.1339",
+  "brier_score": 0.4507,
+  "ece": 0.4625,
+  "total_parameters": 384523,
+  "weight_memory_mb": 1.467,
+  "checkpoint_path": "outputs\\final_experiments\\dual_modal\\histopathology_rna_cnv\\best_model.pt"
+}

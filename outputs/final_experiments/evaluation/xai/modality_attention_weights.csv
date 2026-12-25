@@ -1,0 +1,5 @@
+modality,n_present,mean_weight_when_present,std_weight_when_present,n_absent,max_weight_when_absent
+histopathology,115,0.0515,0.0365,7,0.0
+mri,122,0.329,0.1964,0,0.0
+ehr,47,0.3977,0.1741,75,0.0
+rna_cnv,122,0.4693,0.237,0,0.0

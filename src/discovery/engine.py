@@ -8,14 +8,15 @@ import hashlib
 import logging
 from pathlib import Path
 from datetime import datetime
-from collections import Counter, defaultdict
-from typing import Dict, List, Optional, Any, Tuple, Union
+from collections import defaultdict
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 import numpy as np
 from PIL import Image
 import matplotlib
 matplotlib.use("Agg")  # Non-interactive backend
+from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 import networkx as nx
 # Set publication styling
@@ -222,7 +223,7 @@ def identify_medical_modality(
     if not modality_scores:
         return "Unknown", 0.40, ["Insufficient diagnostic markers"]
 
-    best_modality = max(modality_scores, key=modality_scores.get)
+    best_modality = max(modality_scores, key=lambda k: modality_scores[k])
     max_score = modality_scores[best_modality]
     conf = min(0.99, max(0.50, max_score / 5.0))
 
@@ -384,7 +385,6 @@ def build_dataset_and_patient_registries(
 
         # Scan for patient identifiers
         has_patient_info = False
-        patient_count_est = 0
 
         # From directory hierarchy (e.g. TCGA-* or numbers)
         for rel_p in df_ds["Relative Path"].values:
@@ -611,7 +611,7 @@ def generate_publication_visualizations(
     figures_dir.mkdir(parents=True, exist_ok=True)
     generated_files = []
 
-    def save_multiformat(fig: plt.Figure, base_name: str):
+    def save_multiformat(fig: Figure, base_name: str) -> None:
         for fmt in ["png", "svg", "pdf"]:
             out_p = figures_dir / f"{base_name}.{fmt}"
             fig.savefig(out_p, dpi=300, bbox_inches="tight")
@@ -626,14 +626,14 @@ def generate_publication_visualizations(
     x = np.arange(len(df_registry))
     width = 0.35
 
-    rects1 = ax1.bar(x - width/2, df_registry["Total Files"] / 1000, width, label="Files (x1000)", color=color1)
+    ax1.bar(x - width/2, df_registry["Total Files"] / 1000, width, label="Files (x1000)", color=color1)
     ax1.set_ylabel("Total Files (Thousands)", color=color1, fontweight="bold")
     ax1.tick_params(axis="y", labelcolor=color1)
     ax1.set_xticks(x)
     ax1.set_xticklabels(df_registry["Dataset Name"], rotation=25, ha="right", fontweight="bold")
 
     ax2 = ax1.twinx()
-    rects2 = ax2.bar(x + width/2, df_registry["Storage Size (MB)"], width, label="Size (MB)", color=color2)
+    ax2.bar(x + width/2, df_registry["Storage Size (MB)"], width, label="Size (MB)", color=color2)
     ax2.set_ylabel("Storage Footprint (MB)", color=color2, fontweight="bold")
     ax2.tick_params(axis="y", labelcolor=color2)
 
@@ -644,20 +644,21 @@ def generate_publication_visualizations(
     # Figure 2: File Type Distribution
     fig, ax = plt.subplots(figsize=(8, 4.5))
     top_exts = df_inventory["Extension"].value_counts().head(8)
-    bars = ax.barh(top_exts.index, top_exts.values, color="#2ca02c", edgecolor="#1b611b")
+    top_ext_vals = top_exts.to_numpy(dtype=float)
+    bars = ax.barh(list(top_exts.index), top_ext_vals, color="#2ca02c", edgecolor="#1b611b")
     ax.set_xlabel("Number of Files", fontweight="bold")
     ax.set_ylabel("File Extension", fontweight="bold")
     ax.set_title("Figure 2: File Extension Distribution Across Multimodal Corpus", fontweight="bold", pad=12)
     for bar in bars:
         w = bar.get_width()
         ax.annotate(f"{int(w):,}", xy=(w, bar.get_y() + bar.get_height()/2), xytext=(5, 0), textcoords="offset points", va="center")
-    ax.set_xlim(0, max(top_exts.values) * 1.15)
+    ax.set_xlim(0, float(np.max(top_ext_vals)) * 1.15 if len(top_ext_vals) > 0 else 1.0)
     save_multiformat(fig, "fig2_file_type_distribution")
 
     # Figure 3: Modality Distribution
     fig, ax = plt.subplots(figsize=(8, 5))
     mod_counts = df_registry["Detected Modality"].value_counts()
-    ax.bar(mod_counts.index, mod_counts.values, color="#9467bd", edgecolor="#5c3566")
+    ax.bar(list(mod_counts.index), mod_counts.to_numpy(dtype=float), color="#9467bd", edgecolor="#5c3566")
     ax.set_ylabel("Number of Discovered Datasets", fontweight="bold")
     ax.set_title("Figure 3: Representation Across Medical Diagnostic Modalities", fontweight="bold", pad=12)
     plt.xticks(rotation=20, ha="right", fontweight="bold")
@@ -685,14 +686,14 @@ def generate_publication_visualizations(
     # Figure 5: Dataset Composition Pie Chart
     fig, ax = plt.subplots(figsize=(6, 6))
     comp_types = df_registry["Detected Type"].value_counts()
-    ax.pie(comp_types.values, labels=comp_types.index, autopct="%1.1f%%", startangle=140, colors=["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"])
+    ax.pie(comp_types.to_numpy(dtype=float), labels=list(comp_types.index), autopct="%1.1f%%", startangle=140, colors=["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"])
     ax.set_title("Figure 5: High-Level Dataset Classification Composition", fontweight="bold", pad=15)
     save_multiformat(fig, "fig5_dataset_composition_pie")
 
     # Figure 6: Patient Overlap / Cohort Breakdown Chart
     fig, ax = plt.subplots(figsize=(8, 4.5))
     ds_pts = df_patients["Dataset Source"].str.split(", ").explode().value_counts()
-    ax.bar(ds_pts.index, ds_pts.values, color="#e377c2", edgecolor="#a84377")
+    ax.bar(list(ds_pts.index), ds_pts.to_numpy(dtype=float), color="#e377c2", edgecolor="#a84377")
     ax.set_ylabel("Identified Patient Barcodes / IDs", fontweight="bold")
     ax.set_title("Figure 6: Discovered Patient Cohorts Across Datasets", fontweight="bold", pad=12)
     plt.xticks(rotation=25, ha="right", fontweight="bold")
@@ -722,7 +723,7 @@ def generate_publication_visualizations(
     # Figure 8: Storage Volume Distribution Across Modalities
     fig, ax = plt.subplots(figsize=(8, 5))
     storage_by_mod = df_registry.groupby("Detected Modality")["Storage Size (MB)"].sum().sort_values(ascending=False)
-    ax.bar(storage_by_mod.index, storage_by_mod.values, color="#17becf", edgecolor="#0e717b")
+    ax.bar(list(storage_by_mod.index), storage_by_mod.to_numpy(dtype=float), color="#17becf", edgecolor="#0e717b")
     ax.set_ylabel("Total Storage Allocation (MB)", fontweight="bold")
     ax.set_title("Figure 8: Storage Distribution by Medical Diagnostic Modality", fontweight="bold", pad=12)
     plt.xticks(rotation=25, ha="right", fontweight="bold")
@@ -889,8 +890,8 @@ def generate_automated_reports(
 
     # 5. Save dataset_summary.md
     md_path = reports_dir / "dataset_summary.md"
-    reg_table_md = df_registry.to_markdown(index=False)
-    health_table_md = df_health.to_markdown(index=False)
+    reg_table_md = df_registry.to_markdown(index=False) or ""
+    health_table_md = df_health.to_markdown(index=False) or ""
     
     md_content = f"""# Autonomous Medical Dataset Inventory & Discovery Summary
 
@@ -1031,7 +1032,7 @@ def run_phase1_part2_pipeline(
     logger.info("=" * 80)
     logger.info("PHASE 1.2 AUTONOMOUS DISCOVERY & REGISTRATION ENGINE COMPLETED SUCCESSFULLY")
     logger.info(f"Total Datasets: {stats['total_datasets']} | Total Files: {stats['total_files']:,} | Total Images: {stats['total_images']:,}")
-    logger.info(f"Total Patients: {len(df_patients):,} | Fingerprint: {fingerprint['dataset_sha256'][:16]}...")
+    logger.info(f"Total Patients: {len(df_patients):,} | Fingerprint: {fingerprint.get('dataset_hash', '')[:16]}...")
     logger.info("=" * 80)
 
     return {

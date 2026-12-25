@@ -6,9 +6,7 @@ for each discovered dataset based strictly on measurable integrity criteria.
 from __future__ import annotations
 
 import logging
-from typing import Dict, List, Optional, Any, Tuple
-
-import pandas as pd
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("BreastCancer-Multimodal-AI")
 
@@ -84,7 +82,7 @@ def compute_research_readiness_score(
         total_rows = max(1, clinical_audit.get("total_rows", 1))
         miss_diag_pct = clinical_audit["missing_diagnosis_count"] / total_rows
         label_pts -= min(10.0, miss_diag_pct * 15.0)
-        reasoning.append(f"Deducted for missing diagnostic targets.")
+        reasoning.append("Deducted for missing diagnostic targets.")
     score_breakdown["Label Consistency (15)"] = round(label_pts, 1)
 
     # 5. Patient Consistency & Traceability (Max 15 pts)

@@ -1,0 +1,18 @@
+{
+  "timestamp": "2026-12-11T22:09:03.847070",
+  "total_curated_samples": 477912,
+  "total_unique_patient_identifiers": 2699,
+  "corrupted_files_excluded_count": 1,
+  "corrupted_files_excluded": [
+    {
+      "dataset_name": "CBIS-DDSM",
+      "file_path": "datasets/CBIS-DDSM/train/img/Mass-Training_P_01565_RIGHT_MLO_FULL_PRE.png",
+      "patient_id": "CBIS_P_01565",
+      "reason": "pil_verify_failed: Truncated File Read"
+    }
+  ],
+  "tcga_paired_cohort_size": 122,
+  "tcga_ehr_overlap_size": 47,
+  "tcga_5way_linked_size": 41,
+  "archived_stale_split_files": []
+}

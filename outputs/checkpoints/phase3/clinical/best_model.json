@@ -1,0 +1,19 @@
+{
+  "filepath": "best_model.pt",
+  "sha256": "f02bd9c7db635e2516940a17c42ff0e2c5790f3c8a24f2fb36b4cb77321f293f",
+  "epoch": 1,
+  "global_step": 13,
+  "metrics": {
+    "loss": 0.17270841201146445,
+    "accuracy": 0.9883720930232558,
+    "balanced_accuracy": 0.9907407407407407,
+    "precision": 0.9696969696969697,
+    "recall": 1.0,
+    "specificity": 0.9814814814814815,
+    "f1_score": 0.9846153846153847,
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "brier_score": 0.016301506599790235
+  },
+  "timestamp": "2026-12-12T11:28:36.522436"
+}

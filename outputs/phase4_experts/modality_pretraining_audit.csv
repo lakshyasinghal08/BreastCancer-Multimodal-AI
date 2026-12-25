@@ -1,0 +1,8 @@
+modality,total_indexed_rows,valid_rows,corrupted_excluded,unique_patients,train_rows,val_rows,test_rows,label_0_count,label_1_count,missing_or_unlabeled,duplicate_patient_file_rows,missing_sampled_files,leakage_verified,ready_for_training
+mammography,881,881,0,561,613,133,135,519,362,0,0,0,True,True
+ultrasound,780,780,0,780,546,118,116,570,210,0,0,0,True,True
+histopathology,301627,301627,0,344,208841,46151,46635,159128,142499,0,0,0,True,True
+mri,173570,173487,83,122,129480,21679,22328,0,173487,0,0,0,True,True
+clinical,569,569,0,569,398,86,85,357,212,0,0,0,True,True
+ehr,334,334,0,334,234,50,50,255,66,13,0,0,True,True
+genomic,151,151,0,151,106,21,24,7,130,14,0,0,True,True

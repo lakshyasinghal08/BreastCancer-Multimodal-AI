@@ -1,0 +1,2 @@
+track,model_id,display_name,cohort,n_eval,evaluation_protocol,accuracy,balanced_accuracy,precision,recall_sensitivity,specificity,f1_score,roc_auc,pr_auc,cv_roc_auc_mean_sd,brier_score,ece,total_parameters,weight_memory_mb,checkpoint_path
+Part A (TCGA Unimodal CV Baseline),tcga_mri,TCGA Breast MRI (Patient T-Stage),TCGA-BRCA (n=122),122,5-Fold Patient-Disjoint CV (T1 vs T2+),0.6557,0.6503,0.7206,0.6806,0.62,0.7,0.6522,0.7347,0.6361 ± 0.1017,0.2419,0.1124,8514,0.032,outputs\final_experiments\unimodal\tcga_mri\best_model.pt

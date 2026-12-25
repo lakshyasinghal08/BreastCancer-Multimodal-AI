@@ -1,0 +1,21 @@
+{
+  "track": "Part A (Unimodal Screening / Benchmark)",
+  "model_id": "ultrasound",
+  "display_name": "BUSI Ultrasound",
+  "cohort": "ultrasound",
+  "n_eval": 116,
+  "evaluation_protocol": "Held-Out Patient-Disjoint Test Split",
+  "accuracy": 0.7845,
+  "balanced_accuracy": 0.6787,
+  "precision": 0.6364,
+  "recall_sensitivity": 0.4516,
+  "specificity": 0.9059,
+  "f1_score": 0.5283,
+  "roc_auc": 0.7689,
+  "pr_auc": 0.5093,
+  "brier_score": 0.1745,
+  "ece": 0.1233,
+  "total_parameters": 153362,
+  "weight_memory_mb": 0.585,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\ultrasound\\best_model.pt"
+}

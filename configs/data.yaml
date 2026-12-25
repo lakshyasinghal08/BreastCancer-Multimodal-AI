@@ -1,0 +1,96 @@
+# Data, preprocessing, caching, and DataLoader configuration
+
+modalities:
+  - "mammography"
+  - "ultrasound"
+  - "histopathology"
+  - "mri"
+  - "clinical"
+  - "ehr"
+  - "genomic"
+
+preprocessing:
+  image_targets:
+    mammography:
+      size: [224, 224]
+      channels: 1
+      normalization: "zero_one_centered"
+    ultrasound:
+      size: [224, 224]
+      channels: 1
+      normalization: "zero_one_centered"
+    histopathology:
+      size: [224, 224]
+      channels: 3
+      normalization: "imagenet"
+      imagenet_mean: [0.485, 0.456, 0.406]
+      imagenet_std: [0.229, 0.224, 0.225]
+    mri:
+      size: [224, 224]
+      channels: 1
+      normalization: "zero_one_centered"
+  tabular_dimensions:
+    clinical: 30
+    ehr: 16
+    ehr_encoded: 33
+    genomic_fusion: 331
+    genomic_expert: 54675
+  tabular:
+    clinical:
+      drop_columns: ["Unnamed: 32"]
+      id_column: "id"
+      target_column: "diagnosis"
+      label_map: {"B": 0, "M": 1}
+      imputation: "median"
+      scaling: "zscore"
+    ehr:
+      id_column: "Patient_ID"
+      target_column: "Patient_Status"
+      numeric_columns: ["Age", "Protein1", "Protein2", "Protein3", "Protein4"]
+      categorical_columns: ["Gender", "Tumour_Stage", "Histology", "ER status", "PR status", "HER2 status", "Surgery_type"]
+      label_map: {"Alive": 0, "Dead": 1}
+      drop_all_nan_rows: true
+      imputation_numeric: "median"
+      imputation_categorical: "missing_token"
+      scaling: "zscore"
+    genomic:
+      id_column: "samples"
+      target_column: "type"
+      cell_line_label: "cell_line"
+      normal_label: "normal"
+      malignant_subtypes: ["basal", "HER", "luminal_A", "luminal_B"]
+      apply_log2p1: false
+      variance_threshold: 0.0
+      scaling: "zscore"
+
+namespaces:
+  CBIS-DDSM: "CBIS"
+  Dataset_BUSI_with_GT: "BUSI"
+  Histopathology: "HISTO"
+  Clinical: "CLIN"
+  EHR: "TCGA"
+  Genomic: "GSE"
+  Vision_Genomic_Fusion: "TCGA"
+
+splits:
+  ratios:
+    train: 0.70
+    validation: 0.15
+    test: 0.15
+  n_folds: 5
+  train_file: "outputs/splits/train.parquet"
+  validation_file: "outputs/splits/validation.parquet"
+  test_file: "outputs/splits/test.parquet"
+  tcga_paired_file: "outputs/splits/tcga_paired_multimodal_splits.parquet"
+  curated_manifest_file: "outputs/tables/curated_master_manifest.parquet"
+  exclude_corrupted: true
+
+cache:
+  memory_capacity: 2048
+  use_disk_cache: true
+
+dataloader:
+  batch_size: 32
+  num_workers: 0
+  pin_memory: false
+  shuffle_train: true

@@ -1,0 +1,120 @@
+{
+  "modality": "mammography",
+  "architecture": "MammographyClassifier",
+  "in_features_or_shape": [
+    224,
+    224
+  ],
+  "total_parameters": 153362,
+  "weight_memory_mb": 0.585,
+  "train_samples": 613,
+  "val_samples": 133,
+  "test_samples": 135,
+  "best_epoch": 4,
+  "epochs_completed": 10,
+  "best_train_loss": 0.4324,
+  "best_val_loss": 0.9225,
+  "best_val_roc_auc": 0.6172,
+  "sample_metrics": {
+    "accuracy": 0.5851851851851851,
+    "balanced_accuracy": 0.5330062444246209,
+    "precision": 0.6363636363636364,
+    "recall": 0.11864406779661017,
+    "specificity": 0.9473684210526315,
+    "npv": 0.5806451612903226,
+    "f1_score": 0.2,
+    "mcc": 0.11968830701166812,
+    "cohen_kappa": 0.07262021589793902,
+    "roc_auc": 0.5700267618198037,
+    "pr_auc": 0.5490544537601267,
+    "brier_score": 0.2792385099499795,
+    "log_loss": 0.7965022299190575,
+    "tp": 7,
+    "tn": 72,
+    "fp": 4,
+    "fn": 52,
+    "test_loss": 0.8138132393360138,
+    "sample_count": 135,
+    "patient_count": 85
+  },
+  "patient_metrics": {
+    "accuracy": 0.5882352941176471,
+    "balanced_accuracy": 0.5301238738738738,
+    "precision": 0.75,
+    "recall": 0.08108108108108109,
+    "specificity": 0.9791666666666666,
+    "npv": 0.5802469135802469,
+    "f1_score": 0.14634146341463414,
+    "mcc": 0.14105542436877416,
+    "cohen_kappa": 0.06710567576042645,
+    "roc_auc": 0.5472972972972973,
+    "pr_auc": 0.5396398434260194,
+    "brier_score": 0.27806472221868817,
+    "log_loss": 0.7923791915240161,
+    "tp": 3,
+    "tn": 47,
+    "fp": 1,
+    "fn": 34
+  },
+  "error_analysis": {
+    "total_test_samples": 135,
+    "misclassified_count": 56,
+    "error_rate_pct": 41.48,
+    "false_positives": 4,
+    "false_negatives": 52,
+    "test_positive_count": 59,
+    "test_negative_count": 76,
+    "imbalance_ratio_pos_to_neg": 0.776,
+    "top_failure_cases": [
+      {
+        "sample_id": "CBIS_SMP_train_Calc-Training_P_00638_LEFT_CC_FULL_PRE",
+        "patient_id": "CBIS_P_00638",
+        "subtype_label": "MALIGNANT",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.05859385058283806,
+        "abs_error": 0.9414061494171619
+      },
+      {
+        "sample_id": "CBIS_SMP_test_Mass-Test_P_00875_RIGHT_CC_FULL_PRE",
+        "patient_id": "CBIS_P_00875",
+        "subtype_label": "MALIGNANT",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.07636257261037827,
+        "abs_error": 0.9236374273896217
+      },
+      {
+        "sample_id": "CBIS_SMP_train_Mass-Training_P_01071_LEFT_CC_FULL_PRE",
+        "patient_id": "CBIS_P_01071",
+        "subtype_label": "MALIGNANT",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.07987014204263687,
+        "abs_error": 0.9201298579573631
+      },
+      {
+        "sample_id": "CBIS_SMP_train_Calc-Training_P_00584_LEFT_CC_FULL_PRE",
+        "patient_id": "CBIS_P_00584",
+        "subtype_label": "MALIGNANT",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.08078920096158981,
+        "abs_error": 0.9192107990384102
+      },
+      {
+        "sample_id": "CBIS_SMP_test_Calc-Test_P_00353_LEFT_CC_FULL_PRE",
+        "patient_id": "CBIS_P_00353",
+        "subtype_label": "MALIGNANT",
+        "y_true": 1,
+        "y_pred": 0,
+        "prob_pos": 0.08365490287542343,
+        "abs_error": 0.9163450971245766
+      }
+    ]
+  },
+  "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mammography\\best_model.pt",
+  "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mammography\\final_model.pt",
+  "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\mammography\\test_predictions.parquet",
+  "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\mammography\\misclassified_samples.csv"
+}

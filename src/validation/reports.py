@@ -8,9 +8,8 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Any, Dict, Optional
 
-import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -68,7 +67,7 @@ This document provides an exhaustive empirical audit of all medical datasets dis
 ---
 
 ## 2. Research Readiness Assessment
-{readiness_df.to_markdown(index=False)}
+{readiness_df.to_markdown(index=False) or ""}
 
 ---
 
@@ -155,7 +154,7 @@ This document provides an exhaustive empirical audit of all medical datasets dis
 **Framework**: `BreastCancer-Multimodal-AI` Phase 1.3  
 
 ## Objective Readiness Scores
-{readiness_df.to_markdown(index=False)}
+{readiness_df.to_markdown(index=False) or ""}
 
 ### Scoring Methodology
 Each dataset is scored out of 100 based on 8 empirical metrics:

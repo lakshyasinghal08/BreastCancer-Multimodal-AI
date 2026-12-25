@@ -1,0 +1,22 @@
+{
+  "track": "Part A (TCGA Unimodal CV Baseline)",
+  "model_id": "tcga_mri",
+  "display_name": "TCGA Breast MRI (Patient T-Stage)",
+  "cohort": "TCGA-BRCA (n=122)",
+  "n_eval": 122,
+  "evaluation_protocol": "5-Fold Patient-Disjoint CV (T1 vs T2+)",
+  "accuracy": 0.6557,
+  "balanced_accuracy": 0.6503,
+  "precision": 0.7206,
+  "recall_sensitivity": 0.6806,
+  "specificity": 0.62,
+  "f1_score": 0.7,
+  "roc_auc": 0.6522,
+  "pr_auc": 0.7347,
+  "cv_roc_auc_mean_sd": "0.6361 \u00b1 0.1017",
+  "brier_score": 0.2419,
+  "ece": 0.1124,
+  "total_parameters": 8514,
+  "weight_memory_mb": 0.032,
+  "checkpoint_path": "outputs\\final_experiments\\unimodal\\tcga_mri\\best_model.pt"
+}

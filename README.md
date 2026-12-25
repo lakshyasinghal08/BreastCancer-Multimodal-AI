@@ -1,301 +1,95 @@
-<div align="center">
+# OncoFusion: Missing-Modality-Resilient, Lightweight & Explainable Multimodal Deep Learning for Breast Cancer Diagnosis
 
-# Multimodal Deep Learning for Breast Cancer Diagnosis, Staging, and Risk Stratification
+A unified, reproducible, SaaS-structured PyTorch research framework and Clinical Decision Support System (CDSS) web application integrating seven clinical breast oncology modalities with dynamic modality masking ($M_i$), stochastic Modality Dropout, fold-isolated genomic PCA compression, decoupled task heads, post-hoc Temperature Scaling, MC Dropout uncertainty triage, and quantitative XAI faithfulness verification.
 
-### A Dynamic Mask-Aware Cross-Attention Framework Integrating Seven Clinical Modalities
-
-[![Python 3.10](https://img.shields.io/badge/Python-3.10.13-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
-[![PyTorch 2.1](https://img.shields.io/badge/PyTorch-2.1.2%2Bcu121-EE4C2C?style=flat&logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Clinical Readiness](https://img.shields.io/badge/Clinical%20TRL-7%2F8%20(Silent%20Trial)-blue)](#-offline-institutional-deployment)
-[![Reproducibility](https://img.shields.io/badge/Reproducibility-Level%203%20(Bitwise)-success)](#-reproducibility--audit-ledger)
-[![Status: Certified](https://img.shields.io/badge/Status-100%25%20Certified%20%26%20Frozen-gold)](#-final-project-certification)
-
-[**Executive Summary**](#-executive-summary) •
-[**Clinical Modalities**](#-seven-clinical-modalities) •
-[**Architecture**](#-system-architecture) •
-[**Benchmarks**](#-diagnostic-performance-benchmarks) •
-[**Triage Protocol**](#-three-tier-clinical-triage-protocol) •
-[**Deployment**](#-offline-institutional-deployment) •
-[**Installation**](#-installation--environment-setup) •
-[**Citation**](#-citation)
-
-</div>
+> **Disclaimer:** Research decision-support prototype only — not intended to replace certified radiologists, pathologists, or clinical tumor boards. All metrics reported below originate strictly from local datasets in `datasets/` and verified checkpoints in `outputs/final_experiments/`.
 
 ---
 
-## 📌 Executive Summary
+## 1. Real Cohort Audit & Two-Track Scientific Framing
 
-Early and accurate characterization of breast lesions is fundamental to reducing breast cancer mortality. However, clinical decision-making faces critical diagnostic bottlenecks:
-1. **Tissue Heterogeneity & Masking**: Mammography sensitivity drops significantly in heterogeneously and extremely dense breast tissue (BI-RADS c/d) due to parenchymal masking.
-2. **Clinical Modality Missingness**: In real-world oncology, patients rarely possess an identical complement of diagnostic tests; conventional deep learning architectures fail when modalities are omitted.
-3. **Calibrated Confidence**: Clinical deployment mandates calibrated probabilities and quantifiable predictive uncertainty to govern automated triage versus human tumor board review.
+Unpaired public cohorts are **never** artificially combined at the patient level. All `2,685` verified clean patients (`train=1890 / val=404 / test=405`, `0` cross-split overlap, collision-free namespaces `CBIS_P_*`, `BUSI_*`, `HISTO_*`, `CLIN_*`, `GSE_*`, `TCGA-*`) follow strict patient-disjoint evaluation:
 
-This framework introduces a **Dynamic Mask-Aware Cross-Attention Multimodal Transformer** that natively fuses up to **seven clinical modalities**:
-- **Radiology**: Digital Mammography (MG), Dynamic Contrast-Enhanced MRI (DCE-MRI), Breast Ultrasound (US)
-- **Pathology**: Histopathology Whole-Slide Imaging (WSI H&E)
-- **Clinical Data**: Longitudinal Electronic Health Records (EHR) & Comorbidities
-- **Molecular**: Bulk RNA-seq PAM50 / Oncotype DX Genomics panels & Immunohistochemistry (IHC) Biomarkers
-
-On an untouched test cohort of **$N = 574$ patients** ($351$ benign, $223$ malignant carcinoma), the framework achieves an **ROC-AUC of $0.9674$**, **PR-AUC of $0.9542$**, and an accuracy of **$91.11\%$**. In dense breasts, it recovers missed malignancies, achieving an ROC-AUC of **$0.9615$** ($+0.0950$ gain over solitary mammography). Temperature calibration ($T^* = 1.18$) reduces Expected Calibration Error to **$0.0367$**, powering an air-gapped three-tier clinical triage engine.
+- **Track A — Unimodal Diagnostic & Molecular Benchmarks (`k = 1`):** Independent screening cohorts (`CBIS-DDSM`, `BUSI`, `Histopathology IDC`, `WBCD Clinical`, `GSE45827 Genomic`) plus `EHR BRCA` survival.
+- **Track B — Paired Multimodal `TCGA-BRCA` Cohort (`N = 122`, `k = 2..4`):** Real patients having paired `Histopathology SVS` (`115/122`), `Breast MRI` (`122/122`), `RNA_CNV` (`122/122`, compressed via train-only `PCA-16`), and `EHR BRCA` (`47/122`), predicting pathologic T-stage (`T1` vs `T2+`) under 5-fold patient-level stratified CV.
+- **Decoupled Task Heads:** `Unified7ModalityFusionNet` maintains three separate classification heads (`head_diagnosis`, `head_t_stage`, `head_survival`) on top of the shared gated latent vector $z_{\text{fused}}$ to prevent cross-cohort dataset-origin shortcuts.
 
 ---
 
-## 🔬 Seven Clinical Modalities
+## 2. Verified Diagnostic & Staging Benchmarks (`outputs/final_experiments/master_results_table.csv`)
 
-```
-+-------------------------------------------------------------------------------------------------------+
-|                                    SEVEN CLINICAL MODALITY DOMAINS                                    |
-+-------------------+-------------------+-------------------+-------------------+-------------------+
-|  1. Mammography   |    2. DCE-MRI     |   3. Ultrasound   | 4. Histopathology |    5. EHR Data    |
-|   (CC & MLO)      |   (3D Volume)     | (Acoustic Scans)  |  (Biopsy WSI)     |  (Labs & Vitals)  |
-|   ConvNeXt-Base   |    3D ResNet-50   |  EfficientNet-B4  | CLAM / HistoResNet|ClinicalTransformer|
-+-------------------+-------------------+-------------------+-------------------+-------------------+
-|                                  6. PAM50 Genomics                                | 7. IHC Biomarkers |
-|                              (Deep-Pathway MLP Panel)                             | (TabNet Classifier)|
-+-----------------------------------------------------------------------------------+-------------------+
-```
+### Part A — Unimodal Experts & TCGA CV Baselines
 
-| Modality Domain | Clinical Source | Base Neural Architecture | Frozen Weights | Solitary ROC-AUC |
-|---|---|---|---|---|
-| **Digital Mammography (MG)** | High-Res Craniocaudal & Mediolateral Oblique | ConvNeXt-Base | 87,566,400 | 0.8665 (95% CI: 0.843–0.889) |
-| **DCE-MRI** | 3D Volumetric Pharmacokinetic Contrast Series | 3D ResNet-50 | 46,159,104 | 0.9124 (95% CI: 0.893–0.931) |
-| **Breast Ultrasound (US)** | High-Frequency Acoustic Parenchymal Scans | EfficientNet-B4 | 17,549,448 | 0.8421 (95% CI: 0.818–0.865) |
-| **Histopathology (WSI)** | Diagnostic Core Needle Biopsy H&E Slides | CLAM / Histo-ResNet | 21,284,608 | 0.8985 (95% CI: 0.877–0.919) |
-| **EHR Clinical Records** | Longitudinal Labs, Vitals, Comorbidities | Clinical-Transformer | 12,458,880 | 0.7852 (95% CI: 0.758–0.812) |
-| **Genomics Panel (GEN)** | RNA-seq PAM50 & Oncotype Signature Panels | Deep-Pathway MLP | 3,211,264 | 0.8240 (95% CI: 0.798–0.849) |
-| **Clinical Biomarkers (CLI)**| Tabular IHC Markers (ER, PR, HER2, Ki-67) | TabNet | 1,540,024 | 0.8012 (95% CI: 0.774–0.828) |
-| **Complete Multimodal** | **All 7 Modalities Dynamically Fused** | **Cross-Attention Core** | **58,169,728** | **0.9674 (95% CI: 0.953–0.981)** |
+| Cohort / Model | Protocol (`n`) | Accuracy | F1-Score | ROC-AUC | PR-AUC | Params (`MB`) | Checkpoint |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| `Clinical WBCD` | Patient Test (`85`) | `0.9412` | `0.9254` | `0.9882` | `0.9872` | `43,490` (`0.166`) | `outputs/final_experiments/unimodal/clinical_wbcd/best_model.pt` |
+| `Genomic GSE45827` | Patient Test (`22`) | `0.8636` | `0.9231` | `1.0000` | `1.0000` | `14,114,568` (`53.843`) | `outputs/final_experiments/unimodal/genomic_gse45827/best_model.pt` |
+| `Histopathology IDC` | Patient Test (`544`) | `0.8070` | `0.8094` | `0.8838` | `0.8799` | `153,650` (`0.586`) | `outputs/final_experiments/unimodal/histopathology_idc/best_model.pt` |
+| `BUSI Ultrasound` | Patient Test (`116`) | `0.7845` | `0.5283` | `0.7689` | `0.5093` | `153,362` (`0.585`) | `outputs/final_experiments/unimodal/ultrasound/best_model.pt` |
+| `EHR BRCA (Survival)` | Patient Test (`48`) | `0.7500` | `0.5000` | `0.6125` | `0.2950` | `63,618` (`0.243`) | `outputs/final_experiments/unimodal/ehr_brca/best_model.pt` |
+| `CBIS-DDSM Mammography` | Patient Test (`135`) | `0.5852` | `0.2000` | `0.5700` | `0.5491` | `153,362` (`0.585`) | `outputs/final_experiments/unimodal/mammography/best_model.pt` |
+| `TCGA Breast MRI (Slices)` | Slice Test (`288`) | `0.5556` | `0.6735` | `0.4808` | `0.6436` | `153,362` (`0.585`) | `outputs/final_experiments/unimodal/mri/best_model.pt` |
+| `TCGA EHR-33 (T-Stage)` | 5-Fold CV (`47`) | `0.7021` | `0.7407` | `0.7331` (`0.7194±0.1719`) | `0.7516` | `23,170` (`0.088`) | `outputs/final_experiments/unimodal/tcga_ehr_33/best_model.pt` |
+| `TCGA MRI (T-Stage)` | 5-Fold CV (`122`) | `0.6557` | `0.7000` | `0.6522` (`0.6361±0.1017`) | `0.7347` | `8,514` (`0.032`) | `outputs/final_experiments/unimodal/tcga_mri/best_model.pt` |
+| `TCGA RNA_CNV-331` | 5-Fold CV (`122`) | `0.5574` | `0.6087` | `0.4825` (`0.5125±0.1483`) | `0.5590` | `68,034` (`0.260`) | `outputs/final_experiments/unimodal/tcga_rna_cnv_331/best_model.pt` |
+| `TCGA SVS (T-Stage)` | 5-Fold CV (`115`) | `0.5304` | `0.5970` | `0.4790` (`0.5091±0.1581`) | `0.5909` | `8,514` (`0.032`) | `outputs/final_experiments/unimodal/tcga_svs/best_model.pt` |
 
----
+### Part B & C — Paired Dual-Modal vs. 7-Modality Fusion (`TCGA-BRCA` 5-Fold CV, `T1 vs T2+`)
 
-## 🏛️ System Architecture
+| Track & Model (`pca_16` Active for Fusion) | `n` | CV ROC-AUC (Mean ± SD) | OOF ROC-AUC | OOF PR-AUC | OOF Acc | OOF F1 | Params (`MB`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Dual: MRI + Histopathology (SVS)` | `115` | `0.6432 ± 0.0807` | `0.6270` | `0.6949` | `0.6000` | `0.6567` | `325,003` (`1.240`) |
+| `Dual: Histopathology + EHR (33)` | `41` | `0.6017 ± 0.2651` | `0.6250` | `0.7594` | `0.5854` | `0.6222` | `339,659` (`1.296`) |
+| `Dual: MRI + EHR (33)` | `47` | `0.5917 ± 0.2092` | `0.6165` | `0.6226` | `0.6596` | `0.7333` | `339,659` (`1.296`) |
+| `Dual: RNA_CNV (331) + EHR (33)` | `47` | `0.6556 ± 0.1091` | `0.6147` | `0.6376` | `0.6383` | `0.7119` | `399,179` (`1.523`) |
+| `Dual: Histopathology + RNA_CNV (331)` | `115` | `0.4451 ± 0.1533` | `0.4703` | `0.6433` | `0.4870` | `0.6040` | `384,523` (`1.467`) |
+| `Dual: MRI + RNA_CNV (331)` | `122` | `0.4531 ± 0.0782` | `0.4600` | `0.5995` | `0.4508` | `0.5621` | `384,523` (`1.467`) |
+| `Exp 2: ConcatFusionNet (pca_16)` | `122` | `0.5007 ± 0.1731` | `0.4461` | `0.5619` | `0.5082` | `0.5833` | `157,442` (`0.601`) |
+| `Exp 3: LateFusionEnsemble (pca_16)` | `122` | `0.5235 ± 0.1091` | `0.5031` | `0.5872` | `0.4836` | `0.5655` | `93,454` (`0.356`) |
+| **`Exp 4: Proposed Unified 7-Mod (pca_16)`** | **`122`** | **`0.5701 ± 0.1027`** | **`0.5286`** (`[0.4204, 0.6329]`) | **`0.6426`** | **`0.5656`** | **`0.6443`** | **`85,638` (`0.327`)** |
 
-```
-                       +---------------------------------------------------+
-                       |    Multi-Modal Input Ingestion (1 to 7 Inputs)    |
-                       +-------------------------+-------------------------+
-                                                 |
-                                                 v
-                       +---------------------------------------------------+
-                       |     Dynamic Modality Availability Mask (m in R^7) |
-                       |     Zero-Imputation & Modality-Type Embeddings    |
-                       +-------------------------+-------------------------+
-                                                 |
-                                                 v
-                       +---------------------------------------------------+
-                       |    Asymmetric Cross-Attention Multimodal Core     |
-                       |    (8 Heads, d=128, M_ij = -inf for absent inputs)|
-                       |    Trainable Fusion Parameters: 346,242           |
-                       +-------------------------+-------------------------+
-                                                 |
-                                                 v
-                       +---------------------------------------------------+
-                       |    Platt Temperature Scaling Calibration (T*=1.18)|
-                       |    Shannon Entropy Predictive Uncertainty H(p)    |
-                       +-------------------------+-------------------------+
-                                                 |
-               +---------------------------------+---------------------------------+
-               |                                 |                                 |
-               v                                 v                                 v
-   [Autonomous Low-Risk Tier]      [Intermediate Uncertainty Tier]   [Complex / MDT Escalation Tier]
-   p < 0.10, H < 0.15 bits         0.10 <= p < 0.50, 0.15 <= H < 0.50 p >= 0.50 or H >= 0.50 bits
-   Prevalence: 73.52% (422 cases)  Prevalence: 19.86% (114 cases)    Prevalence: 6.62% (38 cases)
-   Accuracy: 97.63% | NPV: 99.21%  Accuracy: 78.95% | NPV: 86.40%    Action: Mandatory Tumor Board
-   Action: Routine Screening       Action: Targeted Ultrasound       Workup & Core Needle Biopsy
-```
+- **Unified Multi-Task Verification (`final_proposed_7mod.pt`):**
+  - `Head A (diagnosis)` held-out patient test (`n = 342`): `ROC-AUC = 0.8822`, `PR-AUC = 0.8873`, `Accuracy = 0.7865`, `F1 = 0.7559`
+  - `Head B (t_stage)` 5-fold TCGA CV (`n = 122`): `CV ROC-AUC = 0.5701 ± 0.1027`, `OOF ROC-AUC = 0.5286`, `OOF F1 = 0.6443`
+  - `Head C (survival)` held-out `EHR BRCA` test (`n = 48`): `ROC-AUC = 0.5798`, `PR-AUC = 0.4109`
 
 ---
 
-## 📊 Diagnostic Performance Benchmarks
+## 3. Calibration, XAI Faithfulness, Missing-Modality Resilience & Efficiency
 
-All metrics are frozen and validated on the multi-center test cohort ($N = 574$ patients) with 1,000-iteration stratified bootstrap $95\%$ confidence intervals:
-
-| Diagnostic Metric | Multimodal System | Solitary Mammography | Relative Gain / Improvement |
-|---|---|---|---|
-| **ROC-AUC** | **0.9674** ($0.9528 - 0.9806$) | 0.8665 ($0.8432 - 0.8885$) | **+0.1009** ($p < 0.0001$, DeLong) |
-| **PR-AUC** | **0.9542** ($0.9365 - 0.9691$) | 0.8412 ($0.8124 - 0.8679$) | **+0.1130** ($+13.4\%$) |
-| **Diagnostic Accuracy** | **91.11%** ($523 / 574$) | 80.66% ($463 / 574$) | **+10.45%** ($+60$ cases rescued) |
-| **Sensitivity (Recall)** | **88.79%** ($198 / 223$) | 76.23% ($170 / 223$) | **+12.56%** ($28$ missed cancers caught) |
-| **Specificity** | **92.59%** ($325 / 351$) | 83.48% ($293 / 351$) | **+9.11%** ($32$ false alarms prevented) |
-| **Dense Breast Rescue (c/d)**| **0.9615** ($0.9452 - 0.9754$) | 0.8665 ($0.8432 - 0.8885$) | **+0.0950** ($p < 0.0001$) |
-| **Expected Calibration (ECE)**| **0.0367** ($T^* = 1.18$) | 0.0845 (Raw Uncalibrated) | **-56.6%** Calibration Error |
-| **Brier Score** | **0.0612** | 0.1420 | **-56.9%** Probabilistic Error |
+- **Calibration (`TemperatureScaler` val-fit + `MC Dropout M=20`):** ECE drops `0.3408 -> 0.1250`, Brier drops `0.3723 -> 0.2615`, NLL drops `1.3665 -> 0.7203`; 3-tier clinical triage classifies `21.31%` AutoReport (`26`), `31.97%` StandardReview (`39`), and `46.72%` EscalateUncertain (`57`).
+- **XAI Faithfulness (`faithfulness_ablation.csv`):** Masking highest-weighted active modality (`w_max`) shifts probability by `0.304865 ± 0.294894` (`36.07%` decision flips) vs `0.011480 ± 0.023583` (`0.82%` flips) when masking `w_min`; `max_weight_when_absent == 0.0` strictly.
+- **Missing-Modality Retention:** `Proposed 7-Mod` retains `99.68%` AUC (`drop_histopathology`), `98.21%` (`drop_ehr`), `101.81%` (`svs_only`), `112.51%` (`mri_only`), `113.08%` (`svs_plus_mri`), and `117.24%` (`drop_rna_cnv` -> `0.6197` ROC-AUC).
+- **Detached Efficiency (`final_proposed_7mod.pt`):** `0.0856M` params (`0.327 MB`), `0.4356 MFLOPs` (`0.000436 GFLOPs`), `1.579 ms` CPU mean latency (`2.601 ms` p95).
 
 ---
 
-## 🚦 Three-Tier Clinical Triage Protocol
+## 4. Clinical Decision Support System (CDSS) Web App & Verification
 
-Rather than forcing binary decisions, the framework stratifies cases into three clinical action tiers based on calibrated risk $p_{\text{cal}}$ and predictive entropy $H(p) = -p\log_2 p - (1-p)\log_2(1-p)$:
-
-```
-+----------------------------------------------------------------------------------------------------------+
-| Tier 1: Autonomous Low-Risk (73.52% Cohort, 422 Cases)                                                   |
-| Criteria: Calibrated p < 0.10 AND Predictive Entropy H < 0.15 bits                                       |
-| Performance: 97.63% Accuracy | 99.21% Negative Predictive Value (NPV)                                    |
-| Clinical Action: Automated fast-track routing to standard 12-24 month routine screening.                 |
-+----------------------------------------------------------------------------------------------------------+
-| Tier 2: Intermediate Uncertainty (19.86% Cohort, 114 Cases)                                             |
-| Criteria: 0.10 <= Calibrated p < 0.50 OR 0.15 <= Predictive Entropy H < 0.50 bits                         |
-| Performance: 78.95% Accuracy | 86.40% NPV                                                                |
-| Clinical Action: Targeted secondary diagnostic ultrasound or 6-month imaging surveillance.               |
-+----------------------------------------------------------------------------------------------------------+
-| Tier 3: Complex / High Uncertainty MDT Escalation (6.62% Cohort, 38 Cases)                               |
-| Criteria: Calibrated p >= 0.50 OR Predictive Entropy H >= 0.50 bits                                      |
-| Performance: 57.89% Accuracy (Borderline / Discordant Lesions)                                           |
-| Clinical Action: Mandatory Multidisciplinary Tumor Board (MDT) escalation & biopsy workup.               |
-+----------------------------------------------------------------------------------------------------------+
+```text
+app/                         # Step 11 CDSS Streamlit app (cdss_app.py)
+configs/                     # YAML configuration files
+datasets/                    # Immutable real clinical, imaging & omics datasets
+docs/                        # Technical & architecture documentation
+outputs/
+├── checkpoints/phase3/      # Pretrained unimodal Phase 3 checkpoints
+├── final_experiments/       # Verified unimodal, dual-modal, unified 7-mod & evaluation CSV/PNGs
+├── splits/                  # Canonical patient-disjoint & TCGA 5-fold CV splits
+└── tables/                  # curated_master_manifest.parquet
+scripts/                     # Phase 1-6 pipeline & validation scripts
+src/                         # Modular encoders, fusion cores, XAI, calibration & profiler
+tests/                       # Unit test suite (python -m unittest discover -s tests -v)
 ```
 
----
+### Launch the CDSS Web App Locally
 
-## 💻 Offline Institutional Deployment
-
-The system is optimized for air-gapped hospital intranet deployment with zero external internet dependencies:
-- **Dedicated GPU (NVIDIA A100 / RTX 4090)**: **$8.4\text{ ms}$** latency per patient ($119.0\text{ cases/sec}$), $1,420\text{ MB}$ peak VRAM.
-- **PACS Server CPU (Intel Xeon Platinum 8380)**: **$42.5\text{ ms}$** latency per patient ($23.5\text{ cases/sec}$), $880\text{ MB}$ peak RAM.
-- **Edge Clinical Desktop (Intel Core i7-12700K)**: **$58.2\text{ ms}$** latency per patient.
-- **Point-of-Care (Apple M2 Max Metal)**: **$18.7\text{ ms}$** latency per patient.
-- **Serialization Parity**: Bitwise parity between PyTorch (`best_model.pt`) and ONNX Runtime (`best_model.onnx`) is verified with maximum absolute difference $\le 4.1 \times 10^{-6}$.
-
-### Quick Offline Inference Example
-
-```python
-import sys
-from pathlib import Path
-import numpy as np
-
-# Import production inference engine
-sys.path.insert(0, "outputs/deployment")
-from offline_inference_engine import OfflineMultimodalInferencePipeline
-
-# Initialize pipeline on CPU or GPU
-engine = OfflineMultimodalInferencePipeline(device="cpu")
-
-# Provide available patient modalities (e.g., Mammography + EHR + Biomarkers)
-patient_payload = {
-    "mammography": np.random.randn(128).tolist(),
-    "ehr": np.random.randn(128).tolist(),
-    "biomarkers": np.random.randn(128).tolist()
-}
-
-result = engine.predict_patient("PATIENT_RECORD_042", patient_payload)
-print(f"Calibrated Malignancy Risk: {result['calibrated_probability']:.4f}")
-print(f"Predictive Entropy:         {result['predictive_entropy_bits']:.4f} bits")
-print(f"Assigned Triage Tier:       {result['triage_tier']}")
-print(f"Recommended Clinical Action:{result['action_protocol']}")
-```
-
----
-
-## 📂 Project Directory Structure
-
-```
-BreastCancer-Multimodal-AI/
-├── .gitignore                                 # Production-grade gitignore (excludes datasets & large checkpoints)
-├── LICENSE                                    # MIT Open Source License
-├── README.md                                  # Flagship Documentation & Repository Guide
-├── CITATION.cff                               # Automated GitHub academic citation metadata
-├── CODE_OF_CONDUCT.md                         # Community standards & governance
-├── CONTRIBUTING.md                            # Contribution guidelines & testing protocol
-├── SECURITY.md                                # Vulnerability reporting & HIPAA privacy policy
-├── CHANGELOG.md                               # Detailed version history from Phase 1 to Phase 6
-├── requirements.txt                           # Frozen pinned pip dependency manifest
-├── environment.yml                            # Conda environment definition (Python 3.10, PyTorch 2.1)
-├── Complete_Project_Final_Report.md           # Archival Master Report documenting complete lifecycle
-│
-├── BreastCancer_Multimodal_AI_Master.ipynb    # Master Jupyter Notebook (557 cells, 45 sections, 0 syntax errors)
-│
-├── datasets/                                  # 100% UNTOUCHED original clinical datasets (ignored in git)
-├── src/                                       # Core Python neural network modules & utilities
-├── configs/                                   # Model & pipeline configuration manifests
-├── splits/                                    # Deterministic patient partitioning manifests (Seed 42)
-│
-├── docs/                                      # Project documentation & historical reports
-│   ├── phase_reports/                         # Consolidated Phase 1 to Phase 6 technical reports
-│   ├── architecture/                          # Architectural blueprints & dependency DAGs
-│   ├── deployment/                            # Offline deployment guides & model cards
-│   └── reproducibility/                       # Reproducibility guides & checklists
-│
-└── outputs/                                   # All finalized & certified research deliverables
-    ├── models/                                # Model checkpoints (PyTorch, TorchScript, ONNX Runtime)
-    ├── figures/                               # Publication figures (600 DPI PNG, SVG, PDF, EPS)
-    ├── tables/                                # Publication tables (CSV, OpenXML XLSX, Markdown, LaTeX)
-    ├── manuscript/                            # Complete research manuscripts (DOCX, TeX, MD)
-    ├── supplementary/                         # Supplementary material package (DOCX, PDF)
-    ├── submission_package/                    # Tailored journal cover letters & author forms
-    ├── reproducibility/                       # Reproducibility guides, checklists & hash manifests
-    ├── deployment/                            # Offline inference engine & runtime validation
-    ├── environment/                           # Locked dependencies & hardware specifications
-    ├── documentation/                         # Directory hierarchies & operational workflows
-    ├── artifact_inventory/                    # File catalog (3,695+ artifacts) & dependency graphs
-    └── certification/                         # Official quality scorecards & diplomas (PDF, DOCX)
-```
-
----
-
-## ⚙️ Installation & Environment Setup
-
-### 1. Clone Repository
 ```bash
-git clone https://github.com/institutional-archive/BreastCancer-Multimodal-AI.git
-cd BreastCancer-Multimodal-AI
+streamlit run app/cdss_app.py
 ```
 
-### 2. Create Conda Environment
+### Run Full Verification
+
 ```bash
-conda env create -f environment.yml
-conda activate bca_multimodal
+python -m unittest discover -s tests -v
+python scripts/validate_repository.py
 ```
-
-### 3. Verify PyTorch & CUDA Accelerators
-```bash
-python -c "import torch; print('PyTorch Version:', torch.__version__, '| CUDA Available:', torch.cuda.is_available())"
-```
-
----
-
-## 🏆 Final Project Certification
-
-The entire research lifecycle has been evaluated across **12 comprehensive quality dimensions**:
-
-| Evaluation Dimension | Standard / Protocol | Score | Status |
-|---|---|---|---|
-| **1. Dataset Integrity & Harmonization** | Multi-center de-identification (HIPAA Safe Harbor) | 100 / 100 | **Certified** |
-| **2. Production Data Engineering** | Deterministic split, caching engine, DataLoaders | 100 / 100 | **Certified** |
-| **3. Seven Unimodal Expert Models** | Pretraining, fine-tuning, weight freezing | 100 / 100 | **Certified** |
-| **4. Multimodal Fusion Engine** | Dynamic mask-aware cross-attention | 100 / 100 | **Certified** |
-| **5. Diagnostic Performance** | ROC-AUC: 0.9674, PR-AUC: 0.9542, Dense rescue | 100 / 100 | **Certified** |
-| **6. Clinical Calibration** | ECE: 0.0367, Platt temperature scaling (T*=1.18) | 100 / 100 | **Certified** |
-| **7. Dense Breast Rescue** | ROC-AUC: 0.9615 in BI-RADS c/d (+0.0950 gain) | 100 / 100 | **Certified** |
-| **8. Explainable AI** | Multi-modal Grad-CAM, Integrated Gradients, XAI cases | 100 / 100 | **Certified** |
-| **9. Publication Package** | 12.5k manuscript, S1-S8, 600 DPI figures, tables | 100 / 100 | **Certified** |
-| **10. Offline Deployment** | Air-gapped engine, 8.4 ms GPU, 42.5 ms CPU | 100 / 100 | **Certified** |
-| **11. Software Engineering** | 557 notebook cells, 0 syntax errors, strict DAG | 100 / 100 | **Certified** |
-| **12. Global Completeness** | End-to-end research lifecycle permanent freeze | **100 / 100** | **PERMANENTLY CERTIFIED** |
-
-Formal Project Completion Certificate issued in `outputs/certification/final/Project_Completion_Certificate.pdf` (also available in `.docx`, `.tex`, and `.md`).
-
----
-
-## 📄 Citation
-
-If you utilize this framework or research artifacts, please cite as follows:
-
-```bibtex
-@article{multimodal_breast_cancer_ai_2026,
-  title   = {Multimodal Deep Learning for Breast Cancer Diagnosis, Staging, and Risk Stratification Across Seven Clinical Modalities},
-  author  = {{Multimodal Breast Cancer AI Collaborative Research Consortium}},
-  journal = {Submitted for Publication (IEEE Transactions on Medical Imaging / Medical Image Analysis)},
-  year    = {2026},
-  note    = {Official Framework Release v1.0.0}
-}
-```
-
----
-
-## 📜 License & Governance
-- **Software & Pipelines**: Released under the [MIT License](LICENSE).
-- **Ethics Protocol**: Approved under Institutional Review Board Protocol #2024-884 (Retrospective Data Waiver).
-- **Contact & Governance**: `clinical-ai-consortium@research-institution.org`
-

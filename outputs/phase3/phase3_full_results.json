@@ -1,0 +1,124 @@
+{
+  "experts": [
+    {
+      "modality": "mri",
+      "architecture": "MRIClassifier",
+      "in_features_or_shape": [
+        224,
+        224
+      ],
+      "total_parameters": 153362,
+      "weight_memory_mb": 0.585,
+      "train_samples": 1376,
+      "val_samples": 277,
+      "test_samples": 288,
+      "best_epoch": 8,
+      "epochs_completed": 12,
+      "best_train_loss": 0.3444,
+      "best_val_loss": 0.9786,
+      "best_val_roc_auc": 0.5645,
+      "sample_metrics": {
+        "accuracy": 0.5555555555555556,
+        "balanced_accuracy": 0.48958333333333337,
+        "precision": 0.66,
+        "recall": 0.6875,
+        "specificity": 0.2916666666666667,
+        "npv": 0.3181818181818182,
+        "f1_score": 0.673469387755102,
+        "mcc": -0.021320071635561044,
+        "cohen_kappa": -0.021276595744680687,
+        "roc_auc": 0.4808485243055556,
+        "pr_auc": 0.6436066071203188,
+        "brier_score": 0.30543171528201263,
+        "log_loss": 0.9434317656029629,
+        "tp": 132,
+        "tn": 28,
+        "fp": 68,
+        "fn": 60,
+        "test_loss": 0.9665975040859647,
+        "sample_count": 288,
+        "patient_count": 18
+      },
+      "patient_metrics": {
+        "accuracy": 0.6111111111111112,
+        "balanced_accuracy": 0.4583333333333333,
+        "precision": 0.6470588235294118,
+        "recall": 0.9166666666666666,
+        "specificity": 0.0,
+        "npv": 0.0,
+        "f1_score": 0.7586206896551724,
+        "mcc": -0.17149858514250885,
+        "cohen_kappa": -0.10526315789473667,
+        "roc_auc": 0.4305555555555556,
+        "pr_auc": 0.5752555451084863,
+        "brier_score": 0.23934271731684062,
+        "log_loss": 0.6797176762885478,
+        "tp": 11,
+        "tn": 0,
+        "fp": 6,
+        "fn": 1
+      },
+      "error_analysis": {
+        "total_test_samples": 288,
+        "misclassified_count": 128,
+        "error_rate_pct": 44.44,
+        "false_positives": 68,
+        "false_negatives": 60,
+        "test_positive_count": 192,
+        "test_negative_count": 96,
+        "imbalance_ratio_pos_to_neg": 2.0,
+        "top_failure_cases": [
+          {
+            "sample_id": "VGF_SMP_TCGA-E2-A159_MRI_146161",
+            "patient_id": "TCGA-E2-A159",
+            "subtype_label": "Stage IIA",
+            "y_true": 1,
+            "y_pred": 0,
+            "prob_pos": 0.0035725163761526346,
+            "abs_error": 0.9964274836238474
+          },
+          {
+            "sample_id": "VGF_SMP_TCGA-AR-A24S_MRI_25798",
+            "patient_id": "TCGA-AR-A24S",
+            "subtype_label": "Stage I",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.9959767460823059,
+            "abs_error": 0.9959767460823059
+          },
+          {
+            "sample_id": "VGF_SMP_TCGA-BH-A201_MRI_124175",
+            "patient_id": "TCGA-BH-A201",
+            "subtype_label": "Stage IA",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.9951627254486084,
+            "abs_error": 0.9951627254486084
+          },
+          {
+            "sample_id": "VGF_SMP_TCGA-BH-A201_MRI_124596",
+            "patient_id": "TCGA-BH-A201",
+            "subtype_label": "Stage IA",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.9927775859832764,
+            "abs_error": 0.9927775859832764
+          },
+          {
+            "sample_id": "VGF_SMP_TCGA-BH-A0H7_MRI_98168",
+            "patient_id": "TCGA-BH-A0H7",
+            "subtype_label": "Stage IIIA",
+            "y_true": 0,
+            "y_pred": 1,
+            "prob_pos": 0.990376889705658,
+            "abs_error": 0.990376889705658
+          }
+        ]
+      },
+      "best_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mri\\best_model.pt",
+      "final_checkpoint": "D:\\BreastCancer-Multimodal-AI\\outputs\\checkpoints\\phase3\\mri\\final_model.pt",
+      "predictions_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\mri\\test_predictions.parquet",
+      "misclassified_path": "D:\\BreastCancer-Multimodal-AI\\outputs\\phase3\\mri\\misclassified_samples.csv"
+    }
+  ]
+}
