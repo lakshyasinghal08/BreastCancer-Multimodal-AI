@@ -139,3 +139,7 @@ temp/
 *.tmp
 *.bak
 
+# --- Frontend Node Dependencies & Build Outputs ---
+node_modules/
+frontend/dist/
+
