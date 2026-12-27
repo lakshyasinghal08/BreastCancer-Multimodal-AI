@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { base64ToFile, fetchBenchmarks, fetchHealth, fetchPreset, runPrediction } from "../api";
+import { base64ToFile, fetchBenchmarks, fetchHealth, fetchPreset, runPrediction } from "../services/api";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import type { BenchmarksResponse, HealthResponse, PredictResponse } from "../types";
 

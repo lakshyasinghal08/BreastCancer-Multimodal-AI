@@ -89,6 +89,16 @@ MANIFEST
 # --- Virtual Environments & Package Managers ---
 venv/
 .venv/
+
+# --- Local SaaS Runtime Database & Env Overrides ---
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+backend/data/
+backend/.env
+frontend/.env.local
 env/
 ENV/
 env.bak/

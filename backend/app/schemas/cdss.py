@@ -7,6 +7,15 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
+class ErrorResponse(BaseModel):
+    detail: Any
+    error_code: str
+    status_code: int
+    path: str
+    request_id: Optional[str] = None
+    timestamp: str
+
+
 class SplitVerificationSummary(BaseModel):
     train_patients: int
     val_patients: int
@@ -130,6 +139,10 @@ class PredictResponse(BaseModel):
     tabular_attributions: List[TabularAttributionBundle]
     inference_latency_ms: float
     disclaimer: str
+    model_version: str = "Unified7ModalityFusionNet (final_proposed_7mod.pt)"
+    missing_modalities: List[str] = Field(default_factory=list)
+    case_id: Optional[str] = None
+    report_id: Optional[str] = None
 
 
 class PresetFileDescriptor(BaseModel):
@@ -147,6 +160,6 @@ class PresetCaseResponse(BaseModel):
     task_type: str
     ground_truth_label: str
     images: List[PresetFileDescriptor] = Field(default_factory=list)
-    clinical_data: Optional[Dict[str, Any]] = None
+    clinical_data: Optional[Dict[str, float]] = None
     ehr_data: Optional[Dict[str, Any]] = None
-    rna_cnv_data: Optional[Dict[str, Any]] = None
+    rna_cnv_data: Optional[Dict[str, float]] = None

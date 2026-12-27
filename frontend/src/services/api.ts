@@ -1,0 +1,285 @@
+import type {
+  ApiErrorDetail,
+  AuthTokenResponse,
+  AuthUser,
+  BenchmarksResponse,
+  CaseDetailResponse,
+  CaseSummaryResponse,
+  CreateCasePayload,
+  CreatePatientPayload,
+  DiagnosticReportDetail,
+  DiagnosticReportSummary,
+  HealthResponse,
+  LoginPayload,
+  ModelsResponse,
+  PatientDetailResponse,
+  PatientSummaryResponse,
+  PredictResponse,
+  PresetCaseResponse,
+  RegisterPayload,
+  TaskType,
+  UpdateCasePayload,
+} from "../types";
+import { ENV_CONFIG } from "../utils/env";
+export { base64ToFile } from "../utils/formatters";
+
+export const AUTH_TOKEN_KEY = "mammosense_access_token";
+
+export function getStoredToken(): string | null {
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string | null): void {
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage unavailability
+  }
+}
+
+export class MammoSenseApiError extends Error {
+  readonly statusCode: number;
+  readonly errorCode: string;
+  readonly requestId: string | null;
+
+  constructor(message: string, statusCode: number, errorCode = "API_ERROR", requestId: string | null = null) {
+    super(message);
+    this.name = "MammoSenseApiError";
+    this.statusCode = statusCode;
+    this.errorCode = errorCode;
+    this.requestId = requestId;
+  }
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const timeoutHandle = window.setTimeout(() => controller.abort(), ENV_CONFIG.apiTimeoutMs);
+
+  const headers = new Headers(init?.headers ?? {});
+  const token = getStoredToken();
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  try {
+    const resp = await fetch(`${ENV_CONFIG.apiBaseUrl}${path}`, {
+      ...init,
+      headers,
+      signal: init?.signal ?? controller.signal,
+    });
+
+    if (!resp.ok) {
+      let msg = `HTTP ${resp.status}`;
+      let errorCode = "HTTP_ERROR";
+      let requestId: string | null = resp.headers.get("X-Request-ID");
+      try {
+        const errBody = (await resp.json()) as Partial<ApiErrorDetail>;
+        if (errBody.detail) {
+          msg = typeof errBody.detail === "string" ? errBody.detail : JSON.stringify(errBody.detail);
+        }
+        if (errBody.error_code) errorCode = errBody.error_code;
+        if (errBody.request_id) requestId = errBody.request_id;
+      } catch {
+        const txt = await resp.text();
+        if (txt) msg = txt;
+      }
+      throw new MammoSenseApiError(msg, resp.status, errorCode, requestId);
+    }
+
+    return (await resp.json()) as T;
+  } catch (err) {
+    if (err instanceof MammoSenseApiError) {
+      throw err;
+    }
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new MammoSenseApiError("Request timed out waiting for MammoSense API.", 408, "TIMEOUT");
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timeoutHandle);
+  }
+}
+
+function toQueryString(params: Record<string, string | undefined | null>): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v.trim() !== "") {
+      sp.set(k, v.trim());
+    }
+  }
+  const qs = sp.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export function fetchHealth(): Promise<HealthResponse> {
+  return requestJson<HealthResponse>("/health");
+}
+
+export function fetchModels(): Promise<ModelsResponse> {
+  return requestJson<ModelsResponse>("/models");
+}
+
+export function fetchBenchmarks(): Promise<BenchmarksResponse> {
+  return requestJson<BenchmarksResponse>("/benchmarks");
+}
+
+export function fetchPreset(presetId: string): Promise<PresetCaseResponse> {
+  return requestJson<PresetCaseResponse>(`/presets/${encodeURIComponent(presetId)}`);
+}
+
+// ---------------- Auth Endpoints ----------------
+export function registerUser(payload: RegisterPayload): Promise<AuthTokenResponse> {
+  return requestJson<AuthTokenResponse>("/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function loginUser(payload: LoginPayload): Promise<AuthTokenResponse> {
+  return requestJson<AuthTokenResponse>("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function logoutUser(): Promise<{ status: string; detail: string }> {
+  return requestJson<{ status: string; detail: string }>("/auth/logout", {
+    method: "POST",
+  });
+}
+
+export function fetchCurrentUser(): Promise<AuthUser> {
+  return requestJson<AuthUser>("/auth/me");
+}
+
+// ---------------- Patient Management Endpoints ----------------
+export function createPatient(payload: CreatePatientPayload): Promise<PatientSummaryResponse> {
+  return requestJson<PatientSummaryResponse>("/patients", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listPatients(search?: string): Promise<PatientSummaryResponse[]> {
+  return requestJson<PatientSummaryResponse[]>(`/patients${toQueryString({ search })}`);
+}
+
+export function getPatientDetails(patientId: string): Promise<PatientDetailResponse> {
+  return requestJson<PatientDetailResponse>(`/patients/${encodeURIComponent(patientId)}`);
+}
+
+export function deletePatient(patientId: string): Promise<{ deleted: boolean; patient_id: string }> {
+  return requestJson<{ deleted: boolean; patient_id: string }>(`/patients/${encodeURIComponent(patientId)}`, {
+    method: "DELETE",
+  });
+}
+
+// ---------------- Case & Report Endpoints ----------------
+export function createCase(payload: CreateCasePayload): Promise<CaseDetailResponse> {
+  return requestJson<CaseDetailResponse>("/cases", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listCases(filters?: {
+  search?: string;
+  status?: string;
+  task_type?: string;
+  patient_id?: string;
+}): Promise<CaseSummaryResponse[]> {
+  const qs = filters ? toQueryString(filters) : "";
+  return requestJson<CaseSummaryResponse[]>(`/cases${qs}`);
+}
+
+export function getCaseDetails(caseId: string): Promise<CaseDetailResponse> {
+  return requestJson<CaseDetailResponse>(`/cases/${encodeURIComponent(caseId)}`);
+}
+
+export function updateCase(caseId: string, payload: UpdateCasePayload): Promise<CaseDetailResponse> {
+  return requestJson<CaseDetailResponse>(`/cases/${encodeURIComponent(caseId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCase(caseId: string): Promise<{ deleted: boolean; case_id: string }> {
+  return requestJson<{ deleted: boolean; case_id: string }>(`/cases/${encodeURIComponent(caseId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function listReports(filters?: {
+  search?: string;
+  task_type?: string;
+  triage_tier?: string;
+}): Promise<DiagnosticReportSummary[]> {
+  const qs = filters ? toQueryString(filters) : "";
+  return requestJson<DiagnosticReportSummary[]>(`/reports${qs}`);
+}
+
+export function getReportDetail(reportId: string): Promise<DiagnosticReportDetail> {
+  return requestJson<DiagnosticReportDetail>(`/reports/${encodeURIComponent(reportId)}`);
+}
+
+// ---------------- Live Inference Endpoint ----------------
+export interface PredictFormPayload {
+  taskType: TaskType;
+  caseId?: string;
+  patientIdentifier?: string;
+  imageFiles: Partial<Record<"mammography" | "ultrasound" | "histopathology" | "mri", File | null>>;
+  clinicalText?: string;
+  ehrText?: string;
+  rnaCnvText?: string;
+}
+
+export function runPrediction(payload: PredictFormPayload): Promise<PredictResponse> {
+  const form = new FormData();
+  form.append("task_type", payload.taskType);
+  if (payload.caseId?.trim()) {
+    form.append("case_id", payload.caseId.trim());
+  }
+  if (payload.patientIdentifier?.trim()) {
+    form.append("patient_identifier", payload.patientIdentifier.trim());
+  }
+
+  const fileKeys: Array<"mammography" | "ultrasound" | "histopathology" | "mri"> = [
+    "mammography",
+    "ultrasound",
+    "histopathology",
+    "mri",
+  ];
+  for (const key of fileKeys) {
+    const file = payload.imageFiles[key];
+    if (file) {
+      form.append(`${key}_file`, file, file.name);
+    }
+  }
+  if (payload.clinicalText?.trim()) {
+    form.append("clinical_data", payload.clinicalText.trim());
+  }
+  if (payload.ehrText?.trim()) {
+    form.append("ehr_data", payload.ehrText.trim());
+  }
+  if (payload.rnaCnvText?.trim()) {
+    form.append("rna_cnv_data", payload.rnaCnvText.trim());
+  }
+
+  return requestJson<PredictResponse>("/predict", {
+    method: "POST",
+    body: form,
+  });
+}

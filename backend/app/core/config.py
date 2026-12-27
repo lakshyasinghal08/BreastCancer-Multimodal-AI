@@ -1,0 +1,112 @@
+"""Centralized environment-driven configuration for the MammoSense backend."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+from typing import Tuple
+
+_DEFAULT_CORS_ORIGINS: Tuple[str, ...] = (
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "http://127.0.0.1:4173",
+    "http://localhost:4173",
+)
+_DEFAULT_DEV_JWT_SECRET = "mammosense-local-dev-jwt-secret-override-in-prod-32bytes"
+
+
+def _load_dotenv_if_present() -> None:
+    """Load key=value pairs from .env into os.environ without overwriting existing env vars."""
+    backend_env = Path(__file__).resolve().parents[2] / ".env"
+    root_env = Path(__file__).resolve().parents[3] / ".env"
+    for env_path in (root_env, backend_env):
+        if not env_path.is_file():
+            continue
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = val
+
+
+def _parse_csv_tuple(raw: str | None, default: Tuple[str, ...]) -> Tuple[str, ...]:
+    if not raw or not raw.strip():
+        return default
+    items = tuple(part.strip() for part in raw.split(",") if part.strip())
+    return items or default
+
+
+def _parse_int(name: str, default: int, minimum: int = 1) -> int:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        parsed = int(raw.strip())
+    except ValueError:
+        return default
+    return max(minimum, parsed)
+
+
+@dataclass(frozen=True)
+class BackendSettings:
+    """Immutable runtime settings resolved from environment variables and defaults."""
+
+    env: str = "production"
+    app_name: str = "MammoSense CDSS API"
+    app_version: str = "1.1.0"
+    app_description: str = (
+        "Missing-Modality-Resilient Breast Cancer Decision Support API "
+        "powered by calibrated, explainable 7-modality adaptive gated fusion."
+    )
+    host: str = "127.0.0.1"
+    port: int = 8000
+    log_level: str = "INFO"
+    cors_origins: Tuple[str, ...] = field(default_factory=lambda: _DEFAULT_CORS_ORIGINS)
+    database_url: str = "sqlite:///backend/data/mammosense.db"
+    jwt_secret: str = _DEFAULT_DEV_JWT_SECRET
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 720
+    device: str = "auto"
+    experiments_dir: str = "outputs/final_experiments"
+    checkpoint_rel: str = "multimodal/final_proposed_7mod.pt"
+    mc_passes: int = 20
+    max_image_bytes: int = 26_214_400
+    max_tabular_bytes: int = 2_097_152
+    allowed_image_extensions: Tuple[str, ...] = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff")
+    allowed_tasks: Tuple[str, ...] = ("diagnosis", "t_stage", "survival")
+    allowed_roles: Tuple[str, ...] = ("doctor", "researcher", "admin")
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> BackendSettings:
+    """Return cached BackendSettings parsed once from environment / optional .env files."""
+    _load_dotenv_if_present()
+    return BackendSettings(
+        env=os.environ.get("MAMMOSENSE_ENV", "production").strip() or "production",
+        app_name=os.environ.get("MAMMOSENSE_APP_NAME", "MammoSense CDSS API").strip() or "MammoSense CDSS API",
+        app_version=os.environ.get("MAMMOSENSE_APP_VERSION", "1.1.0").strip() or "1.1.0",
+        host=os.environ.get("MAMMOSENSE_HOST", "127.0.0.1").strip() or "127.0.0.1",
+        port=_parse_int("MAMMOSENSE_PORT", 8000, minimum=1),
+        log_level=(os.environ.get("MAMMOSENSE_LOG_LEVEL", "INFO").strip() or "INFO").upper(),
+        cors_origins=_parse_csv_tuple(os.environ.get("MAMMOSENSE_CORS_ORIGINS"), _DEFAULT_CORS_ORIGINS),
+        database_url=os.environ.get("MAMMOSENSE_DATABASE_URL", "sqlite:///backend/data/mammosense.db").strip()
+        or "sqlite:///backend/data/mammosense.db",
+        jwt_secret=os.environ.get("MAMMOSENSE_JWT_SECRET", _DEFAULT_DEV_JWT_SECRET).strip()
+        or _DEFAULT_DEV_JWT_SECRET,
+        jwt_algorithm=os.environ.get("MAMMOSENSE_JWT_ALGORITHM", "HS256").strip() or "HS256",
+        jwt_expire_minutes=_parse_int("MAMMOSENSE_JWT_EXPIRE_MINUTES", 720, minimum=5),
+        device=os.environ.get("MAMMOSENSE_DEVICE", "auto").strip() or "auto",
+        experiments_dir=os.environ.get("MAMMOSENSE_EXPERIMENTS_DIR", "outputs/final_experiments").strip()
+        or "outputs/final_experiments",
+        checkpoint_rel=os.environ.get("MAMMOSENSE_CHECKPOINT_REL", "multimodal/final_proposed_7mod.pt").strip()
+        or "multimodal/final_proposed_7mod.pt",
+        mc_passes=_parse_int("MAMMOSENSE_MC_PASSES", 20, minimum=2),
+        max_image_bytes=_parse_int("MAMMOSENSE_MAX_IMAGE_BYTES", 26_214_400, minimum=1024),
+        max_tabular_bytes=_parse_int("MAMMOSENSE_MAX_TABULAR_BYTES", 2_097_152, minimum=64),
+    )

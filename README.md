@@ -1,14 +1,14 @@
-# OncoFusion: Missing-Modality-Resilient, Lightweight & Explainable Multimodal Deep Learning for Breast Cancer Diagnosis
+# MammoSense — Missing-Modality-Resilient, Lightweight & Explainable Multimodal Deep Learning for Breast Cancer Diagnosis
 
-A unified, reproducible, SaaS-structured PyTorch research framework and Clinical Decision Support System (CDSS) web application integrating seven clinical breast oncology modalities with dynamic modality masking ($M_i$), stochastic Modality Dropout, fold-isolated genomic PCA compression, decoupled task heads, post-hoc Temperature Scaling, MC Dropout uncertainty triage, and quantitative XAI faithfulness verification.
+**MammoSense** is a reproducible, research-backed Clinical Decision Support System (CDSS) SaaS platform integrating seven breast oncology modalities with dynamic binary availability masking ($M_i$), stochastic Modality Dropout, fold-isolated genomic PCA compression, decoupled task heads, post-hoc Temperature Scaling, Monte Carlo Dropout uncertainty estimation, and verified XAI faithfulness.
 
-> **Disclaimer:** Research decision-support prototype only — not intended to replace certified radiologists, pathologists, or clinical tumor boards. All metrics reported below originate strictly from local datasets in `datasets/` and verified checkpoints in `outputs/final_experiments/`.
+> **Clinical Safety Notice:** Research decision-support prototype only — not a replacement for certified radiologists, pathologists, or multidisciplinary tumor boards. Every reported metric and live inference output originates strictly from local datasets in `datasets/` and verified PyTorch checkpoints in `outputs/final_experiments/`.
 
 ---
 
 ## 1. Real Cohort Audit & Two-Track Scientific Framing
 
-Unpaired public cohorts are **never** artificially combined at the patient level. All `2,685` verified clean patients (`train=1890 / val=404 / test=405`, `0` cross-split overlap, collision-free namespaces `CBIS_P_*`, `BUSI_*`, `HISTO_*`, `CLIN_*`, `GSE_*`, `TCGA-*`) follow strict patient-disjoint evaluation:
+Unpaired public cohorts are **never** synthetically combined at the patient level. All **2,685** verified clean patients (`train=1890 / val=404 / test=405`, `0` cross-split patient overlap, collision-free namespaces `CBIS_P_*`, `BUSI_*`, `HISTO_*`, `CLIN_*`, `GSE_*`, `TCGA-*`) follow strict patient-disjoint evaluation:
 
 - **Track A — Unimodal Diagnostic & Molecular Benchmarks (`k = 1`):** Independent screening cohorts (`CBIS-DDSM`, `BUSI`, `Histopathology IDC`, `WBCD Clinical`, `GSE45827 Genomic`) plus `EHR BRCA` survival.
 - **Track B — Paired Multimodal `TCGA-BRCA` Cohort (`N = 122`, `k = 2..4`):** Real patients having paired `Histopathology SVS` (`115/122`), `Breast MRI` (`122/122`), `RNA_CNV` (`122/122`, compressed via train-only `PCA-16`), and `EHR BRCA` (`47/122`), predicting pathologic T-stage (`T1` vs `T2+`) under 5-fold patient-level stratified CV.
@@ -64,32 +64,76 @@ Unpaired public cohorts are **never** artificially combined at the patient level
 
 ---
 
-## 4. Clinical Decision Support System (CDSS) Web App & Verification
+## 4. MammoSense SaaS Platform Architecture
 
 ```text
-app/                         # Step 11 CDSS Streamlit app (cdss_app.py)
-configs/                     # YAML configuration files
+backend/
+├── .env.example             # Environment variable template (CORS, device, payload limits)
+├── requirements.txt         # FastAPI & PyTorch inference dependencies
+├── live_server_smoke.py     # End-to-end Uvicorn HTTP smoke test
+└── app/
+    ├── api/                 # Modular FastAPI routers & dependency providers
+    ├── core/                # Environment settings, structured logging, global exception handlers
+    ├── models/              # Phase-2-ready domain entities (users, patients, cases, reports)
+    ├── schemas/             # Typed Pydantic request/response contracts
+    ├── services/            # CDSSInferenceService wired to real PyTorch checkpoints
+    ├── utils/               # Image/tabular payload validators & numeric sanitizers
+    └── main.py              # FastAPI app factory, CORS, request tracing, lifespan
+
+frontend/
+├── .env.example             # Vite API URL & timeout template
+└── src/
+    ├── components/          # Navbar, Footer, ErrorBoundary
+    ├── hooks/               # useHealthStatus, useAsyncResource
+    ├── layouts/             # MainLayout shell
+    ├── pages/               # HomePage, AnalyzePage, ResearchPage, ArchitecturePage
+    ├── services/            # Centralized HTTP client (MammoSenseApiError + timeouts)
+    ├── types/               # TypeScript contracts for API & future workspace entities
+    └── utils/               # Environment config & base64/metric formatters
+
+configs/                     # YAML research & data configuration
 datasets/                    # Immutable real clinical, imaging & omics datasets
-docs/                        # Technical & architecture documentation
-outputs/
-├── checkpoints/phase3/      # Pretrained unimodal Phase 3 checkpoints
-├── final_experiments/       # Verified unimodal, dual-modal, unified 7-mod & evaluation CSV/PNGs
-├── splits/                  # Canonical patient-disjoint & TCGA 5-fold CV splits
-└── tables/                  # curated_master_manifest.parquet
+docs/                        # API, architecture, deployment & phase reports
+outputs/                     # Verified splits, tables, checkpoints & final_experiments
 scripts/                     # Phase 1-6 pipeline & validation scripts
-src/                         # Modular encoders, fusion cores, XAI, calibration & profiler
-tests/                       # Unit test suite (python -m unittest discover -s tests -v)
+src/                         # Core PyTorch encoders, fusion, XAI, calibration & profiler
+tests/                       # Automated unit test suite
 ```
 
-### Launch the CDSS Web App Locally
+---
+
+## 5. Setup & Execution
+
+### Environment Configuration (Optional)
+- Copy `backend/.env.example` to `backend/.env` if customizing ports, CORS origins, device (`cpu`/`cuda`), or payload limits.
+- Copy `frontend/.env.example` to `frontend/.env.local` if pointing Vite to a non-default API URL (`VITE_API_BASE_URL`).
+
+### Launch MammoSense Locally (Two Terminals)
 
 ```bash
-streamlit run app/cdss_app.py
+# Terminal 1 — FastAPI Backend (from repository root)
+uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### Run Full Verification
+```bash
+# Terminal 2 — React + TypeScript Frontend
+cd frontend
+npm install
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+### Run Verification & Tests
 
 ```bash
+# Python backend & ML pipeline unit test suite
 python -m unittest discover -s tests -v
-python scripts/validate_repository.py
+
+# Live Uvicorn HTTP smoke test
+python -m backend.live_server_smoke
+
+# Frontend TypeScript check & production build
+cd frontend
+npm run build
 ```
+
+See [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) for endpoint schemas and [docs/deployment/DEPLOYMENT_ARCHITECTURE.md](docs/deployment/DEPLOYMENT_ARCHITECTURE.md) for deployment notes.

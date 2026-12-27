@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
+import { Footer } from "../components/Footer";
+import { Navbar } from "../components/Navbar";
 import type { HealthResponse } from "../types";
-import { Footer } from "./Footer";
-import { Navbar } from "./Navbar";
 
-export function Layout({
+export function MainLayout({
   health,
   healthError,
   onRetryHealth,

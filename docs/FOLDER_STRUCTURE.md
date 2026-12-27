@@ -1,29 +1,38 @@
-# Repository Folder Structure
+# MammoSense Repository Folder Structure
 
-```
+```text
 BreastCancer-Multimodal-AI/
-├── configs/                    # YAML runtime & data configuration (default.yaml, data.yaml)
-├── datasets/                   # Immutable raw multi-cohort datasets (read-only)
-├── docs/                       # Architecture, mapping, developer & data dictionary documentation
+├── backend/                    # Production FastAPI CDSS API server
+│   ├── .env.example            # Backend environment configuration template
+│   ├── requirements.txt        # Backend runtime dependencies
+│   ├── live_server_smoke.py    # Live Uvicorn HTTP verification runner
+│   ├── smoke_test.py           # FastAPI TestClient verification helper
+│   └── app/
+│       ├── api/                # Modular APIRouter endpoints (/health, /models, /benchmarks, /presets, /predict)
+│       ├── core/               # BackendSettings, structured logging, global exception handlers
+│       ├── models/             # Future-ready DB domain schemas (users, patients, cases, reports)
+│       ├── schemas/            # Pydantic response & error models
+│       ├── services/           # CDSSInferenceService wired to real PyTorch checkpoints
+│       ├── utils/              # Image & tabular payload validation + sanitization
+│       └── main.py             # FastAPI app factory & middleware
+├── frontend/                   # MammoSense React + TypeScript + Vite web client
+│   ├── .env.example            # Vite API base URL & timeout configuration template
+│   └── src/
+│       ├── components/         # Navbar, Footer, ErrorBoundary, RetryableError, PageSkeleton
+│       ├── hooks/              # useHealthStatus, useAsyncResource
+│       ├── layouts/            # MainLayout shell
+│       ├── pages/              # HomePage, AnalyzePage, ResearchPage, ArchitecturePage
+│       ├── services/           # Normalized HTTP API client (MammoSenseApiError, timeout guard)
+│       ├── types/              # TypeScript contracts
+│       └── utils/              # Env config & base64/numeric formatters
+├── configs/                    # YAML runtime & data configuration
+├── datasets/                   # Immutable real multi-cohort datasets (read-only)
+├── docs/                       # API, architecture, deployment & research phase documentation
 ├── outputs/
-│   ├── cache/                  # SHA-256 verified tensor disk cache (config-versioned)
-│   ├── figures/
-│   │   └── data_diagnostics/   # 300 DPI PNG/SVG/PDF dataset, pairing & cache diagnostic figures
-│   ├── models/                 # Preserved historical artifacts (untouched by data phase)
-│   ├── phase3_data/            # JSON audits (corrupted_images, preprocessing_stats, benchmark, validation)
-│   ├── reports/                # Phase validation reports & integrity metadata
-│   ├── splits/                 # Disjoint patient-level train/validation/test.parquet manifests
-│   └── tables/                 # Enriched curated_master_manifest.parquet, patient mapping & k=1..7 tables
-├── scripts/
-│   ├── run_phase2_pipeline.py  # Initial raw audit & patient-level split reconstruction
-│   ├── run_phase3_data_pipeline.py # Universal mapping, cache/IO profiling, stats & diagnostics
-│   └── validate_repository.py  # Automated repository & leakage integrity check
-├── src/
-│   ├── __init__.py             # Env guards (MPMATH_NOGMPY, SYMPY_GROUND_TYPES, KMP_DUPLICATE_LIB_OK)
-│   ├── data/                   # inventory.py, splits.py, cache.py, patient_mapping.py, tabular_repository.py
-│   ├── datasets/               # package.py, patient_dataset.py, modality_loaders.py
-│   ├── preprocessing/          # image.py, tabular.py
-│   ├── utils/                  # config.py, export.py, logging.py, paths.py, reproducibility.py
-│   └── visualization/          # data_diagnostics.py, plots.py
-└── tests/                      # Automated unittest suite (including test_data_pipeline_complete.py)
+│   ├── final_experiments/      # Verified unimodal, dual-modal, unified 7-mod & evaluation artifacts
+│   ├── splits/                 # Disjoint patient-level & TCGA 5-fold CV split manifests
+│   └── tables/                 # curated_master_manifest.parquet
+├── scripts/                    # Phase 1-6 pipeline, training & repository validation scripts
+├── src/                        # Core PyTorch encoders, fusion models, XAI, calibration & profiler
+└── tests/                      # Automated Python unittest suite
 ```

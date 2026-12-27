@@ -1,0 +1,75 @@
+# MammoSense CDSS REST API Documentation
+
+Base URL (local development): `http://127.0.0.1:8000`
+Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`
+
+All error responses follow a unified schema (`ErrorResponse`):
+```json
+{
+  "detail": "Human-readable error description",
+  "error_code": "VALIDATION_ERROR",
+  "status_code": 422,
+  "path": "/predict",
+  "request_id": "a1b2c3d4e5f6",
+  "timestamp": "2026-12-27T06:40:00+00:00"
+}
+```
+Every HTTP response includes an `X-Request-ID` header for traceability.
+
+---
+
+## Authentication & RBAC Endpoints
+
+### `POST /auth/register`
+Registers a new operator (`doctor`, `researcher`, or `admin`) with salted PBKDF2-HMAC-SHA256 (`310,000` iterations) and returns a signed HS256 JWT token + `UserPublic`.
+
+### `POST /auth/login`
+Authenticates email/password and returns `{ access_token, token_type: "bearer", expires_in, user }`. Returns `401 INVALID_CREDENTIALS` on mismatch.
+
+### `POST /auth/logout`
+Authenticated endpoint acknowledging sign-out (`200 OK`).
+
+### `GET /auth/me`
+Protected route returning the active authenticated operator profile (`Authorization: Bearer <token>`).
+
+---
+
+## Patient Management, Clinical Cases & Report History (Protected)
+
+Requires `Authorization: Bearer <token>` for roles `doctor`, `researcher`, or `admin`. Records are scoped to `created_by` (Admins can inspect all records).
+
+### Patients (`/patients`)
+- `POST /patients`: Registers a unique de-identified patient (`patient_identifier`, optional `notes`; returns `409` on duplicate).
+- `GET /patients`: Lists registered patients with optional `?search=` filtering and `case_count`.
+- `GET /patients/{patient_id}`: Returns patient metadata and linked clinical cases.
+- `DELETE /patients/{patient_id}`: Deletes a patient and cascades all linked cases and diagnostic reports.
+
+### Cases & Reports (`/cases`, `/reports`)
+- `POST /cases`: Creates a `ClinicalCase` attached to `patient_id` or `patient_identifier` (`status="created"`).
+- `GET /cases`: Lists stored clinical cases with `?search=`, `?status=`, `?task_type=`, and `?patient_id=` filters.
+- `GET /cases/{case_id}`: Retrieves case metadata and linked `DiagnosticReport` records (`403` if not owner/admin, `404` if missing).
+- `PATCH /cases/{case_id}`: Updates case status (`created` | `analyzed` | `reviewed` | `archived`), `task_type`, `available_modalities`, or `notes`.
+- `DELETE /cases/{case_id}`: Deletes a case and cascades its diagnostic reports.
+- `GET /reports`: Lists stored diagnostic reports with `?search=`, `?task_type=`, and `?triage_tier=` filters.
+- `GET /reports/{report_id}`: Retrieves a persisted `DiagnosticReportDetail` including `missing_modalities`, `model_version`, `latency_ms`, and privacy-safe `result_summary` (raw uploaded patient images are **never** stored permanently).
+
+---
+
+## AI Inference & Benchmark Endpoints
+
+### `GET /health`
+Returns server status, active `Unified7ModalityFusionNet` checkpoint identity, parameter counts (`85,638` core / `742,864` detached extractors), `gse45827_excluded: true`, CPU profiling summary, and zero-leakage split verification.
+
+### `GET /models`
+Lists verified checkpoints (`final_proposed_7mod.pt`, baseline fusion networks, dual-modal pairs, and unimodal experts) with file sizes and real metrics from `outputs/final_experiments/master_results_table.csv`.
+
+### `GET /benchmarks`
+Serves verified research CSV tables (`master_results_table`, `missing_modality_ablations`, `busi_ultrasound_noise`, `efficiency_profiling`, `calibration_uncertainty_summary`, `faithfulness_ablation`, `statistical_validation`) as sanitized JSON records.
+
+### `GET /presets/{preset_id}`
+Loads held-out local test-split modality inputs (`tcga_complete`, `tcga_missing`, `screening_multimodal`).
+
+### `POST /predict`
+Runs live missing-modality-resilient multimodal inference (`multipart/form-data`):
+- **Form Fields:** `task_type` (`diagnosis` | `t_stage` | `survival`), optional `case_id`, optional `patient_identifier`, image uploads (`mammography_file`, `ultrasound_file`, `histopathology_file`, `mri_file`), and tabular strings (`clinical_data`, `ehr_data`, `rna_cnv_data`).
+- When called with a valid Bearer token, automatically stores a real `DiagnosticReport` linked to `case_id` (or creates a session `ClinicalCase`) and returns `case_id` and `report_id` inside `PredictResponse`.

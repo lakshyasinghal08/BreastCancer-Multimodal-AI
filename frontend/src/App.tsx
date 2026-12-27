@@ -1,47 +1,88 @@
-import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { fetchHealth } from "./api";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { Layout } from "./components/Layout";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { AuthProvider } from "./context/AuthContext";
+import { useHealthStatus } from "./hooks/useHealthStatus";
+import { MainLayout } from "./layouts/MainLayout";
 import { AnalyzePage } from "./pages/AnalyzePage";
 import { ArchitecturePage } from "./pages/ArchitecturePage";
+import { CasesPage } from "./pages/CasesPage";
 import { HomePage } from "./pages/HomePage";
+import { LoginPage } from "./pages/LoginPage";
+import { PatientsPage } from "./pages/PatientsPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { ReportsPage } from "./pages/ReportsPage";
 import { ResearchPage } from "./pages/ResearchPage";
-import type { HealthResponse } from "./types";
+import { ResultPage } from "./pages/ResultPage";
+import { WorkspacePage } from "./pages/WorkspacePage";
 
 export function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [healthError, setHealthError] = useState<string | null>(null);
-
-  const pollHealth = useCallback(() => {
-    fetchHealth()
-      .then((res) => {
-        setHealth(res);
-        setHealthError(null);
-      })
-      .catch((err) => {
-        setHealth(null);
-        setHealthError(err instanceof Error ? err.message : "Backend offline");
-      });
-  }, []);
-
-  useEffect(() => {
-    pollHealth();
-  }, [pollHealth]);
+  const { health, healthError, refreshHealth } = useHealthStatus();
 
   return (
     <ErrorBoundary>
-      <BrowserRouter>
-        <Layout health={health} healthError={healthError} onRetryHealth={pollHealth}>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/analyze" element={<AnalyzePage />} />
-            <Route path="/research" element={<ResearchPage />} />
-            <Route path="/architecture" element={<ArchitecturePage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Layout>
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <MainLayout health={health} healthError={healthError} onRetryHealth={refreshHealth}>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route
+                path="/workspace"
+                element={
+                  <ProtectedRoute>
+                    <WorkspacePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/patients"
+                element={
+                  <ProtectedRoute>
+                    <PatientsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/cases"
+                element={
+                  <ProtectedRoute>
+                    <CasesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/analyze"
+                element={
+                  <ProtectedRoute>
+                    <AnalyzePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/reports"
+                element={
+                  <ProtectedRoute>
+                    <ReportsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/results/:reportId"
+                element={
+                  <ProtectedRoute>
+                    <ResultPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/research" element={<ResearchPage />} />
+              <Route path="/architecture" element={<ArchitecturePage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </MainLayout>
+        </BrowserRouter>
+      </AuthProvider>
     </ErrorBoundary>
   );
 }

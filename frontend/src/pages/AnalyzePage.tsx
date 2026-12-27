@@ -1,7 +1,16 @@
-import { useRef, useState } from "react";
-import { base64ToFile, fetchPreset, runPrediction } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  base64ToFile,
+  createCase,
+  fetchPreset,
+  getCaseDetails,
+  listCases,
+  runPrediction,
+} from "../services/api";
 import { PageSkeleton } from "../components/ErrorBoundary";
-import type { PredictResponse, TaskType } from "../types";
+import type { CaseDetailResponse, CaseSummaryResponse, PredictResponse, TaskType } from "../types";
+import { validateClientImageFile, validateClientTabularText } from "../utils/validators";
 
 type ImageKey = "mammography" | "ultrasound" | "histopathology" | "mri";
 type TabularKey = "clinical" | "ehr" | "rna_cnv";
@@ -17,11 +26,13 @@ function ImageDropCard({
   label,
   subtitle,
   file,
+  error,
   onSelect,
 }: {
   label: string;
   subtitle: string;
   file: File | null | undefined;
+  error?: string | null;
   onSelect: (f: File | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -32,6 +43,7 @@ function ImageDropCard({
       role="button"
       tabIndex={0}
       className={`dropzone-card ${dragging ? "dragging" : ""} ${file ? "populated" : ""}`}
+      style={error ? { borderColor: "#f43f5e", background: "#fff1f2" } : undefined}
       onClick={() => inputRef.current?.click()}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -54,7 +66,7 @@ function ImageDropCard({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg"
+        accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff,image/png,image/jpeg"
         style={{ display: "none" }}
         onChange={(e) => onSelect(e.target.files?.[0] ?? null)}
       />
@@ -73,8 +85,8 @@ function ImageDropCard({
           </button>
         )}
       </div>
-      <div className="dropzone-meta" style={file ? { color: "#0f172a", fontWeight: 600 } : undefined}>
-        {file ? `${file.name} (${(file.size / 1024).toFixed(1)} KB)` : subtitle}
+      <div className="dropzone-meta" style={error ? { color: "#be123c", fontWeight: 600 } : file ? { color: "#0f172a", fontWeight: 600 } : undefined}>
+        {error ? error : file ? `Ready: ${file.name} (${(file.size / 1024).toFixed(1)} KB)` : subtitle}
       </div>
     </div>
   );
@@ -177,8 +189,16 @@ function confidenceSummaryCopy(res: PredictResponse): { title: string; subtitle:
 }
 
 export function AnalyzePage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const linkedCaseId = searchParams.get("caseId") ?? "";
+  const [linkedCase, setLinkedCase] = useState<CaseDetailResponse | null>(null);
+  const [existingCases, setExistingCases] = useState<CaseSummaryResponse[]>([]);
+  const [selectedExistingCaseId, setSelectedExistingCaseId] = useState<string>("");
+  const [patientIdentifierInput, setPatientIdentifierInput] = useState("");
   const [taskType, setTaskType] = useState<TaskType>("t_stage");
   const [imageFiles, setImageFiles] = useState<Partial<Record<ImageKey, File | null>>>({});
+  const [imageErrors, setImageErrors] = useState<Partial<Record<ImageKey, string | null>>>({});
   const [tabular, setTabular] = useState<Record<TabularKey, string>>({
     clinical: "",
     ehr: "",
@@ -194,6 +214,45 @@ export function AnalyzePage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<PredictResponse | null>(null);
   const [showTechnical, setShowTechnical] = useState(false);
+
+  useEffect(() => {
+    listCases()
+      .then((rows) => setExistingCases(rows))
+      .catch(() => setExistingCases([]));
+  }, []);
+
+  useEffect(() => {
+    if (!linkedCaseId) {
+      setLinkedCase(null);
+      return;
+    }
+    setSelectedExistingCaseId(linkedCaseId);
+    getCaseDetails(linkedCaseId)
+      .then((c) => {
+        setLinkedCase(c);
+        setTaskType(c.task_type);
+        setPatientIdentifierInput(c.patient_identifier);
+      })
+      .catch(() => {
+        setLinkedCase(null);
+      });
+  }, [linkedCaseId]);
+
+  const handleSelectImage = (key: ImageKey, file: File | null) => {
+    if (!file) {
+      setImageFiles((prev) => ({ ...prev, [key]: null }));
+      setImageErrors((prev) => ({ ...prev, [key]: null }));
+      return;
+    }
+    const valErr = validateClientImageFile(file);
+    if (valErr) {
+      setImageErrors((prev) => ({ ...prev, [key]: valErr }));
+      setImageFiles((prev) => ({ ...prev, [key]: null }));
+      return;
+    }
+    setImageErrors((prev) => ({ ...prev, [key]: null }));
+    setImageFiles((prev) => ({ ...prev, [key]: file }));
+  };
 
   const handleLoadPreset = async (presetId: string) => {
     setErrorMsg(null);
@@ -215,6 +274,7 @@ export function AnalyzePage() {
       };
       setTaskType(preset.task_type);
       setImageFiles(nextImgs);
+      setImageErrors({});
       setTabular(nextTab);
       setPresetInfo({
         patientId: preset.patient_id,
@@ -222,14 +282,31 @@ export function AnalyzePage() {
       });
 
       setSubmitting(true);
+      let activeCaseId = linkedCaseId || selectedExistingCaseId;
+      if (!activeCaseId) {
+        const created = await createCase({
+          patient_identifier: patientIdentifierInput.trim() || preset.patient_id,
+          task_type: preset.task_type,
+          notes: `Structured preset workflow (${preset.preset_id})`,
+        });
+        activeCaseId = created.id;
+      }
+
       const pred = await runPrediction({
         taskType: preset.task_type,
+        caseId: activeCaseId,
+        patientIdentifier: linkedCase?.patient_identifier || patientIdentifierInput || preset.patient_id,
         imageFiles: nextImgs,
         clinicalText: nextTab.clinical,
         ehrText: nextTab.ehr,
         rnaCnvText: nextTab.rna_cnv,
       });
       setResult(pred);
+      if (pred.report_id) {
+        navigate(`/results/${encodeURIComponent(pred.report_id)}`, {
+          state: { liveResult: pred, patientIdentifier: linkedCase?.patient_identifier || preset.patient_id },
+        });
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load sample case.");
     } finally {
@@ -241,16 +318,64 @@ export function AnalyzePage() {
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    const pendingImgError = Object.values(imageErrors).find((msg) => Boolean(msg));
+    if (pendingImgError) {
+      setErrorMsg(pendingImgError);
+      return;
+    }
+
+    const tabChecks: Array<[string, string]> = [
+      ["Clinical Biomarkers", tabular.clinical],
+      ["EHR Record", tabular.ehr],
+      ["Genomic RNA_CNV", tabular.rna_cnv],
+    ];
+    for (const [lbl, val] of tabChecks) {
+      const tabErr = validateClientTabularText(lbl, val);
+      if (tabErr) {
+        setErrorMsg(tabErr);
+        return;
+      }
+    }
+
+    const hasAnyImage = Object.values(imageFiles).some((f) => Boolean(f));
+    const hasAnyTab = tabChecks.some(([, val]) => val.trim().length > 0);
+    if (!hasAnyImage && !hasAnyTab) {
+      setErrorMsg("Upload at least one imaging scan or structured clinical/genomic record.");
+      return;
+    }
+
     setSubmitting(true);
     try {
+      let activeCaseId = linkedCaseId || selectedExistingCaseId;
+      const effPatientIdent =
+        linkedCase?.patient_identifier ||
+        patientIdentifierInput.trim() ||
+        `CASE-${new Date().toISOString().slice(0, 10)}-${Math.floor(100 + Math.random() * 900)}`;
+
+      if (!activeCaseId) {
+        const createdCase = await createCase({
+          patient_identifier: effPatientIdent,
+          task_type: taskType,
+        });
+        activeCaseId = createdCase.id;
+      }
+
       const pred = await runPrediction({
         taskType,
+        caseId: activeCaseId,
+        patientIdentifier: effPatientIdent,
         imageFiles,
         clinicalText: tabular.clinical,
         ehrText: tabular.ehr,
         rnaCnvText: tabular.rna_cnv,
       });
       setResult(pred);
+      if (pred.report_id) {
+        navigate(`/results/${encodeURIComponent(pred.report_id)}`, {
+          state: { liveResult: pred, patientIdentifier: effPatientIdent },
+        });
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Inference failed.");
     } finally {
@@ -272,14 +397,61 @@ export function AnalyzePage() {
 
   return (
     <div>
-      <div style={{ marginBottom: "1.5rem" }}>
-        <h1 style={{ margin: 0, fontSize: "1.65rem", fontWeight: 800, letterSpacing: "-0.025em" }}>
-          Analyze Case
-        </h1>
-        <p className="card-sub" style={{ marginTop: "0.3rem", marginBottom: 0 }}>
-          Supply any combination of available patient scans or lab records—missing modalities are safely ignored with zero errors.
-        </p>
+      <div style={{ marginBottom: "1.5rem", display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: "1.65rem", fontWeight: 800, letterSpacing: "-0.025em" }}>
+            Analyze Case
+          </h1>
+          <p className="card-sub" style={{ marginTop: "0.3rem", marginBottom: 0 }}>
+            Supply any combination of available patient scans or lab records—missing modalities are safely ignored with zero errors.
+          </p>
+        </div>
+        <Link to="/workspace" className="btn">
+          ← Back to Workspace
+        </Link>
       </div>
+
+      {linkedCase && (
+        <div
+          style={{
+            marginBottom: "1rem",
+            padding: "0.75rem 1rem",
+            background: "#eff6ff",
+            border: "1px solid #bfdbfe",
+            borderRadius: "10px",
+            fontSize: "0.86rem",
+            color: "#1e3a8a",
+          }}
+        >
+          <strong>Linked Workspace Case:</strong> {linkedCase.patient_identifier} ({linkedCase.task_type}) — Results will save directly to this patient case history.
+        </div>
+      )}
+
+      {result?.report_id && (
+        <div
+          style={{
+            marginBottom: "1rem",
+            padding: "0.75rem 1rem",
+            background: "#ecfdf5",
+            border: "1px solid #a7f3d0",
+            borderRadius: "10px",
+            fontSize: "0.86rem",
+            color: "#065f46",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "0.5rem",
+          }}
+        >
+          <span>
+            <strong>Saved to Case History:</strong> Report <code>{result.report_id.slice(0, 10)}</code> linked to Case <code>{result.case_id?.slice(0, 10)}</code>.
+          </span>
+          <Link to="/workspace" className="text-link-strong">
+            View Saved Reports →
+          </Link>
+        </div>
+      )}
 
       <div className="analyze-grid">
         {/* Left Acquisition Card */}
@@ -332,6 +504,41 @@ export function AnalyzePage() {
           )}
 
           <form onSubmit={(e) => void handleAnalyze(e)}>
+            {!linkedCase && (
+              <>
+                {existingCases.length > 0 && (
+                  <>
+                    <div className="section-overline">Link to Existing Case (Optional)</div>
+                    <select
+                      className="select-field"
+                      aria-label="Link to Existing Case"
+                      value={selectedExistingCaseId}
+                      onChange={(e) => setSelectedExistingCaseId(e.target.value)}
+                    >
+                      <option value="">+ Create new case automatically below</option>
+                      {existingCases.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.patient_identifier} — {c.task_type} ({c.status})
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+                {!selectedExistingCaseId && (
+                  <>
+                    <div className="section-overline">Patient Identifier</div>
+                    <input
+                      type="text"
+                      className="input-field"
+                      style={{ marginBottom: "0.5rem" }}
+                      placeholder="e.g., CLIN-2026-001 (auto-assigned if blank)"
+                      value={patientIdentifierInput}
+                      onChange={(e) => setPatientIdentifierInput(e.target.value)}
+                    />
+                  </>
+                )}
+              </>
+            )}
             <div className="section-overline">Clinical Question</div>
             <select
               className="select-field"
@@ -352,7 +559,8 @@ export function AnalyzePage() {
                   label={slot.title}
                   subtitle={slot.subtitle}
                   file={imageFiles[slot.key]}
-                  onSelect={(f) => setImageFiles((prev) => ({ ...prev, [slot.key]: f }))}
+                  error={imageErrors[slot.key]}
+                  onSelect={(f) => handleSelectImage(slot.key, f)}
                 />
               ))}
             </div>

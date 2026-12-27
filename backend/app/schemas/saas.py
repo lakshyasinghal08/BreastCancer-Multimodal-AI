@@ -1,0 +1,147 @@
+"""Pydantic schemas for Authentication, RBAC, Patients, Clinical Cases, and Diagnostic Reports."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Literal, Optional
+
+from pydantic import BaseModel, Field
+
+UserRoleLiteral = Literal["doctor", "researcher", "admin"]
+TaskTypeLiteral = Literal["diagnosis", "t_stage", "survival"]
+CaseStatusLiteral = Literal["created", "analyzed", "reviewed", "archived"]
+
+
+class RegisterRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=8, max_length=128)
+    role: UserRoleLiteral = Field("doctor", description="Clinical workspace role: doctor | researcher | admin")
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserPublic(BaseModel):
+    id: str
+    name: str
+    email: str
+    role: str
+    created_at: str
+
+
+class AuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserPublic
+
+
+class LogoutResponse(BaseModel):
+    status: str = "logged_out"
+    detail: str
+
+
+class CreatePatientRequest(BaseModel):
+    patient_identifier: str = Field(..., min_length=2, max_length=120)
+    notes: Optional[str] = Field(None, max_length=1000)
+
+
+class PatientSummaryResponse(BaseModel):
+    id: str
+    patient_identifier: str
+    created_by: str
+    notes: Optional[str] = None
+    created_at: str
+    case_count: int = 0
+    latest_case_at: Optional[str] = None
+
+
+class DeletePatientResponse(BaseModel):
+    deleted: bool
+    patient_id: str
+
+
+class CreateCaseRequest(BaseModel):
+    patient_id: Optional[str] = None
+    patient_identifier: Optional[str] = Field(None, min_length=2, max_length=120)
+    task_type: TaskTypeLiteral = "diagnosis"
+    available_modalities: List[str] = Field(default_factory=list)
+    notes: Optional[str] = Field(None, max_length=1000)
+
+
+class UpdateCaseRequest(BaseModel):
+    status: Optional[CaseStatusLiteral] = None
+    task_type: Optional[TaskTypeLiteral] = None
+    available_modalities: Optional[List[str]] = None
+    notes: Optional[str] = Field(None, max_length=1000)
+
+
+class DiagnosticReportSummary(BaseModel):
+    id: str
+    case_id: str
+    user_id: str
+    modalities_used: List[str]
+    missing_modalities: List[str] = Field(default_factory=list)
+    prediction: str
+    predicted_label: int
+    confidence: float
+    uncertainty: float
+    triage_tier: str
+    agreement_pct: float
+    model_version: str
+    latency_ms: float
+    created_at: str
+    task_type: Optional[str] = None
+    case_status: Optional[str] = None
+    patient_id: Optional[str] = None
+    patient_identifier: Optional[str] = None
+
+
+class DiagnosticReportDetail(DiagnosticReportSummary):
+    result_summary: Optional[Dict[str, Any]] = None
+
+
+class CaseSummaryResponse(BaseModel):
+    id: str
+    patient_id: str
+    patient_identifier: str
+    created_by: str
+    available_modalities: List[str]
+    task_type: str
+    status: str
+    notes: Optional[str] = None
+    created_at: str
+    report_count: int = 0
+    latest_report_id: Optional[str] = None
+    latest_prediction: Optional[str] = None
+    latest_confidence: Optional[float] = None
+    latest_triage_tier: Optional[str] = None
+
+
+class PatientDetailResponse(BaseModel):
+    id: str
+    patient_identifier: str
+    created_by: str
+    notes: Optional[str] = None
+    created_at: str
+    cases: List[CaseSummaryResponse] = Field(default_factory=list)
+
+
+class CaseDetailResponse(BaseModel):
+    id: str
+    patient_id: str
+    patient_identifier: str
+    created_by: str
+    available_modalities: List[str]
+    task_type: str
+    status: str
+    notes: Optional[str] = None
+    created_at: str
+    reports: List[DiagnosticReportSummary] = Field(default_factory=list)
+
+
+class DeleteCaseResponse(BaseModel):
+    deleted: bool
+    case_id: str

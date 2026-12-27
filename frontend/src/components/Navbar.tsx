@@ -1,13 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
 import type { HealthResponse } from "../types";
-
-const NAV_LINKS: Array<{ to: string; label: string; end?: boolean }> = [
-  { to: "/", label: "Platform", end: true },
-  { to: "/analyze", label: "Live Analysis" },
-  { to: "/research", label: "Research" },
-  { to: "/architecture", label: "Architecture" },
-];
 
 export function Navbar({
   health,
@@ -19,17 +13,38 @@ export function Navbar({
   onRetryHealth: () => void;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleGoAnalyze = () => {
+  const navLinks: Array<{ to: string; label: string; end?: boolean }> = isAuthenticated
+    ? [
+        { to: "/workspace", label: "Dashboard" },
+        { to: "/patients", label: "Patients" },
+        { to: "/cases", label: "Cases" },
+        { to: "/analyze", label: "Analysis" },
+        { to: "/reports", label: "Reports" },
+        { to: "/research", label: "Research" },
+      ]
+    : [
+        { to: "/", label: "Platform", end: true },
+        { to: "/research", label: "Research" },
+        { to: "/architecture", label: "Architecture" },
+      ];
+
+  const handleGoPrimary = () => {
     setMobileOpen(false);
-    navigate("/analyze");
+    navigate(isAuthenticated ? "/analyze" : "/login");
+  };
+
+  const handleSignOut = async () => {
+    setMobileOpen(false);
+    await logout();
+    navigate("/login");
   };
 
   return (
     <header className="saas-navbar">
       <div className="navbar-inner">
-        {/* Left: Geometric SVG icon + MammoSense wordmark */}
         <Link
           to="/"
           className="brand-mark-link"
@@ -45,9 +60,8 @@ export function Navbar({
           <span className="brand-wordmark">MammoSense</span>
         </Link>
 
-        {/* Center: Clean single-line links */}
         <nav className="navbar-links" aria-label="Main navigation">
-          {NAV_LINKS.map((item) => (
+          {navLinks.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -59,7 +73,6 @@ export function Navbar({
           ))}
         </nav>
 
-        {/* Right: Subtle live status indicator + Try Live Analysis */}
         <div className="navbar-right">
           {health ? (
             <span className="api-dot-pill is-online" title={`Model loaded on ${health.device.toUpperCase()}`}>
@@ -78,13 +91,26 @@ export function Navbar({
             </button>
           )}
 
-          <button
-            type="button"
-            className="btn-primary-nav desktop-only"
-            onClick={handleGoAnalyze}
-          >
-            Try Live Analysis
-          </button>
+          {isAuthenticated && user ? (
+            <div className="user-nav-menu desktop-only">
+              <Link to="/workspace" className="user-pill" title={`${user.email} (${user.role})`}>
+                <span className="user-role-dot">{user.role}</span>
+                <span>{user.name}</span>
+              </Link>
+              <button type="button" className="btn btn-xs" onClick={() => void handleSignOut()}>
+                Logout
+              </button>
+            </div>
+          ) : (
+            <div className="user-nav-menu desktop-only">
+              <Link to="/login" className="navbar-link">
+                Sign In
+              </Link>
+              <button type="button" className="btn-primary-nav" onClick={handleGoPrimary}>
+                Get Started
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
@@ -106,10 +132,9 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Smooth Mobile Drawer */}
       <div className={`mobile-drawer ${mobileOpen ? "is-open" : ""}`} aria-hidden={!mobileOpen}>
         <nav className="mobile-drawer-nav" aria-label="Mobile menu">
-          {NAV_LINKS.map((item) => (
+          {navLinks.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -120,14 +145,25 @@ export function Navbar({
               {item.label}
             </NavLink>
           ))}
-          <button
-            type="button"
-            className="btn-primary-nav"
-            style={{ width: "100%", marginTop: "0.5rem" }}
-            onClick={handleGoAnalyze}
-          >
-            Try Live Analysis
-          </button>
+          {isAuthenticated && user ? (
+            <button
+              type="button"
+              className="btn"
+              style={{ width: "100%", marginTop: "0.5rem" }}
+              onClick={() => void handleSignOut()}
+            >
+              Sign Out ({user.name})
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-primary-nav"
+              style={{ width: "100%", marginTop: "0.5rem" }}
+              onClick={handleGoPrimary}
+            >
+              Sign In / Get Started
+            </button>
+          )}
         </nav>
       </div>
     </header>

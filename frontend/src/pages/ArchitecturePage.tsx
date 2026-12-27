@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchBenchmarks, fetchHealth, fetchModels } from "../api";
+import { fetchBenchmarks, fetchHealth, fetchModels } from "../services/api";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import type { BenchmarksResponse, HealthResponse, ModelEntry } from "../types";
 

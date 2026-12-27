@@ -26,9 +26,10 @@ export function Footer() {
             <h3 className="footer-col-title">Platform</h3>
             <div className="footer-link-list">
               <Link to="/">Overview</Link>
-              <Link to="/analyze">Live Analysis</Link>
-              <Link to="/research">Research Results</Link>
-              <Link to="/architecture">Architecture</Link>
+              <Link to="/workspace">Dashboard</Link>
+              <Link to="/patients">Patients</Link>
+              <Link to="/cases">Cases</Link>
+              <Link to="/reports">Reports</Link>
             </div>
           </div>
 
