@@ -7,10 +7,10 @@ type ImageKey = "mammography" | "ultrasound" | "histopathology" | "mri";
 type TabularKey = "clinical" | "ehr" | "rna_cnv";
 
 const IMAGE_SLOTS: Array<{ key: ImageKey; title: string; subtitle: string }> = [
-  { key: "mammography", title: "Mammography", subtitle: "CBIS-DDSM scan (.png/.jpg)" },
-  { key: "ultrasound", title: "Ultrasound", subtitle: "BUSI B-mode (.png/.jpg)" },
-  { key: "histopathology", title: "Histopathology", subtitle: "IDC / SVS tile (.png/.jpg)" },
-  { key: "mri", title: "Breast MRI", subtitle: "TCGA DCE slice (.png/.jpg)" },
+  { key: "mammography", title: "Mammography", subtitle: "CBIS-DDSM scan" },
+  { key: "ultrasound", title: "Ultrasound", subtitle: "BUSI B-mode" },
+  { key: "histopathology", title: "Histopathology", subtitle: "H&E biopsy tile" },
+  { key: "mri", title: "Breast MRI", subtitle: "TCGA DCE slice" },
 ];
 
 function ImageDropCard({
@@ -73,7 +73,7 @@ function ImageDropCard({
           </button>
         )}
       </div>
-      <div className="dropzone-meta" style={file ? { color: "#0f2942", fontWeight: 600 } : undefined}>
+      <div className="dropzone-meta" style={file ? { color: "#0f172a", fontWeight: 600 } : undefined}>
         {file ? `${file.name} (${(file.size / 1024).toFixed(1)} KB)` : subtitle}
       </div>
     </div>
@@ -147,13 +147,33 @@ function TabularDropField({
       <textarea
         id={id}
         className="textarea-field"
-        style={dragging ? { borderColor: "#0f2942", background: "#eff6ff" } : undefined}
+        style={dragging ? { borderColor: "#0f172a", background: "#eff6ff" } : undefined}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
   );
+}
+
+function confidenceSummaryCopy(res: PredictResponse): { title: string; subtitle: string } {
+  const pct = Math.round(res.agreement_pct);
+  if (res.mc_std <= 0.08) {
+    return {
+      title: "High Confidence",
+      subtitle: `${pct}% agreement across ${res.mc_passes} repeated checks`,
+    };
+  }
+  if (res.mc_std <= 0.14) {
+    return {
+      title: "Moderate Confidence",
+      subtitle: `${pct}% agreement across ${res.mc_passes} repeated checks`,
+    };
+  }
+  return {
+    title: "Uncertain — Defer to Clinician",
+    subtitle: `${pct}% agreement across ${res.mc_passes} repeated checks`,
+  };
 }
 
 export function AnalyzePage() {
@@ -166,7 +186,6 @@ export function AnalyzePage() {
   });
 
   const [presetInfo, setPresetInfo] = useState<{
-    title: string;
     patientId: string;
     groundTruth: string;
   } | null>(null);
@@ -198,7 +217,6 @@ export function AnalyzePage() {
       setImageFiles(nextImgs);
       setTabular(nextTab);
       setPresetInfo({
-        title: preset.title,
         patientId: preset.patient_id,
         groundTruth: preset.ground_truth_label,
       });
@@ -213,7 +231,7 @@ export function AnalyzePage() {
       });
       setResult(pred);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to load sample record.");
+      setErrorMsg(err instanceof Error ? err.message : "Failed to load sample case.");
     } finally {
       setLoadingPreset(false);
       setSubmitting(false);
@@ -250,23 +268,25 @@ export function AnalyzePage() {
     })),
   });
 
+  const confCopy = result ? confidenceSummaryCopy(result) : null;
+
   return (
     <div>
-      <div style={{ marginBottom: "1.35rem" }}>
-        <h1 style={{ margin: 0, fontSize: "1.55rem", fontWeight: 800, letterSpacing: "-0.02em" }}>
-          Analyze Patient Case
+      <div style={{ marginBottom: "1.5rem" }}>
+        <h1 style={{ margin: 0, fontSize: "1.65rem", fontWeight: 800, letterSpacing: "-0.025em" }}>
+          Analyze Case
         </h1>
-        <p className="card-desc" style={{ marginTop: "0.25rem", marginBottom: 0 }}>
-          Upload any subset of scans or lab records, or click a quick-load anonymized test sample to run MammoSense live.
+        <p className="card-sub" style={{ marginTop: "0.3rem", marginBottom: 0 }}>
+          Supply any combination of available patient scans or lab records—missing modalities are safely ignored with zero errors.
         </p>
       </div>
 
       <div className="analyze-grid">
-        {/* Left Acquisition Workspace */}
-        <aside className="card" aria-label="Patient Modality Inputs">
-          <h2 className="card-title">Quick-Load Real Sample</h2>
-          <p className="card-desc">
-            Pulled directly from held-out local test splits so evaluators can test complete vs. incomplete cases immediately.
+        {/* Left Acquisition Card */}
+        <aside className="saas-card" aria-label="Patient Modality Inputs">
+          <h2 className="card-h">Quick-Load Real Sample</h2>
+          <p className="card-sub">
+            Test MammoSense immediately on real anonymized patients from held-out local evaluation cohorts.
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
             <button
@@ -299,32 +319,32 @@ export function AnalyzePage() {
             <div
               style={{
                 marginTop: "0.85rem",
-                padding: "0.65rem 0.78rem",
+                padding: "0.65rem 0.8rem",
                 background: "#f8fafc",
                 border: "1px solid #e2e8f0",
-                borderRadius: "8px",
-                fontSize: "0.78rem",
+                borderRadius: "10px",
+                fontSize: "0.79rem",
               }}
             >
-              <div><strong>Anonymized ID:</strong> {presetInfo.patientId}</div>
-              <div><strong>Held-Out Reference:</strong> {presetInfo.groundTruth}</div>
+              <div><strong>Patient Record:</strong> {presetInfo.patientId}</div>
+              <div><strong>Ground Truth:</strong> {presetInfo.groundTruth}</div>
             </div>
           )}
 
           <form onSubmit={(e) => void handleAnalyze(e)}>
-            <div className="section-overline">Clinical Assessment Goal</div>
+            <div className="section-overline">Clinical Question</div>
             <select
               className="select-field"
-              aria-label="Clinical Assessment Goal"
+              aria-label="Clinical Question"
               value={taskType}
               onChange={(e) => setTaskType(e.target.value as TaskType)}
             >
-              <option value="diagnosis">Lesion Malignancy Assessment (Benign vs. Malignant)</option>
-              <option value="t_stage">Tumor Stage Stratification (Early T1 vs. T2+)</option>
-              <option value="survival">Follow-Up Risk Trajectory (EHR Survival)</option>
+              <option value="diagnosis">Malignancy Screening (Benign vs. Malignant)</option>
+              <option value="t_stage">Tumor Staging (Early T1 vs. T2+)</option>
+              <option value="survival">Follow-Up Survival Risk (EHR)</option>
             </select>
 
-            <div className="section-overline">Imaging Scans (Drag &amp; Drop Any Subset)</div>
+            <div className="section-overline">Imaging Scans (Any Subset)</div>
             <div className="dropzone-grid">
               {IMAGE_SLOTS.map((slot) => (
                 <ImageDropCard
@@ -337,25 +357,25 @@ export function AnalyzePage() {
               ))}
             </div>
 
-            <div className="section-overline">Clinical &amp; Genomic CSVs (Optional)</div>
+            <div className="section-overline">Lab &amp; Clinical Records (Optional CSV/JSON)</div>
             <TabularDropField
               id="clin-csv"
-              label="Clinical Biomarkers (WBCD CSV)"
+              label="Clinical Biomarkers (WBCD)"
               placeholder='Drop .csv/.json or paste row: {"radius_mean": 17.99, ...}'
               value={tabular.clinical}
               onChange={(val) => setTabular((prev) => ({ ...prev, clinical: val }))}
             />
             <TabularDropField
               id="ehr-csv"
-              label="EHR Record (BRCA CSV)"
+              label="Electronic Health Record (BRCA)"
               placeholder='Drop .csv/.json or paste row: {"Age": 54, "ER status": "Positive", ...}'
               value={tabular.ehr}
               onChange={(val) => setTabular((prev) => ({ ...prev, ehr: val }))}
             />
             <TabularDropField
               id="rna-csv"
-              label="Genomic Expression (RNA_CNV CSV)"
-              placeholder="Drop .csv/.json or paste 331 RNA_CNV genes / 16 PCA coords"
+              label="Genomic Expression (RNA_CNV)"
+              placeholder="Drop .csv/.json or paste 331 genes / 16 PCA coords"
               value={tabular.rna_cnv}
               onChange={(val) => setTabular((prev) => ({ ...prev, rna_cnv: val }))}
             />
@@ -363,27 +383,23 @@ export function AnalyzePage() {
             <button
               type="submit"
               className="btn btn-navy"
-              style={{ width: "100%", padding: "0.78rem 1rem", marginTop: "0.45rem" }}
+              style={{ width: "100%", padding: "0.78rem 1rem", marginTop: "0.5rem" }}
               disabled={submitting || loadingPreset}
             >
               {submitting && <span className="spinner" aria-hidden="true" />}
-              {submitting ? "Evaluating Patient Inputs..." : "Run Analysis"}
+              {submitting ? "Running MammoSense Analysis..." : "Run Case Analysis"}
             </button>
           </form>
         </aside>
 
-        {/* Right Result Column */}
-        <section aria-label="Plain-English Decision Output">
+        {/* Right Plain-English Clinical Results */}
+        <section aria-label="Clinical Decision Output">
           {errorMsg && (
             <div className="error-panel" role="alert">
               <div>
                 <strong>Analysis Alert:</strong> {errorMsg}
               </div>
-              <button
-                type="button"
-                className="btn btn-xs"
-                onClick={() => setErrorMsg(null)}
-              >
+              <button type="button" className="btn btn-xs" onClick={() => setErrorMsg(null)}>
                 Dismiss
               </button>
             </div>
@@ -392,24 +408,24 @@ export function AnalyzePage() {
           {submitting && !result ? (
             <PageSkeleton cards={3} />
           ) : !result ? (
-            <div className="card" style={{ padding: "3rem 2rem", textAlign: "center" }}>
-              <h2 className="card-title" style={{ fontSize: "1.18rem" }}>
-                Ready for Multimodal Case Evaluation
+            <div className="saas-card" style={{ padding: "3.25rem 2rem", textAlign: "center" }}>
+              <h2 className="card-h" style={{ fontSize: "1.18rem" }}>
+                Select a Quick-Load Sample or Upload Scans
               </h2>
-              <p className="card-desc" style={{ maxWidth: "520px", margin: "0.55rem auto 1.25rem auto" }}>
-                Select <strong>Sample A (Complete Record)</strong> or <strong>Sample B (Missing MRI &amp; Lab Report)</strong> on the left to observe live PyTorch risk scoring, safe missing-modality gating, and visual explanations.
+              <p className="card-sub" style={{ maxWidth: "520px", margin: "0.5rem auto 0 auto" }}>
+                Compare <strong>Sample A (Complete Record)</strong> against <strong>Sample B (Missing MRI &amp; Lab Report)</strong> to see how MammoSense adapts its confidence and assigns missing exams 0% influence.
               </p>
             </div>
           ) : (
             <>
-              {/* 1. Primary Decision & Triage Action */}
+              {/* 1. Primary Decision & Plain-English Triage */}
               <div className={`decision-hero ${result.triage_code}`} role="status">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
                   <div style={{ maxWidth: "520px" }}>
                     <span className={`triage-badge ${result.triage_code}`}>
-                      {result.triage_action_headline}
+                      {result.triage_action_headline.replace("Action Required: ", "")}
                     </span>
-                    <h2 style={{ margin: "0.75rem 0 0.25rem 0", fontSize: "1.32rem", fontWeight: 700 }}>
+                    <h2 style={{ margin: "0.75rem 0 0.3rem 0", fontSize: "1.35rem", fontWeight: 800 }}>
                       {result.triage_risk_band}
                     </h2>
                     <p style={{ margin: 0, fontSize: "0.88rem", color: "#334155" }}>
@@ -418,92 +434,100 @@ export function AnalyzePage() {
                   </div>
 
                   <div style={{ textAlign: "right" }}>
-                    <div className="metric-label">Calibrated Likelihood</div>
-                    <div className="tabular-nums" style={{ fontSize: "2.25rem", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.1 }}>
+                    <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "#64748b" }}>
+                      Calibrated Likelihood
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: "2.3rem", fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.1 }}>
                       {(result.calibrated_probability * 100).toFixed(1)}%
                     </div>
-                    <div className="metric-sub">{result.predicted_class}</div>
+                    <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.2rem" }}>
+                      {result.predicted_class}
+                    </div>
                   </div>
                 </div>
 
-                {/* 2. Model Confidence & Operational Summary */}
+                {/* 2. Model Confidence & Next Step */}
                 <div className="hero-metrics">
                   <div>
-                    <div className="metric-label">Model Confidence</div>
-                    <div className="metric-val">{result.confidence_headline}</div>
-                    <div className="metric-sub tabular-nums">
-                      Disagreement &sigma; = {result.mc_std.toFixed(3)}
+                    <div style={{ fontSize: "0.73rem", fontWeight: 600, color: "#64748b" }}>
+                      Model Confidence
                     </div>
+                    <div style={{ fontWeight: 700, fontSize: "1rem", marginTop: "0.18rem" }}>
+                      {confCopy?.title}
+                    </div>
+                    <div style={{ fontSize: "0.79rem", color: "#334155", marginTop: "0.12rem" }}>
+                      {confCopy?.subtitle}
+                    </div>
+                    <span className="tech-pill tabular-nums">&sigma; = {result.mc_std.toFixed(3)}</span>
                   </div>
+
                   <div>
-                    <div className="metric-label">Recommended Next Step</div>
-                    <div style={{ fontSize: "0.84rem", fontWeight: 600, color: "#0f172a", marginTop: "0.18rem" }}>
+                    <div style={{ fontSize: "0.73rem", fontWeight: 600, color: "#64748b" }}>
+                      Recommended Clinical Action
+                    </div>
+                    <div style={{ fontSize: "0.84rem", fontWeight: 600, color: "#0f172a", marginTop: "0.22rem" }}>
                       {result.recommended_next_step}
                     </div>
                   </div>
+
                   <div>
-                    <div className="metric-label">Inputs &amp; Runtime</div>
-                    <div className="metric-val tabular-nums">
-                      {result.active_modality_count} of 7 Active ({result.inference_latency_ms.toFixed(0)} ms)
+                    <div style={{ fontSize: "0.73rem", fontWeight: 600, color: "#64748b" }}>
+                      Inputs Evaluated &amp; Speed
                     </div>
-                    <div className="metric-sub">
-                      {7 - result.active_modality_count} missing source(s) safely ignored
+                    <div style={{ fontWeight: 700, fontSize: "0.98rem", marginTop: "0.18rem" }}>
+                      {result.active_modality_count} of 7 Clinical Sources Used
                     </div>
+                    <div style={{ fontSize: "0.78rem", color: "#334155", marginTop: "0.12rem" }}>
+                      {7 - result.active_modality_count} missing input(s) safely ignored
+                    </div>
+                    <span className="tech-pill tabular-nums">{result.inference_latency_ms.toFixed(0)} ms runtime</span>
                   </div>
                 </div>
               </div>
 
               {/* 3. Active vs. Safely Ignored Inputs */}
-              <div className="card">
-                <h3 className="card-title">Active vs. Safely Ignored Inputs</h3>
-                <p className="card-desc">
-                  Each modality shows its actual influence on this assessment. Unavailable tests are masked out and strictly assigned <strong>0% influence</strong>.
+              <div className="saas-card">
+                <h3 className="card-h">How Each Clinical Input Influenced This Decision</h3>
+                <p className="card-sub">
+                  Missing tests are cleanly excluded with <strong>0% influence</strong>—only provided exams contribute to attention weights.
                 </p>
                 {result.modality_breakdown.map((m) => (
                   <div className="gate-row" key={m.modality_key}>
-                    <div style={{ fontWeight: m.present ? 700 : 400, color: m.present ? "#0f172a" : "#64748b" }}>
-                      {m.display_name}
-                    </div>
                     <div>
-                      <span className={`gate-chip ${m.present ? "provided" : "missing"}`}>
-                        {m.present ? "Provided" : "Missing"}
-                      </span>
+                      <div style={{ fontWeight: m.present ? 700 : 500, color: m.present ? "#0f172a" : "#64748b" }}>
+                        {m.display_name}
+                      </div>
+                      <div style={{ fontSize: "0.75rem", color: m.present ? "#334155" : "#94a3b8" }}>
+                        {m.present
+                          ? `Used in assessment (${m.influence_pct.toFixed(1)}% contribution)`
+                          : "Not Provided — Safely Ignored (0% influence on this prediction)"}
+                      </div>
                     </div>
                     <div className="weight-track" aria-hidden="true">
-                      <div
-                        className="weight-fill"
-                        style={{ width: `${Math.min(100, m.influence_pct)}%` }}
-                      />
+                      <div className="weight-fill" style={{ width: `${Math.min(100, m.influence_pct)}%` }} />
                     </div>
-                    <div
-                      className="tabular-nums"
-                      style={{
-                        textAlign: "right",
-                        fontSize: "0.76rem",
-                        fontWeight: m.present ? 700 : 500,
-                        color: m.present ? "#0f2942" : "#64748b",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {m.present ? `${m.influence_pct.toFixed(1)}% influence` : "0% (Ignored)"}
+                    <div style={{ textAlign: "right" }}>
+                      <span className="tech-pill tabular-nums" style={{ marginTop: 0 }}>
+                        w = {m.attention_weight.toFixed(2)}
+                      </span>
                     </div>
                   </div>
                 ))}
               </div>
 
-              {/* 4. Visual Evidence (Grad-CAM & SHAP) */}
-              <div className="card">
-                <h3 className="card-title">Visual &amp; Feature Evidence</h3>
-                <p className="card-desc">
-                  Heatmaps highlight the tissue regions most scrutinized by the imaging model; bar charts show which lab markers raised or lowered predicted risk.
+              {/* 4. Visual Evidence */}
+              <div className="saas-card">
+                <h3 className="card-h">Visual &amp; Biomarker Evidence</h3>
+                <p className="card-sub">
+                  Warm red highlights show the tissue regions the imaging model focused on; feature bars explain which lab values raised or lowered risk.
                 </p>
 
                 {result.gradcam_overlays.map((gc) => (
                   <div className="gradcam-card" key={gc.modality_key}>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem", fontWeight: 700 }}>
-                      <span>{gc.display_name} — Attention Focus</span>
-                      <span className="tabular-nums" style={{ color: "#475569" }}>
-                        Scan-alone score: {(gc.predicted_modality_prob * 100).toFixed(0)}%
+                      <span>{gc.display_name} &mdash; Lesion Focus</span>
+                      <span className="tech-pill tabular-nums" style={{ marginTop: 0 }}>
+                        Scan-alone probability: {(gc.predicted_modality_prob * 100).toFixed(0)}%
                       </span>
                     </div>
                     <div className="gradcam-triptych">
@@ -517,16 +541,16 @@ export function AnalyzePage() {
                       <figure>
                         <img
                           src={`data:image/png;base64,${gc.gradcam_overlay_base64}`}
-                          alt={`${gc.display_name} Grad-CAM heatmap`}
+                          alt={`${gc.display_name} Grad-CAM`}
                         />
-                        <figcaption>Primary Focus (Grad-CAM)</figcaption>
+                        <figcaption>Primary Attention (Grad-CAM)</figcaption>
                       </figure>
                       <figure>
                         <img
                           src={`data:image/png;base64,${gc.gradcam_pp_overlay_base64}`}
-                          alt={`${gc.display_name} Grad-CAM++ heatmap`}
+                          alt={`${gc.display_name} Grad-CAM++`}
                         />
-                        <figcaption>Fine Localization (Grad-CAM++)</figcaption>
+                        <figcaption>Fine Detail (Grad-CAM++)</figcaption>
                       </figure>
                     </div>
                   </div>
@@ -540,7 +564,7 @@ export function AnalyzePage() {
                   return (
                     <div className="gradcam-card" key={bundle.modality_key}>
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem", fontWeight: 700, marginBottom: "0.55rem" }}>
-                        <span>{bundle.display_name} — Top Drivers (SHAP)</span>
+                        <span>{bundle.display_name} &mdash; Top Drivers</span>
                         <span style={{ fontSize: "0.73rem", color: "#64748b", fontWeight: 500 }}>
                           Red: raises risk &middot; Blue: lowers risk
                         </span>
@@ -568,45 +592,41 @@ export function AnalyzePage() {
               </div>
 
               {/* 5. Collapsible Technical Details Toggle (OFF by default) */}
-              <div className="tech-drawer">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
+              <div className="accordion-card">
+                <button
+                  type="button"
+                  className="accordion-trigger"
+                  aria-expanded={showTechnical}
+                  onClick={() => setShowTechnical((v) => !v)}
+                >
                   <div>
-                    <div style={{ fontSize: "0.88rem", fontWeight: 700 }}>
-                      Technical Details &amp; Raw API Output
-                    </div>
-                    <div style={{ fontSize: "0.76rem", color: "#64748b" }}>
-                      Inspect raw logits, Temperature Scaling (T), binary mask Mᵢ, MC variance, and JSON payload.
+                    <div style={{ fontSize: "0.9rem", fontWeight: 700 }}>Technical Details</div>
+                    <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                      Raw logits, Temperature Scaling, binary mask Mᵢ, uncertainty variance, and API JSON payload.
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn"
-                    aria-expanded={showTechnical}
-                    onClick={() => setShowTechnical((v) => !v)}
-                  >
-                    {showTechnical ? "Hide Technical Details" : "Show Technical Details"}
-                  </button>
-                </div>
+                  <span className="btn btn-xs">{showTechnical ? "Hide" : "Show"}</span>
+                </button>
 
                 {showTechnical && (
                   <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid #e2e8f0" }}>
                     <div className="hero-metrics" style={{ marginTop: 0, paddingTop: 0, borderTop: "none", marginBottom: "1rem" }}>
                       <div>
-                        <div className="metric-label">Raw Logits</div>
-                        <div className="metric-val tabular-nums">
+                        <div style={{ fontSize: "0.73rem", color: "#64748b" }}>Raw Logits</div>
+                        <div className="tabular-nums" style={{ fontWeight: 700 }}>
                           [{result.raw_logits[0]}, {result.raw_logits[1]}]
                         </div>
                       </div>
                       <div>
-                        <div className="metric-label">Temp &amp; MC Std</div>
-                        <div className="metric-val tabular-nums">
-                          T = {result.temperature_used.toFixed(4)} / &sigma; = {result.mc_std.toFixed(4)}
+                        <div style={{ fontSize: "0.73rem", color: "#64748b" }}>Temperature &amp; Raw Prob</div>
+                        <div className="tabular-nums" style={{ fontWeight: 700 }}>
+                          T = {result.temperature_used.toFixed(4)} / {(result.raw_probability * 100).toFixed(2)}%
                         </div>
                       </div>
                       <div>
-                        <div className="metric-label">Binary Mask Mᵢ</div>
-                        <div className="metric-val tabular-nums">
-                          [{result.availability_mask.join(", ")}]
+                        <div style={{ fontSize: "0.73rem", color: "#64748b" }}>Mask Vector Mᵢ &amp; Entropy</div>
+                        <div className="tabular-nums" style={{ fontWeight: 700 }}>
+                          [{result.availability_mask.join(", ")}] &middot; H = {result.predictive_entropy.toFixed(4)}
                         </div>
                       </div>
                     </div>

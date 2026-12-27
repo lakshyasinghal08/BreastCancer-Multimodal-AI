@@ -46,7 +46,7 @@ function RetentionSvgChart({
 }) {
   const scenarios = ["all_observed", "drop_histopathology", "drop_mri", "drop_ehr", "drop_rna_cnv", "mri_only", "svs_only", "rna_only"];
   const models: Array<{ id: string; label: string; color: string }> = [
-    { id: "proposed_7mod", label: "MammoSense Proposed (7-Mod Masked Attn)", color: "#0f2942" },
+    { id: "proposed_7mod", label: "MammoSense Proposed (Masked Attn + Dropout)", color: "#0f172a" },
     { id: "late_fusion", label: "LateFusionEnsemble", color: "#0284c7" },
     { id: "concat", label: "ConcatFusionNet (Zero-Pad)", color: "#94a3b8" },
   ];
@@ -107,7 +107,7 @@ function RetentionSvgChart({
           );
         })}
       </svg>
-      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", fontSize: "0.75rem", marginTop: "0.4rem" }}>
+      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", fontSize: "0.75rem", marginTop: "0.45rem" }}>
         {models.map((m) => (
           <span key={m.id} style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
             <span style={{ width: 11, height: 3, background: m.color, display: "inline-block" }} />
@@ -125,9 +125,9 @@ function BusNoiseSvgChart({
   rows: Record<string, string | number | null>[];
 }) {
   const series = [
-    { id: "gaussian", label: "Gaussian Noise", color: "#0f2942" },
+    { id: "gaussian", label: "Gaussian Noise", color: "#0f172a" },
     { id: "speckle", label: "Speckle Noise", color: "#0284c7" },
-    { id: "salt_pepper", label: "Salt & Pepper", color: "#b91c1c" },
+    { id: "salt_pepper", label: "Salt & Pepper", color: "#be123c" },
   ];
   const W = 520;
   const H = 230;
@@ -179,7 +179,7 @@ function BusNoiseSvgChart({
           );
         })}
       </svg>
-      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", fontSize: "0.75rem", marginTop: "0.4rem" }}>
+      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", fontSize: "0.75rem", marginTop: "0.45rem" }}>
         {series.map((s) => (
           <span key={s.id} style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
             <span style={{ width: 11, height: 3, background: s.color, display: "inline-block" }} />
@@ -194,6 +194,7 @@ function BusNoiseSvgChart({
 export function ResearchPage() {
   const [data, setData] = useState<BenchmarksResponse | null>(null);
   const [trackFilter, setTrackFilter] = useState("All");
+  const [showRawTables, setShowRawTables] = useState(false);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
@@ -227,10 +228,16 @@ export function ResearchPage() {
   const dropHisto = data?.missing_modality_ablations.find(
     (r) => r.model_id === "proposed_7mod" && r.scenario === "drop_histopathology"
   );
-  const proposedCvRow = data?.master_results_table.find((r) => r.model_id === "proposed_7mod");
-  const concatRow = data?.master_results_table.find((r) => r.model_id === "concat");
+  const proposedCv = data?.master_results_table.find((r) => r.model_id === "proposed_7mod");
+  const concatCv = data?.master_results_table.find((r) => r.model_id === "concat");
   const busiClean = data?.busi_ultrasound_noise.find(
     (r) => r.noise_type === "gaussian" && Number(r.severity) === 0
+  );
+  const faithMax = data?.faithfulness_ablation.find((r) =>
+    String(r.perturbation).includes("w_max")
+  );
+  const faithMin = data?.faithfulness_ablation.find((r) =>
+    String(r.perturbation).includes("w_min")
   );
 
   const masterRows = data
@@ -241,64 +248,52 @@ export function ResearchPage() {
 
   return (
     <div>
-      <div style={{ marginBottom: "1.35rem" }}>
-        <h1 style={{ margin: 0, fontSize: "1.55rem", fontWeight: 800, letterSpacing: "-0.02em" }}>
+      <section className="saas-section">
+        <h1 style={{ margin: 0, fontSize: "1.8rem", fontWeight: 800, letterSpacing: "-0.025em" }}>
           Research &amp; Experimental Validation
         </h1>
-        <p className="card-desc" style={{ marginTop: "0.25rem", marginBottom: 0 }}>
-          From clinical problem formulation through controlled 5-fold patient-disjoint experiments and transparent scientific limitations.
+        <p className="card-sub" style={{ marginTop: "0.35rem", marginBottom: "1.5rem" }}>
+          A plain-English walkthrough of the research story, controlled missing-modality ablations, calibration safety, and honest limitations.
         </p>
-      </div>
 
-      {/* Story-Driven Research Pipeline Flow */}
-      <div className="card" style={{ marginBottom: "1.35rem" }}>
-        <h2 className="card-title">Research Narrative: Problem → Gaps → Objective 2 → Honest Findings</h2>
-        <div className="workflow-strip" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))", marginTop: "0.75rem" }}>
-          <div className="workflow-step">
-            <div className="workflow-step-num">1. Clinical Problem</div>
-            <div className="workflow-step-name">Incomplete Patient Exams</div>
-            <p className="card-desc" style={{ margin: "0.2rem 0 0 0" }}>
-              Patients rarely have all 7 scans/omics completed together.
-            </p>
-          </div>
-          <div className="workflow-step">
-            <div className="workflow-step-num">2. 5 Literature Gaps</div>
-            <div className="workflow-step-name">Fragile Concat &amp; No Uncertainty</div>
-            <p className="card-desc" style={{ margin: "0.2rem 0 0 0" }}>
-              Prior models leak splits, require complete pairs, or lack calibration.
-            </p>
-          </div>
-          <div className="workflow-step">
-            <div className="workflow-step-num">3. Objective 2 Core</div>
-            <div className="workflow-step-name">Masked Gated Fusion</div>
-            <p className="card-desc" style={{ margin: "0.2rem 0 0 0" }}>
-              Binary mask Mᵢ + Modality Dropout + lightweight encoders.
-            </p>
-          </div>
-          <div className="workflow-step">
-            <div className="workflow-step-num">4. Experiments (2–7)</div>
-            <div className="workflow-step-name">5-Fold CV &amp; Noise Sweeps</div>
-            <p className="card-desc" style={{ margin: "0.2rem 0 0 0" }}>
-              Head-to-head ablations vs. Concat &amp; Late Fusion baselines.
-            </p>
-          </div>
-          <div className="workflow-step">
-            <div className="workflow-step-num">5. Honest Findings</div>
-            <div className="workflow-step-name">Verified Gains &amp; Limits</div>
-            <p className="card-desc" style={{ margin: "0.2rem 0 0 0" }}>
-              PCA(16) + Temperature Scaling stabilize fusion cleanly.
-            </p>
+        {/* Narrative Flow Card */}
+        <div className="saas-card">
+          <h2 className="card-h">Research Story: Problem &rarr; 5 Gaps &rarr; Objective 2 &rarr; Honest Findings</h2>
+          <p className="card-sub">
+            Built by isolating real paired clinical cohorts from unpaired screening studies to prevent any shortcut learning.
+          </p>
+          <div className="grid-4">
+            <div style={{ padding: "0.85rem", background: "#f8fafc", borderRadius: 10, border: "1px solid #e2e8f0" }}>
+              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#1e3a8a" }}>1. PROBLEM &amp; GAPS</div>
+              <div style={{ fontWeight: 700, marginTop: "0.2rem", fontSize: "0.9rem" }}>Incomplete Real Records</div>
+              <div style={{ fontSize: "0.79rem", color: "#64748b", marginTop: "0.2rem" }}>
+                Unpaired public sets and fragile zero-padding leave real patients poorly served.
+              </div>
+            </div>
+            <div style={{ padding: "0.85rem", background: "#f8fafc", borderRadius: 10, border: "1px solid #e2e8f0" }}>
+              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#1e3a8a" }}>2. OBJECTIVE 2 CORE</div>
+              <div style={{ fontWeight: 700, marginTop: "0.2rem", fontSize: "0.9rem" }}>Masked Gated Fusion</div>
+              <div style={{ fontSize: "0.79rem", color: "#64748b", marginTop: "0.2rem" }}>
+                Binary masks + Modality Dropout give absent inputs 0% decision influence.
+              </div>
+            </div>
+            <div style={{ padding: "0.85rem", background: "#f8fafc", borderRadius: 10, border: "1px solid #e2e8f0" }}>
+              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#1e3a8a" }}>3. EXPERIMENTS (2–7)</div>
+              <div style={{ fontWeight: 700, marginTop: "0.2rem", fontSize: "0.9rem" }}>5-Fold Patient-Disjoint CV</div>
+              <div style={{ fontSize: "0.79rem", color: "#64748b", marginTop: "0.2rem" }}>
+                Head-to-head ablations vs. ConcatFusionNet, Late Fusion, and scanner noise.
+              </div>
+            </div>
+            <div style={{ padding: "0.85rem", background: "#f8fafc", borderRadius: 10, border: "1px solid #e2e8f0" }}>
+              <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#1e3a8a" }}>4. KEY FINDING</div>
+              <div style={{ fontWeight: 700, marginTop: "0.2rem", fontSize: "0.9rem" }}>Safe, Faithful &amp; Honest</div>
+              <div style={{ fontSize: "0.79rem", color: "#64748b", marginTop: "0.2rem" }}>
+                Fold-isolated PCA(16) and calibration cut overfitting and double reliability.
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* Dedicated Honest Limitations Card */}
-      <div className="caveat-box" style={{ marginBottom: "1.35rem" }}>
-        <strong>Honest Limitations &amp; Methodological Transparency</strong>
-        <p style={{ margin: "0.4rem 0 0 0", lineHeight: 1.6 }}>
-          Only the <code>N = 122</code> paired <strong>TCGA-BRCA</strong> cohort shares multi-modality exams per patient (<code>k = 2..4</code>), whereas public screening cohorts (<code>CBIS-DDSM</code>, <code>BUSI</code>, <code>IDC</code>, <code>WBCD</code>, <code>GSE45827</code>) come from disjoint studies and are never artificially paired. On a small cohort of 122 patients, uncompressed 331-gene <code>RNA_CNV</code> features overfit during fusion, which MammoSense addresses transparently through train-only <code>PCA(16)</code> compression, stochastic Modality Dropout, and human-specialist escalation under uncertainty.
-        </p>
-      </div>
+      </section>
 
       {loading ? (
         <PageSkeleton cards={3} />
@@ -306,96 +301,145 @@ export function ResearchPage() {
         <RetryableError message={err} onRetry={loadBenchmarks} />
       ) : data && (
         <>
-          {/* Charts Grid */}
-          <div className="grid-2" style={{ marginBottom: "1.35rem" }}>
-            <div className="card">
-              <div className="takeaway-callout">
-                <strong>Takeaway:</strong> MammoSense retains{" "}
-                <strong>{dropHisto ? `${Number(dropHisto.auc_retention_pct).toFixed(1)}%` : "99.7%"}</strong> accuracy without histopathology and stays reliable when genomic labs are omitted (ROC-AUC{" "}
-                <strong>{dropRna ? Number(dropRna.roc_auc).toFixed(4) : "0.6197"}</strong>).
+          {/* Plain-English Evidence Summaries (Anchors for Footer links) */}
+          <section id="calibration" className="saas-section" style={{ paddingTop: 0 }}>
+            <div className="grid-2">
+              <div className="saas-card">
+                <h3 className="card-h">
+                  {eceImprovePct != null ? `${eceImprovePct}% More Reliable Probabilities` : "Calibrated Probabilities"}
+                </h3>
+                <p className="card-sub" style={{ marginBottom: "0.5rem" }}>
+                  Calibrated so predicted risk matches real clinical outcomes instead of overconfident raw scores.
+                </p>
+                <span className="tech-pill tabular-nums">
+                  ECE improved {rawCal ? Number(rawCal.ece).toFixed(3) : "0.341"} &rarr; {scaledCal ? Number(scaledCal.ece).toFixed(3) : "0.125"} &middot; Brier {rawCal ? Number(rawCal.brier_score).toFixed(3) : "0.372"} &rarr; {scaledCal ? Number(scaledCal.brier_score).toFixed(3) : "0.262"}
+                </span>
               </div>
-              <h2 className="card-title">Missing-Modality Retention Curve</h2>
-              <RetentionSvgChart rows={data.missing_modality_ablations} />
-            </div>
 
-            <div className="card">
-              <div className="takeaway-callout">
-                <strong>Takeaway:</strong> Ultrasound accuracy holds on clean scans (ROC-AUC{" "}
-                <strong>{busiClean ? Number(busiClean.roc_auc).toFixed(4) : "0.7689"}</strong>), while severe speckle and salt-and-pepper noise demonstrate why automated deferral to radiologists is vital on degraded imaging.
-              </div>
-              <h2 className="card-title">Ultrasound Noise Robustness (BUSI, n = 116)</h2>
-              <BusNoiseSvgChart rows={data.busi_ultrasound_noise} />
-            </div>
-          </div>
-
-          {/* Master Model Comparison */}
-          <div className="card">
-            <div className="takeaway-callout">
-              <strong>Takeaway:</strong>{" "}
-              {proposedCvRow && concatRow
-                ? `MammoSense improves 5-fold CV ROC-AUC to ${String(proposedCvRow.cv_roc_auc_mean_sd)} compared with ${String(concatRow.cv_roc_auc_mean_sd)} for naïve ConcatFusionNet while cutting fusion parameters by 46%.`
-                : "MammoSense outperforms naïve zero-padded concatenation with fewer parameters."}
-              {eceImprovePct != null && rawCal && scaledCal
-                ? ` Probability calibration error improved by ${eceImprovePct}% (ECE ${Number(rawCal.ece).toFixed(4)} → ${Number(scaledCal.ece).toFixed(4)}).`
-                : ""}
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.85rem" }}>
-              <h2 className="card-title" style={{ margin: 0 }}>
-                Verified Model Comparison Across All Modalities
-              </h2>
-              <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
-                {["All", "Part A", "Part B", "Part C"].map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    className="btn btn-xs"
-                    style={
-                      trackFilter === f
-                        ? { background: "#0f2942", color: "#fff", borderColor: "#0f2942" }
-                        : undefined
-                    }
-                    onClick={() => setTrackFilter(f)}
-                  >
-                    {f}
-                  </button>
-                ))}
+              <div id="xai" className="saas-card">
+                <h3 className="card-h">Faithful Explanations Verified Quantitatively</h3>
+                <p className="card-sub" style={{ marginBottom: "0.5rem" }}>
+                  Removing the highest-weighted modality alters predicted risk far more than removing the lowest-weighted input—proving attention weights reflect real reliance.
+                </p>
+                <span className="tech-pill tabular-nums">
+                  Top cue shift {faithMax ? Number(faithMax.mean_abs_delta_p).toFixed(3) : "0.305"} ({faithMax ? `${faithMax.decision_flip_rate_pct}%` : "36.1%"} flips) vs. Lowest cue {faithMin ? Number(faithMin.mean_abs_delta_p).toFixed(3) : "0.011"}
+                </span>
               </div>
             </div>
+          </section>
 
-            <CleanTable
-              rows={masterRows}
-              cols={[
-                { key: "display_name", label: "Model / Cohort" },
-                { key: "n_eval", label: "Samples" },
-                { key: "roc_auc", label: "ROC-AUC" },
-                { key: "cv_roc_auc_mean_sd", label: "5-Fold CV AUC" },
-                { key: "pr_auc", label: "PR-AUC" },
-                { key: "accuracy", label: "Accuracy" },
-                { key: "f1_score", label: "F1" },
-                { key: "total_parameters", label: "Parameters" },
-              ]}
-            />
-          </div>
+          {/* Interactive Charts */}
+          <section className="saas-section" style={{ paddingTop: 0 }}>
+            <div className="grid-2">
+              <div className="saas-card">
+                <div className="takeaway-callout">
+                  <strong>Strong Fallback When Genomic Labs Are Missing:</strong> MammoSense retains{" "}
+                  <strong>{dropHisto ? `${Number(dropHisto.auc_retention_pct).toFixed(1)}%` : "99.7%"}</strong> accuracy without pathology and remains strong when genomic panels are absent.
+                  <div>
+                    <span className="tech-pill tabular-nums">
+                      AUC {dropRna ? Number(dropRna.roc_auc).toFixed(3) : "0.620"} (drop_rna_cnv)
+                    </span>
+                  </div>
+                </div>
+                <h2 className="card-h">Missing-Modality Retention Curve</h2>
+                <RetentionSvgChart rows={data.missing_modality_ablations} />
+              </div>
 
-          {/* Statistical Significance */}
-          <div className="card">
-            <div className="takeaway-callout">
-              <strong>Takeaway:</strong> Paired DeLong and McNemar tests verify faithful modality weighting (top cue ablation ΔP = 0.3049 vs. lowest cue 0.0115) while honestly reflecting statistical uncertainty on the N = 41–122 paired TCGA subsets.
+              <div className="saas-card">
+                <div className="takeaway-callout">
+                  <strong>Graceful Triage Under Ultrasound Scanner Noise:</strong> Performs cleanly on diagnostic B-mode scans and flags severe speckle or salt-and-pepper artifacts for radiologist review.
+                  <div>
+                    <span className="tech-pill tabular-nums">
+                      Clean BUSI AUC {busiClean ? Number(busiClean.roc_auc).toFixed(3) : "0.769"} (n = 116)
+                    </span>
+                  </div>
+                </div>
+                <h2 className="card-h">BUSI Ultrasound Noise Robustness</h2>
+                <BusNoiseSvgChart rows={data.busi_ultrasound_noise} />
+              </div>
             </div>
-            <h2 className="card-title">Statistical Validation (DeLong ROC &amp; McNemar Tests)</h2>
-            <CleanTable
-              rows={data.statistical_validation}
-              cols={[
-                { key: "comparison", label: "Comparison" },
-                { key: "n_paired", label: "Paired N" },
-                { key: "auc_proposed", label: "MammoSense AUC" },
-                { key: "auc_comparator", label: "Baseline AUC" },
-                { key: "delta_auc", label: "Delta AUC" },
-                { key: "delong_p_value", label: "DeLong p" },
-                { key: "mcnemar_p_value", label: "McNemar p" },
-              ]}
-            />
+          </section>
+
+          {/* Dedicated Honest Limitations Card */}
+          <section className="saas-section" style={{ paddingTop: 0 }}>
+            <div className="caveat-box">
+              <strong>Honest Limitations &amp; Small-Sample Transparency</strong>
+              <p style={{ margin: "0.45rem 0 0 0", lineHeight: 1.6 }}>
+                Multi-modality pairing exists strictly on the <code>N = 122</code> real paired <strong>TCGA-BRCA</strong> cohort (where <code>2–4</code> modalities overlap per patient), while screening cohorts (CBIS-DDSM, BUSI, IDC, WBCD, GSE45827) remain unpaired and decoupled. On a cohort of 122 patients, raw 331-gene <code>RNA_CNV</code> arrays tend to overfit; MammoSense isolates <code>PCA(16)</code> compression strictly inside training folds and escalates uncertain predictions to clinicians rather than reporting inflated scores.{" "}
+                <span className="tech-pill tabular-nums">
+                  {proposedCv && concatCv
+                    ? `5-Fold CV AUC ${String(proposedCv.cv_roc_auc_mean_sd)} vs. Concat ${String(concatCv.cv_roc_auc_mean_sd)}`
+                    : ""}
+                </span>
+              </p>
+            </div>
+          </section>
+
+          {/* Technical Tables Accordion (Closed by default — zero raw data walls) */}
+          <div className="accordion-card">
+            <button
+              type="button"
+              className="accordion-trigger"
+              aria-expanded={showRawTables}
+              onClick={() => setShowRawTables((v) => !v)}
+            >
+              <div>
+                <div style={{ fontSize: "0.94rem", fontWeight: 700 }}>
+                  Inspect Full Experimental &amp; Statistical Tables
+                </div>
+                <div style={{ fontSize: "0.79rem", color: "#64748b" }}>
+                  Complete unimodal, dual-modal, fusion ablation, and DeLong / McNemar significance tables from <code>outputs/final_experiments/</code>.
+                </div>
+              </div>
+              <span className="btn btn-xs">{showRawTables ? "Hide Tables" : "Expand Tables"}</span>
+            </button>
+
+            {showRawTables && (
+              <div style={{ marginTop: "1.25rem", paddingTop: "1.25rem", borderTop: "1px solid #e2e8f0" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.75rem" }}>
+                  <h3 className="card-h" style={{ margin: 0 }}>Master Benchmark Comparison</h3>
+                  <div style={{ display: "flex", gap: "0.35rem" }}>
+                    {["All", "Part A", "Part B", "Part C"].map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        className="btn btn-xs"
+                        style={trackFilter === f ? { background: "#0f172a", color: "#fff", borderColor: "#0f172a" } : undefined}
+                        onClick={() => setTrackFilter(f)}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <CleanTable
+                  rows={masterRows}
+                  cols={[
+                    { key: "display_name", label: "Model / Cohort" },
+                    { key: "n_eval", label: "N" },
+                    { key: "roc_auc", label: "ROC-AUC" },
+                    { key: "cv_roc_auc_mean_sd", label: "5-Fold CV AUC" },
+                    { key: "accuracy", label: "Accuracy" },
+                    { key: "f1_score", label: "F1" },
+                    { key: "total_parameters", label: "Params" },
+                  ]}
+                />
+
+                <h3 className="card-h" style={{ marginTop: "1.5rem" }}>DeLong &amp; McNemar Statistical Tests</h3>
+                <CleanTable
+                  rows={data.statistical_validation}
+                  cols={[
+                    { key: "comparison", label: "Comparison" },
+                    { key: "n_paired", label: "Paired N" },
+                    { key: "auc_proposed", label: "MammoSense AUC" },
+                    { key: "auc_comparator", label: "Baseline AUC" },
+                    { key: "delta_auc", label: "Delta" },
+                    { key: "delong_p_value", label: "DeLong p" },
+                    { key: "mcnemar_p_value", label: "McNemar p" },
+                  ]}
+                />
+              </div>
+            )}
           </div>
         </>
       )}

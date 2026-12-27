@@ -1,7 +1,7 @@
 [
   {
-    "timestamp": "2026-12-26T11:32:19.944898",
-    "elapsed_sec": 0.258,
+    "timestamp": "2026-12-26T11:43:21.082589",
+    "elapsed_sec": 0.242,
     "event": "epoch_end",
     "payload": {
       "modality": "clinical",
@@ -22,15 +22,15 @@
       "val_mcc": 0.9282264858659627,
       "last_grad_norm": 0.229171,
       "is_best": true,
-      "epoch_time_s": 0.191,
+      "epoch_time_s": 0.176,
       "data_load_s": 0.008,
-      "cpu_percent": 79.6,
-      "ram_used_gb": 6.74,
+      "cpu_percent": 74.9,
+      "ram_used_gb": 6.48,
       "checkpoint_size_bytes": 569098
     },
     "telemetry": {
       "cpu_percent": 0.0,
-      "ram_used_gb": 6.74,
+      "ram_used_gb": 6.48,
       "ram_total_gb": 7.65,
       "disk_free_gb": 60.38,
       "cuda_available": false,
@@ -38,8 +38,8 @@
     }
   },
   {
-    "timestamp": "2026-12-26T11:32:20.122418",
-    "elapsed_sec": 0.435,
+    "timestamp": "2026-12-26T11:43:21.274512",
+    "elapsed_sec": 0.434,
     "event": "epoch_end",
     "payload": {
       "modality": "clinical",
@@ -60,15 +60,15 @@
       "val_mcc": 0.9454611116354936,
       "last_grad_norm": 1.223739,
       "is_best": true,
-      "epoch_time_s": 0.175,
+      "epoch_time_s": 0.19,
       "data_load_s": 0.009,
-      "cpu_percent": 77.1,
-      "ram_used_gb": 6.74,
+      "cpu_percent": 73.6,
+      "ram_used_gb": 6.49,
       "checkpoint_size_bytes": 569098
     },
     "telemetry": {
-      "cpu_percent": 0.0,
-      "ram_used_gb": 6.74,
+      "cpu_percent": 75.0,
+      "ram_used_gb": 6.49,
       "ram_total_gb": 7.65,
       "disk_free_gb": 60.38,
       "cuda_available": false,
