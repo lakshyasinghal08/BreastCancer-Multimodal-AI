@@ -491,6 +491,26 @@ class TestBackendSaaSAuthAndCases(unittest.TestCase):
         self.assertEqual(p_detail.status_code, 200)
         self.assertEqual(len(p_detail.json()["cases"]), 1)
 
+        # 5b. Dedicated Explainability endpoint & Clinical PDF export (Phase 4)
+        exp_res = self.client.get(f"/explainability/{report_id}", headers=doc_h)
+        self.assertEqual(exp_res.status_code, 200, exp_res.text)
+        exp_j = exp_res.json()
+        self.assertEqual(exp_j["report_id"], report_id)
+        self.assertIsNotNone(exp_j["dominant_modality"])
+        self.assertIn(exp_j["patient_identifier"], exp_j["human_explanation"])
+        self.assertEqual(exp_j["modalities_used"], ["histopathology", "rna_cnv"])
+        self.assertEqual(set(exp_j["missing_modalities"]), {"mammography", "ultrasound", "mri", "clinical", "ehr"})
+        self.assertEqual(len(exp_j["tabular_attributions"]), 1)
+        self.assertEqual(self.client.get(f"/explainability/{report_id}", headers=peer_h).status_code, 403)
+        self.assertEqual(self.client.get("/explainability/nonexistent-rep", headers=doc_h).status_code, 404)
+
+        pdf_res = self.client.get(f"/reports/{report_id}/pdf", headers=doc_h)
+        self.assertEqual(pdf_res.status_code, 200)
+        self.assertEqual(pdf_res.headers.get("content-type"), "application/pdf")
+        self.assertTrue(pdf_res.content.startswith(b"%PDF-1."), "Expected valid PDF binary header")
+        self.assertIn("MammoSense_Report_", pdf_res.headers.get("content-disposition", ""))
+        self.assertEqual(self.client.get(f"/reports/{report_id}/pdf", headers=peer_h).status_code, 403)
+
         # 6. Delete Patient cascades case & reports cleanly
         del_p = self.client.delete(f"/patients/{patient_id}", headers=doc_h)
         self.assertEqual(del_p.status_code, 200)

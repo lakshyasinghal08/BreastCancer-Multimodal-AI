@@ -6,6 +6,7 @@ import sqlite3
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
 
 from ...auth import require_roles
 from ...core.exceptions import MammoSenseAPIError, PayloadValidationError, ResourceNotFoundError
@@ -25,8 +26,10 @@ from ...schemas import (
     DeleteCaseResponse,
     DiagnosticReportDetail,
     DiagnosticReportSummary,
+    ExplainabilitySummaryResponse,
     UpdateCaseRequest,
 )
+from ...services.pdf_service import generate_clinical_report_pdf
 from ...utils.validators import validate_task_type
 
 logger = get_logger("mammosense.cases")
@@ -370,4 +373,96 @@ def get_report_detail(
         patient_id=found["patient_id"],
         patient_identifier=found["patient_identifier"],
         result_summary=rep.result_summary,
+    )
+
+
+@router.get("/explainability/{report_id}", response_model=ExplainabilitySummaryResponse)
+def get_explainability_summary(
+    report_id: str,
+    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    db: sqlite3.Connection = Depends(get_db),
+) -> ExplainabilitySummaryResponse:
+    """Return human-readable clinical reasoning, dominant modality, weights, and SHAP evidence."""
+    found = ReportRepository.get_by_id(db, report_id)
+    if found is None:
+        raise ResourceNotFoundError(f"Diagnostic report {report_id!r} not found.", error_code="REPORT_NOT_FOUND")
+    rep: DiagnosticReport = found["report"]
+    _assert_case_access(rep.user_id, current_user)
+
+    summary = rep.result_summary or {}
+    breakdown = list(summary.get("modality_breakdown") or [])
+    active_sorted = sorted(
+        [b for b in breakdown if b.get("present")],
+        key=lambda x: -float(x.get("influence_pct") or 0.0),
+    )
+    dominant = active_sorted[0] if active_sorted else None
+    dom_name = str(dominant.get("display_name") or dominant.get("modality_key")) if dominant else None
+    dom_pct = float(dominant.get("influence_pct") or 0.0) if dominant else None
+
+    if dom_name and dom_pct is not None:
+        missing_note = (
+            f"{len(rep.missing_modalities)} unavailable modality input(s) were automatically masked to 0% weight."
+            if rep.missing_modalities
+            else "All 7 modality slots were accounted for."
+        )
+        human_explanation = (
+            f"For patient {found['patient_identifier']}, MammoSense predicted {rep.prediction} "
+            f"with {rep.confidence * 100:.1f}% calibrated confidence. The primary decision driver was "
+            f"{dom_name} ({dom_pct:.1f}% gated attention influence). {missing_note}"
+        )
+    else:
+        human_explanation = (
+            f"For patient {found['patient_identifier']}, MammoSense predicted {rep.prediction} "
+            f"across {len(rep.modalities_used)} active modality input(s)."
+        )
+
+    return ExplainabilitySummaryResponse(
+        report_id=rep.id,
+        case_id=rep.case_id,
+        patient_identifier=found["patient_identifier"],
+        task_type=found["task_type"],
+        prediction=rep.prediction,
+        confidence=rep.confidence,
+        uncertainty=rep.uncertainty,
+        agreement_pct=rep.agreement_pct,
+        triage_tier=rep.triage_tier,
+        model_version=rep.model_version,
+        latency_ms=rep.latency_ms,
+        created_at=rep.created_at,
+        dominant_modality=dom_name,
+        dominant_influence_pct=dom_pct,
+        human_explanation=human_explanation,
+        modalities_used=rep.modalities_used,
+        missing_modalities=rep.missing_modalities,
+        modality_breakdown=breakdown,
+        tabular_attributions=list(summary.get("tabular_attributions") or []),
+        visual_xai_modalities=list(summary.get("visual_xai_modalities") or []),
+        result_summary=summary or None,
+    )
+
+
+@router.get("/reports/{report_id}/pdf")
+def download_report_pdf(
+    report_id: str,
+    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    db: sqlite3.Connection = Depends(get_db),
+) -> Response:
+    """Generate and download a real clinical PDF summary for a persisted report."""
+    found = ReportRepository.get_by_id(db, report_id)
+    if found is None:
+        raise ResourceNotFoundError(f"Diagnostic report {report_id!r} not found.", error_code="REPORT_NOT_FOUND")
+    rep: DiagnosticReport = found["report"]
+    _assert_case_access(rep.user_id, current_user)
+
+    pdf_bytes = generate_clinical_report_pdf(
+        report=rep,
+        patient_identifier=found["patient_identifier"],
+        task_type=found["task_type"],
+        case_status=found["case_status"],
+    )
+    filename = f"MammoSense_Report_{rep.id[:10]}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

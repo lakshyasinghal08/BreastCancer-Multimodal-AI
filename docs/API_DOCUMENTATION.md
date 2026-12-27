@@ -52,6 +52,8 @@ Requires `Authorization: Bearer <token>` for roles `doctor`, `researcher`, or `a
 - `DELETE /cases/{case_id}`: Deletes a case and cascades its diagnostic reports.
 - `GET /reports`: Lists stored diagnostic reports with `?search=`, `?task_type=`, and `?triage_tier=` filters.
 - `GET /reports/{report_id}`: Retrieves a persisted `DiagnosticReportDetail` including `missing_modalities`, `model_version`, `latency_ms`, and privacy-safe `result_summary` (raw uploaded patient images are **never** stored permanently).
+- `GET /explainability/{report_id}`: Returns structured clinical reasoning (`dominant_modality`, `human_explanation`, `modality_breakdown`, `tabular_attributions`, `visual_xai_modalities`).
+- `GET /reports/{report_id}/pdf`: Streams a multi-section downloadable PDF clinical report (`application/pdf`) containing patient/case metadata, prediction, confidence, MC uncertainty, missing-modality chart, SHAP drivers, and safety disclaimer.
 
 ---
 

@@ -8,6 +8,7 @@ import {
   listCases,
   runPrediction,
 } from "../services/api";
+import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
 import { PageSkeleton } from "../components/ErrorBoundary";
 import type { CaseDetailResponse, CaseSummaryResponse, PredictResponse, TaskType } from "../types";
 import { validateClientImageFile, validateClientTabularText } from "../utils/validators";
@@ -847,6 +848,10 @@ export function AnalyzePage() {
             </>
           )}
         </section>
+      </div>
+
+      <div style={{ marginTop: "1.35rem" }}>
+        <ClinicalSafetyBanner compact />
       </div>
     </div>
   );

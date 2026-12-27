@@ -9,6 +9,7 @@ import type {
   CreatePatientPayload,
   DiagnosticReportDetail,
   DiagnosticReportSummary,
+  ExplainabilitySummaryResponse,
   HealthResponse,
   LoginPayload,
   ModelsResponse,
@@ -233,6 +234,34 @@ export function listReports(filters?: {
 
 export function getReportDetail(reportId: string): Promise<DiagnosticReportDetail> {
   return requestJson<DiagnosticReportDetail>(`/reports/${encodeURIComponent(reportId)}`);
+}
+
+export function getExplainabilitySummary(reportId: string): Promise<ExplainabilitySummaryResponse> {
+  return requestJson<ExplainabilitySummaryResponse>(`/explainability/${encodeURIComponent(reportId)}`);
+}
+
+export async function downloadReportPdf(reportId: string): Promise<void> {
+  const token = getStoredToken();
+  const headers = new Headers();
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const resp = await fetch(`${ENV_CONFIG.apiBaseUrl}/reports/${encodeURIComponent(reportId)}/pdf`, {
+    method: "GET",
+    headers,
+  });
+  if (!resp.ok) {
+    throw new MammoSenseApiError(`Failed to export PDF (HTTP ${resp.status}).`, resp.status, "PDF_EXPORT_ERROR");
+  }
+  const blob = await resp.blob();
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `MammoSense_Report_${reportId.slice(0, 10)}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
 }
 
 // ---------------- Live Inference Endpoint ----------------

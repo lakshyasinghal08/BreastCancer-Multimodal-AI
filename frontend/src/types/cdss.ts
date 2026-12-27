@@ -276,6 +276,35 @@ export interface DiagnosticReportDetail extends DiagnosticReportSummary {
   result_summary?: PersistedResultSummary | null;
 }
 
+export interface ExplainabilitySummaryResponse {
+  report_id: string;
+  case_id: string;
+  patient_identifier: string;
+  task_type: string;
+  prediction: string;
+  confidence: number;
+  uncertainty: number;
+  agreement_pct: number;
+  triage_tier: string;
+  model_version: string;
+  latency_ms: number;
+  created_at: string;
+  dominant_modality?: string | null;
+  dominant_influence_pct?: number | null;
+  human_explanation: string;
+  modalities_used: string[];
+  missing_modalities: string[];
+  modality_breakdown: ModalityBreakdownItem[];
+  tabular_attributions: TabularAttributionBundle[];
+  visual_xai_modalities: Array<{
+    modality_key: string;
+    display_name: string;
+    predicted_modality_prob: number;
+    target_class_index: number;
+  }>;
+  result_summary?: PersistedResultSummary | null;
+}
+
 export interface CaseSummaryResponse {
   id: string;
   patient_id: string;

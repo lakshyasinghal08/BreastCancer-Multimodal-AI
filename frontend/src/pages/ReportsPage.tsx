@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
-import { listReports } from "../services/api";
+import { downloadReportPdf, listReports } from "../services/api";
 import type { DiagnosticReportSummary } from "../types";
 import { formatPercent } from "../utils/formatters";
 import { formatModalityLabel } from "../utils/validators";
@@ -133,13 +133,28 @@ export function ReportsPage() {
                       <td className="tabular-nums">{rep.latency_ms.toFixed(1)} ms</td>
                       <td>{new Date(rep.created_at).toLocaleString()}</td>
                       <td>
-                        <Link
-                          to={`/results/${encodeURIComponent(rep.id)}`}
-                          className="btn-primary-nav"
-                          style={{ padding: "0.3rem 0.65rem", fontSize: "0.75rem" }}
-                        >
-                          View Result →
-                        </Link>
+                        <div style={{ display: "flex", gap: "0.35rem" }}>
+                          <Link
+                            to={`/results/${encodeURIComponent(rep.id)}`}
+                            className="btn-primary-nav"
+                            style={{ padding: "0.3rem 0.65rem", fontSize: "0.75rem" }}
+                          >
+                            Result
+                          </Link>
+                          <Link
+                            to={`/explainability/${encodeURIComponent(rep.id)}`}
+                            className="btn btn-xs"
+                          >
+                            XAI
+                          </Link>
+                          <button
+                            type="button"
+                            className="btn btn-xs"
+                            onClick={() => void downloadReportPdf(rep.id)}
+                          >
+                            PDF
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

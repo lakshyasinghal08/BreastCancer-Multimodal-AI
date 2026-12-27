@@ -103,6 +103,30 @@ class DiagnosticReportDetail(DiagnosticReportSummary):
     result_summary: Optional[Dict[str, Any]] = None
 
 
+class ExplainabilitySummaryResponse(BaseModel):
+    report_id: str
+    case_id: str
+    patient_identifier: str
+    task_type: str
+    prediction: str
+    confidence: float
+    uncertainty: float
+    agreement_pct: float
+    triage_tier: str
+    model_version: str
+    latency_ms: float
+    created_at: str
+    dominant_modality: Optional[str] = None
+    dominant_influence_pct: Optional[float] = None
+    human_explanation: str
+    modalities_used: List[str] = Field(default_factory=list)
+    missing_modalities: List[str] = Field(default_factory=list)
+    modality_breakdown: List[Dict[str, Any]] = Field(default_factory=list)
+    tabular_attributions: List[Dict[str, Any]] = Field(default_factory=list)
+    visual_xai_modalities: List[Dict[str, Any]] = Field(default_factory=list)
+    result_summary: Optional[Dict[str, Any]] = None
+
+
 class CaseSummaryResponse(BaseModel):
     id: str
     patient_id: str

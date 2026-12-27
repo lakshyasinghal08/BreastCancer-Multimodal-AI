@@ -7,6 +7,7 @@ import { MainLayout } from "./layouts/MainLayout";
 import { AnalyzePage } from "./pages/AnalyzePage";
 import { ArchitecturePage } from "./pages/ArchitecturePage";
 import { CasesPage } from "./pages/CasesPage";
+import { ExplainabilityPage } from "./pages/ExplainabilityPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { PatientsPage } from "./pages/PatientsPage";
@@ -73,6 +74,14 @@ export function App() {
                 element={
                   <ProtectedRoute>
                     <ResultPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/explainability/:reportId"
+                element={
+                  <ProtectedRoute>
+                    <ExplainabilityPage />
                   </ProtectedRoute>
                 }
               />

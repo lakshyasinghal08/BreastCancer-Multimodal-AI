@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { CalibrationUncertaintyPanel } from "../components/CalibrationUncertaintyPanel";
+import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
-import { getReportDetail, updateCase } from "../services/api";
+import { MissingModalityPanel } from "../components/MissingModalityPanel";
+import { downloadReportPdf, getReportDetail, updateCase } from "../services/api";
 import type { DiagnosticReportDetail, PredictResponse } from "../types";
 import { formatModalityLabel } from "../utils/validators";
 
@@ -15,6 +18,7 @@ export function ResultPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showTechnical, setShowTechnical] = useState(false);
   const [markingReviewed, setMarkingReviewed] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const loadReport = useCallback(async () => {
     if (!reportId) return;
@@ -44,6 +48,19 @@ export function ResultPage() {
       setErrorMsg(err instanceof Error ? err.message : "Failed to update case status.");
     } finally {
       setMarkingReviewed(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!reportId) return;
+    setDownloadingPdf(true);
+    setErrorMsg(null);
+    try {
+      await downloadReportPdf(reportId);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF report.");
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -100,14 +117,31 @@ export function ResultPage() {
         </div>
 
         <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap" }}>
+          {reportId && (
+            <Link
+              to={`/explainability/${encodeURIComponent(reportId)}`}
+              state={live ? { liveResult: live } : undefined}
+              className="btn-primary-nav"
+            >
+              Explainability View →
+            </Link>
+          )}
+          <button
+            type="button"
+            className="btn"
+            disabled={downloadingPdf}
+            onClick={() => void handleDownloadPdf()}
+          >
+            {downloadingPdf ? "Generating PDF..." : "Download PDF"}
+          </button>
           {report && report.case_status !== "reviewed" && (
             <button
               type="button"
-              className="btn-primary-nav"
+              className="btn"
               disabled={markingReviewed}
               onClick={() => void handleMarkReviewed()}
             >
-              {markingReviewed ? "Updating..." : "Mark Case Reviewed"}
+              {markingReviewed ? "Updating..." : "Mark Reviewed"}
             </button>
           )}
           {caseId && (
@@ -115,9 +149,6 @@ export function ResultPage() {
               Re-Run / Add Modalities
             </Link>
           )}
-          <button type="button" className="btn" onClick={() => window.print()}>
-            Print Report
-          </button>
           <Link to="/reports" className="btn">
             All Reports
           </Link>
@@ -177,52 +208,41 @@ export function ResultPage() {
         </div>
       </div>
 
-      {/* 2. Modality Availability & Attention Weights (Available vs Missing) */}
-      <div className="saas-card" style={{ marginBottom: "1.2rem" }}>
-        <h2 className="card-h">Available vs. Missing Modalities (Gating Resilience)</h2>
-        <p className="card-sub">
-          Provided: <strong>{availableModalities.map(formatModalityLabel).join(", ") || "None"}</strong> &bull; Missing (safely masked to 0% weight):{" "}
-          <strong>{missingModalities.map(formatModalityLabel).join(", ") || "None"}</strong>
-        </p>
+      {/* 2. Missing Modality Intelligence Component */}
+      <MissingModalityPanel
+        breakdown={breakdown}
+        availableModalities={availableModalities}
+        missingModalities={missingModalities}
+        availabilityMask={live?.availability_mask ?? summary?.availability_mask}
+      />
 
-        {breakdown.length > 0 && (
-          <div style={{ display: "grid", gap: "0.65rem" }}>
-            {breakdown.map((m) => (
-              <div
-                key={m.modality_key}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "minmax(190px, 1fr) 2fr auto",
-                  gap: "0.75rem",
-                  alignItems: "center",
-                  fontSize: "0.84rem",
-                }}
-              >
-                <span style={{ fontWeight: m.present ? 700 : 500, color: m.present ? "#0f172a" : "#64748b" }}>
-                  {m.display_name}
-                </span>
-                <div style={{ height: "10px", background: "#f1f5f9", borderRadius: "999px", overflow: "hidden" }}>
-                  <div
-                    style={{
-                      width: `${Math.min(100, Math.max(0, m.influence_pct))}%`,
-                      height: "100%",
-                      background: m.present ? "#0f172a" : "#cbd5e1",
-                      borderRadius: "999px",
-                    }}
-                  />
-                </div>
-                <span className="tabular-nums" style={{ fontSize: "0.8rem", fontWeight: 600, color: m.present ? "#0f172a" : "#64748b" }}>
-                  {m.present ? `${m.influence_pct.toFixed(1)}%` : "0.0% (Missing)"}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* 3. Uncertainty & Calibration Dashboard Component */}
+      <CalibrationUncertaintyPanel
+        confidence={confidence}
+        uncertainty={uncertainty}
+        agreementPct={agreementPct}
+        triageTier={triageTier}
+        riskBand={riskBand}
+        triageAction={actionHeadline}
+        temperatureUsed={live?.temperature_used ?? summary?.temperature_used}
+        predictiveEntropy={live?.predictive_entropy ?? summary?.predictive_entropy}
+        mutualInformation={live?.mutual_information ?? summary?.mutual_information}
+      />
 
-      {/* 3. Visual & Tabular Explainability */}
+      {/* 4. Visual & Tabular Explainability */}
       <div className="saas-card" style={{ marginBottom: "1.2rem" }}>
-        <h2 className="card-h">Explainable Evidence (Grad-CAM &amp; SHAP)</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.6rem", marginBottom: "0.65rem" }}>
+          <h2 className="card-h" style={{ margin: 0 }}>Explainable Evidence Summary (Grad-CAM &amp; SHAP)</h2>
+          {reportId && (
+            <Link
+              to={`/explainability/${encodeURIComponent(reportId)}`}
+              state={live ? { liveResult: live } : undefined}
+              className="btn btn-xs"
+            >
+              Open Full Explainability View →
+            </Link>
+          )}
+        </div>
 
         {gradcams.length > 0 ? (
           <div style={{ display: "grid", gap: "1rem", marginBottom: "1rem" }}>
@@ -299,8 +319,8 @@ export function ResultPage() {
         )}
       </div>
 
-      {/* 4. Collapsible Technical Details (OFF by default) */}
-      <div className="saas-card">
+      {/* 5. Collapsible Technical Details (OFF by default) */}
+      <div className="saas-card" style={{ marginBottom: "1.2rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <h2 className="card-h" style={{ margin: 0 }}>Technical Telemetry &amp; Raw Calibration Metadata</h2>
           <button
@@ -338,6 +358,9 @@ export function ResultPage() {
           </div>
         )}
       </div>
+
+      {/* 6. Clinical Safety Layer */}
+      <ClinicalSafetyBanner compact />
     </div>
   );
 }

@@ -8,47 +8,88 @@ interface FlowStage {
   step: string;
   title: string;
   summary: string;
-  plainEnglish: string;
-  technicalNote: string;
+  clinicianView: string;
+  researcherView: string;
+  technicalView: string;
 }
 
 const FLOW_STAGES: FlowStage[] = [
   {
-    id: "inputs",
-    step: "Stage 1",
-    title: "Inputs (Any Subset)",
-    summary: "Mammography, Ultrasound, Histopathology, MRI, Clinical, EHR, Genomics",
-    plainEnglish: "Missing inputs handled automatically.",
-    technicalNote: "Builds a binary 7-bit mask M_i marking each provided vs. absent exam.",
+    id: "modalities",
+    step: "01",
+    title: "Modalities",
+    summary: "Any 1–7 clinical or imaging exams",
+    clinicianView: "Upload whichever Mammogram, Ultrasound, Histopathology, MRI, Clinical, EHR, or Genomic record is available today.",
+    researcherView: "Prevents synthetic cross-cohort pairing while preserving real k=1..4 modality sparsity patterns.",
+    technicalView: "Validates extensions, PIL integrity, byte size caps (<=25 MB images / <=2 MB tabular), and JSON/CSV schemas.",
   },
   {
     id: "encoders",
-    step: "Stage 2",
-    title: "Lightweight Encoders",
-    summary: "Compact CNNs (imaging) + Residual MLPs & PCA-16 (tabular/genomic)",
-    plainEnglish: "Runs fast on standard CPUs — no heavy GPU server required.",
-    technicalNote: "Projects available inputs into 128-D embeddings while detaching the 14.11M microarray expert.",
+    step: "02",
+    title: "Feature Encoders",
+    summary: "Detached lightweight CNNs & MLPs",
+    clinicianView: "Evaluates each provided medical scan or lab panel independently in milliseconds without requiring heavy GPU clusters.",
+    researcherView: "Uses fold-isolated PCA(16) on TCGA RNA_CNV-331 and detaches the 14.11M GSE45827 microarray model from fusion.",
+    technicalView: "4 compact CNN backbones (~0.15M params each) + Clinical/EHR/RNA MLPs extracting standardized representations.",
   },
   {
-    id: "gating",
-    step: "Stage 3",
-    title: "Smart Gating Fusion",
-    summary: "Masked Adaptive Gated Attention + Stochastic Modality Dropout",
-    plainEnglish: "Gives missing inputs exactly 0% influence so errors never leak in.",
-    technicalNote: "Masks unavailable logits to -inf prior to softmax, strictly guaranteeing w_k = 0.00.",
+    id: "embedding",
+    step: "03",
+    title: "Embedding",
+    summary: "Shared LayerNorm -> R^128 projection",
+    clinicianView: "Converts visual textures and clinical biomarker tables into a common diagnostic language.",
+    researcherView: "Adds learnable modality identity tokens so attention distinguishes MRI cues from pathology or clinical signatures.",
+    technicalView: "Maps heterogeneous encoder outputs through pre_norm -> Linear(128, 128) -> post_norm + modality_embed (1, 7, 128).",
   },
   {
-    id: "output",
-    step: "Stage 4",
-    title: "Safe Clinical Output",
-    summary: "Calibrated Risk Score + 3-Tier Triage + Grad-CAM & SHAP",
-    plainEnglish: "Flags uncertain cases for human specialist review.",
-    technicalNote: "Applies Temperature Scaling and 20-pass disagreement scoring across 3 decoupled heads.",
+    id: "mask",
+    step: "04",
+    title: "Modality Mask (Mᵢ)",
+    summary: "7-bit binary availability gate + Dropout",
+    clinicianView: "Explicitly records which exams are missing so blank placeholders never pollute diagnostic scoring.",
+    researcherView: "Stochastic Modality Dropout (p=0.25, keeping >=1 modality active) trains resilience across arbitrary missing subsets.",
+    technicalView: "Generates active_mask in {0,1}^7 and fills absent logits with -inf prior to softmax normalization.",
+  },
+  {
+    id: "attention",
+    step: "05",
+    title: "Adaptive Gated Attention",
+    summary: "e_k = v^T tanh(W_g z_k + b_g)",
+    clinicianView: "Dynamically prioritizes stronger diagnostic evidence for each patient rather than forcing fixed equal weights.",
+    researcherView: "Mathematically guarantees w_k = 0.00 identically on missing slots while preserving convex combination of active tokens.",
+    technicalView: "MaskedAdaptiveGatedAttention (attn_dim=64, 85,638 core fusion params, 1.58 ms CPU mean latency).",
+  },
+  {
+    id: "heads",
+    step: "06",
+    title: "Prediction Heads",
+    summary: "3 decoupled clinical heads",
+    clinicianView: "Separates Malignancy Screening from Tumor Staging and Follow-Up Survival Risk.",
+    researcherView: "Decoupled output heads (`diagnosis`, `t_stage`, `survival`) prevent cohort-origin leakage across screening vs TCGA.",
+    technicalView: "Applies task-specific classification head followed by validation-fit Temperature Scaling and 20-pass MC Dropout.",
+  },
+  {
+    id: "xai",
+    step: "07",
+    title: "XAI",
+    summary: "Grad-CAM, Grad-CAM++ & SHAP",
+    clinicianView: "Overlays heatmaps onto scans and ranks top lab drivers to explain why the score occurred.",
+    researcherView: "Verified via quantitative faithfulness checks: masking w_max shifts risk by 0.305 vs 0.011 for w_min.",
+    technicalView: "Captures final Conv2d spatial gradients for vision CNNs and runs coalition permutation SHAP for tabular records.",
+  },
+  {
+    id: "report",
+    step: "08",
+    title: "Clinical Report",
+    summary: "3-Tier triage, PDF & DB history",
+    clinicianView: "Outputs clear triage guidance (AutoReport / StandardReview / EscalateUncertain) and a downloadable clinical PDF.",
+    researcherView: "Persists privacy-safe metadata, missing modalities, uncertainty, and rationale in SQLite without storing raw scans.",
+    technicalView: "Returns typed PredictResponse + stores DiagnosticReport linked to ClinicalCase with /reports/{id}/pdf export.",
   },
 ];
 
 export function ArchitecturePage() {
-  const [selectedStage, setSelectedStage] = useState<string>("gating");
+  const [selectedStage, setSelectedStage] = useState<string>("attention");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [models, setModels] = useState<ModelEntry[]>([]);
   const [bench, setBench] = useState<BenchmarksResponse | null>(null);
@@ -74,7 +115,7 @@ export function ArchitecturePage() {
     loadAll();
   }, [loadAll]);
 
-  const activeStage = FLOW_STAGES.find((s) => s.id === selectedStage) ?? FLOW_STAGES[2];
+  const activeStage = FLOW_STAGES.find((s) => s.id === selectedStage) ?? FLOW_STAGES[4];
   const dualProfileRow = bench?.efficiency_profiling.find((r) =>
     String(r.component).includes("Dual MRI+RNA_CNV")
   );
@@ -93,53 +134,57 @@ export function ArchitecturePage() {
         </p>
       </section>
 
-      {/* Interactive 4-Stage Visual Flow Diagram */}
+      {/* Interactive 8-Stage Visual Pipeline */}
       <section id="missing-modality" className="saas-section" style={{ paddingTop: 0 }}>
         <div className="saas-card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1rem" }}>
             <h2 className="card-h" style={{ margin: 0 }}>
-              Interactive Architecture Pipeline (Click Any Stage)
+              Interactive End-to-End Architecture Pipeline (Click Any Stage)
             </h2>
             <span className="tech-pill" style={{ marginTop: 0 }}>Missing-Modality-Resilient Flow</span>
           </div>
 
-          <div className="flow-diagram-row" role="tablist" aria-label="4-stage system architecture">
+          <div className="flow-pipeline-grid" role="tablist" aria-label="8-stage system architecture">
             {FLOW_STAGES.map((st, idx) => (
-              <div key={st.id} style={{ display: "contents" }}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedStage === st.id}
-                  className={`flow-stage-card ${selectedStage === st.id ? "is-selected" : ""}`}
-                  onClick={() => setSelectedStage(st.id)}
-                >
-                  <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#1e3a8a", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                    {st.step}
-                  </div>
-                  <div style={{ fontSize: "0.98rem", fontWeight: 700, color: "#0f172a", marginTop: "0.25rem" }}>
-                    {st.title}
-                  </div>
-                  <div style={{ fontSize: "0.79rem", color: "#475569", marginTop: "0.3rem" }}>
-                    {st.summary}
-                  </div>
-                  <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#0f172a", marginTop: "0.55rem" }}>
-                    &ldquo;{st.plainEnglish}&rdquo;
-                  </div>
-                </button>
-                {idx < FLOW_STAGES.length - 1 && (
-                  <div className="flow-arrow" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12h14M13 5l7 7-7 7" />
-                    </svg>
-                  </div>
-                )}
-              </div>
+              <button
+                key={st.id}
+                type="button"
+                role="tab"
+                aria-selected={selectedStage === st.id}
+                className={`flow-stage-card pipeline-step-card ${selectedStage === st.id ? "is-selected" : ""}`}
+                onClick={() => setSelectedStage(st.id)}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#1e3a8a", letterSpacing: "0.06em" }}>
+                    STEP {st.step}
+                  </span>
+                  {idx < FLOW_STAGES.length - 1 && (
+                    <span style={{ fontSize: "0.75rem", color: "#64748b" }} aria-hidden="true">&rarr;</span>
+                  )}
+                </div>
+                <div style={{ fontSize: "0.94rem", fontWeight: 700, color: "#0f172a", marginTop: "0.22rem" }}>
+                  {st.title}
+                </div>
+                <div style={{ fontSize: "0.76rem", color: "#475569", marginTop: "0.25rem" }}>
+                  {st.summary}
+                </div>
+              </button>
             ))}
           </div>
 
-          <div className="takeaway-callout" style={{ marginTop: "1rem", marginBottom: 0 }}>
-            <strong>{activeStage.title}:</strong> {activeStage.plainEnglish}{" "}
-            <span style={{ color: "#475569" }}>{activeStage.technicalNote}</span>
+          <div className="stage-perspectives-grid">
+            <div className="perspective-box">
+              <div className="pillar-tag">For Clinicians</div>
+              <p className="pillar-copy">{activeStage.clinicianView}</p>
+            </div>
+            <div className="perspective-box">
+              <div className="pillar-tag">For Researchers</div>
+              <p className="pillar-copy">{activeStage.researcherView}</p>
+            </div>
+            <div className="perspective-box">
+              <div className="pillar-tag">For Technical Reviewers</div>
+              <p className="pillar-copy">{activeStage.technicalView}</p>
+            </div>
           </div>
         </div>
       </section>
