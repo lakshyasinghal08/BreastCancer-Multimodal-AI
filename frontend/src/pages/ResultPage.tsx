@@ -4,12 +4,14 @@ import { CalibrationUncertaintyPanel } from "../components/CalibrationUncertaint
 import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import { MissingModalityPanel } from "../components/MissingModalityPanel";
+import { useToast } from "../hooks/useToast";
 import { downloadReportPdf, getReportDetail, updateCase } from "../services/api";
 import type { DiagnosticReportDetail, PredictResponse } from "../types";
 import { formatModalityLabel } from "../utils/validators";
 
 export function ResultPage() {
   const { reportId } = useParams<{ reportId: string }>();
+  const { showToast } = useToast();
   const location = useLocation();
   const liveState = (location.state as { liveResult?: PredictResponse; patientIdentifier?: string } | null) ?? null;
 
@@ -44,6 +46,7 @@ export function ResultPage() {
     try {
       await updateCase(report.case_id, { status: "reviewed" });
       await loadReport();
+      showToast("Case marked as reviewed.", "success");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to update case status.");
     } finally {
@@ -57,6 +60,7 @@ export function ResultPage() {
     setErrorMsg(null);
     try {
       await downloadReportPdf(reportId);
+      showToast("Clinical PDF report downloaded.", "success");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF report.");
     } finally {

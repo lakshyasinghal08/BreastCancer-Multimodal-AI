@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
+import { useToast } from "../hooks/useToast";
 import {
   createCase,
   createPatient,
@@ -18,7 +19,10 @@ import { formatModalityLabel } from "../utils/validators";
 
 export function PatientsPage() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [patients, setPatients] = useState<PatientSummaryResponse[]>([]);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [selectedPatient, setSelectedPatient] = useState<PatientDetailResponse | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -40,6 +44,7 @@ export function PatientsPage() {
     try {
       const rows = await listPatients(q);
       setPatients(rows);
+      setPage(1);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load patient records.");
     } finally {
@@ -68,8 +73,10 @@ export function PatientsPage() {
       setNewNotes("");
       setShowAddForm(false);
       await loadPatients(searchQuery);
+      showToast("Patient record deleted.", "info");
       const detail = await getPatientDetails(created.id);
       setSelectedPatient(detail);
+      showToast(`Registered patient ${created.patient_identifier}.`, "success");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not register patient.");
     } finally {
@@ -111,6 +118,7 @@ export function PatientsPage() {
         setSelectedPatient(null);
       }
       await loadPatients(searchQuery);
+      showToast("Patient record deleted.", "info");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to delete patient.");
     }
@@ -218,7 +226,7 @@ export function PatientsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {patients.map((p) => (
+                    {patients.slice((page - 1) * pageSize, page * pageSize).map((p) => (
                       <tr
                         key={p.id}
                         style={
@@ -259,6 +267,19 @@ export function PatientsPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+            {patients.length > pageSize && (
+              <div className="pagination-bar">
+                <button type="button" className="btn btn-xs" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                  Previous
+                </button>
+                <span className="tabular-nums" style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                  Page {page} of {Math.max(1, Math.ceil(patients.length / pageSize))}
+                </span>
+                <button type="button" className="btn btn-xs" disabled={page >= Math.ceil(patients.length / pageSize)} onClick={() => setPage((p) => p + 1)}>
+                  Next
+                </button>
               </div>
             )}
           </div>

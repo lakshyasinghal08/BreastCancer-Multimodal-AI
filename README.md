@@ -68,28 +68,31 @@ Unpaired public cohorts are **never** synthetically combined at the patient leve
 
 ```text
 backend/
-├── .env.example             # Environment variable template (CORS, device, payload limits)
-├── requirements.txt         # FastAPI & PyTorch inference dependencies
+├── .env.example             # Environment variable template (CORS, JWT, DB URL, device, payload limits)
+├── requirements.txt         # FastAPI, PyJWT & PyTorch inference dependencies
 ├── live_server_smoke.py     # End-to-end Uvicorn HTTP smoke test
 └── app/
-    ├── api/                 # Modular FastAPI routers & dependency providers
+    ├── api/                 # Modular FastAPI routers (auth, patients, cases, reports, explainability, inference)
+    ├── auth/                # Salted PBKDF2-HMAC-SHA256 hashing, HS256 JWT & RBAC guards
     ├── core/                # Environment settings, structured logging, global exception handlers
-    ├── models/              # Phase-2-ready domain entities (users, patients, cases, reports)
+    ├── database/            # SQLite (+ PostgreSQL-ready URL) persistence & repositories
+    ├── models/              # SaaS domain entities (users, patients, cases, reports)
     ├── schemas/             # Typed Pydantic request/response contracts
-    ├── services/            # CDSSInferenceService wired to real PyTorch checkpoints
+    ├── services/            # Cached CDSSInferenceService + 2-page Clinical PDF generator
     ├── utils/               # Image/tabular payload validators & numeric sanitizers
-    └── main.py              # FastAPI app factory, CORS, request tracing, lifespan
+    └── main.py              # FastAPI app factory, security headers, CORS, request tracing, lifespan
 
 frontend/
 ├── .env.example             # Vite API URL & timeout template
 └── src/
-    ├── components/          # Navbar, Footer, ErrorBoundary
-    ├── hooks/               # useHealthStatus, useAsyncResource
-    ├── layouts/             # MainLayout shell
-    ├── pages/               # HomePage, AnalyzePage, ResearchPage, ArchitecturePage
-    ├── services/            # Centralized HTTP client (MammoSenseApiError + timeouts)
-    ├── types/               # TypeScript contracts for API & future workspace entities
-    └── utils/               # Environment config & base64/metric formatters
+    ├── components/          # Navbar, Footer, ProtectedRoute, MissingModalityPanel, CalibrationUncertaintyPanel, ClinicalSafetyBanner, ErrorBoundary
+    ├── context/             # AuthContext (JWT session), ToastContext (notifications)
+    ├── hooks/               # useAuth, useHealthStatus, useAsyncResource, useToast
+    ├── layouts/             # MainLayout shell with skip-link & route transitions
+    ├── pages/               # Code-split SaaS pages (Home, Login, Register, Workspace, Patients, Cases, Analyze, Result, Explainability, Reports, Research, Architecture)
+    ├── services/            # Centralized HTTP client (MammoSenseApiError, caching & PDF export)
+    ├── types/               # TypeScript contracts
+    └── utils/               # Env config, upload validators & base64/metric formatters
 
 configs/                     # YAML research & data configuration
 datasets/                    # Immutable real clinical, imaging & omics datasets

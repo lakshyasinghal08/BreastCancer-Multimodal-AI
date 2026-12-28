@@ -44,6 +44,7 @@ class HealthResponse(BaseModel):
     gse45827_excluded: bool = Field(..., description="Confirms 14.11M GSE45827 encoder is excluded from runtime fusion.")
     split_verification: Optional[SplitVerificationSummary] = None
     supported_tasks: List[str] = Field(default_factory=list)
+    database_status: str = Field("connected", description="Live SQLite database connection status.")
 
 
 class ModelEntry(BaseModel):

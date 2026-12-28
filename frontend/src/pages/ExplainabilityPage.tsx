@@ -4,11 +4,13 @@ import { CalibrationUncertaintyPanel } from "../components/CalibrationUncertaint
 import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import { MissingModalityPanel } from "../components/MissingModalityPanel";
+import { useToast } from "../hooks/useToast";
 import { downloadReportPdf, getExplainabilitySummary } from "../services/api";
 import type { ExplainabilitySummaryResponse, PredictResponse } from "../types";
 
 export function ExplainabilityPage() {
   const { reportId } = useParams<{ reportId: string }>();
+  const { showToast } = useToast();
   const location = useLocation();
   const liveState = (location.state as { liveResult?: PredictResponse } | null) ?? null;
 
@@ -42,6 +44,7 @@ export function ExplainabilityPage() {
     setErrorMsg(null);
     try {
       await downloadReportPdf(reportId);
+      showToast("Clinical PDF report downloaded.", "success");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to download PDF report.");
     } finally {

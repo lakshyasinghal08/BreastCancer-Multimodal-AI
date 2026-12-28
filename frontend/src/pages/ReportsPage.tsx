@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
+import { useToast } from "../hooks/useToast";
 import { downloadReportPdf, listReports } from "../services/api";
 import type { DiagnosticReportSummary } from "../types";
 import { formatPercent } from "../utils/formatters";
 import { formatModalityLabel } from "../utils/validators";
 
 export function ReportsPage() {
+  const { showToast } = useToast();
   const [reports, setReports] = useState<DiagnosticReportSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const [search, setSearch] = useState("");
   const [taskFilter, setTaskFilter] = useState("");
@@ -25,12 +29,25 @@ export function ReportsPage() {
         triage_tier: triageFilter,
       });
       setReports(rows);
+      setPage(1);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load diagnostic report history.");
     } finally {
       setLoading(false);
     }
   }, [search, taskFilter, triageFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(reports.length / pageSize));
+  const pagedReports = reports.slice((page - 1) * pageSize, page * pageSize);
+
+  const handlePdf = async (reportId: string) => {
+    try {
+      await downloadReportPdf(reportId);
+      showToast("PDF report downloaded.", "success");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "PDF export failed.", "error");
+    }
+  };
 
   useEffect(() => {
     void loadReports();
@@ -120,7 +137,7 @@ export function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {reports.map((rep) => (
+                  {pagedReports.map((rep) => (
                     <tr key={rep.id}>
                       <td><strong>{rep.patient_identifier ?? rep.case_id.slice(0, 8)}</strong></td>
                       <td>{rep.task_type ?? "—"}</td>
@@ -150,7 +167,7 @@ export function ReportsPage() {
                           <button
                             type="button"
                             className="btn btn-xs"
-                            onClick={() => void downloadReportPdf(rep.id)}
+                            onClick={() => void handlePdf(rep.id)}
                           >
                             PDF
                           </button>
@@ -160,6 +177,19 @@ export function ReportsPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {reports.length > pageSize && (
+            <div className="pagination-bar">
+              <button type="button" className="btn btn-xs" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                Previous
+              </button>
+              <span className="tabular-nums" style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                Page {page} of {totalPages}
+              </span>
+              <button type="button" className="btn btn-xs" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                Next
+              </button>
             </div>
           )}
         </div>

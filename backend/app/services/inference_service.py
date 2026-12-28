@@ -198,6 +198,9 @@ class CDSSInferenceService:
 
         # Fit train-only tabular scalers strictly matching Phase 2/3 feature engineering
         self._init_tabular_preprocessors()
+        self._cached_health: Optional[HealthResponse] = None
+        self._cached_models: Optional[ModelsResponse] = None
+        self._cached_benchmarks: Optional[BenchmarksResponse] = None
         logger.info(
             "MammoSense inference service ready on device=%s (core_params=%d, detached_total=%d).",
             self.device,
@@ -293,6 +296,9 @@ class CDSSInferenceService:
         self.rna_pca_bg = torch.from_numpy(tr_pca16).to(self.device)
 
     def get_health(self) -> HealthResponse:
+        if self._cached_health is not None:
+            return self._cached_health
+
         eval_dir = self.exp_root / "evaluation"
         prof_path = eval_dir / "efficiency_profiling.csv"
         core_prof: Dict[str, Any] = {}
@@ -321,7 +327,7 @@ class CDSSInferenceService:
                 zero_leakage_verified=True,
             )
 
-        return HealthResponse(
+        self._cached_health = HealthResponse(
             status="ok",
             loaded_model="Unified7ModalityFusionNet (final_proposed_7mod.pt)",
             checkpoint_path=f"{self.settings.experiments_dir}/{self.settings.checkpoint_rel}",
@@ -341,8 +347,12 @@ class CDSSInferenceService:
             split_verification=split_summary,
             supported_tasks=list(self.payload.get("tasks", ["diagnosis", "t_stage", "survival"])),
         )
+        return self._cached_health
 
     def get_models(self) -> ModelsResponse:
+        if self._cached_models is not None:
+            return self._cached_models
+
         master_df = pd.read_csv(self.exp_root / "master_results_table.csv")
         master_by_ckpt: Dict[str, Dict[str, Any]] = {}
         for rec in sanitize_records(master_df):
@@ -416,11 +426,15 @@ class CDSSInferenceService:
                     )
                 )
 
-        return ModelsResponse(total_models=len(entries), models=entries)
+        self._cached_models = ModelsResponse(total_models=len(entries), models=entries)
+        return self._cached_models
 
     def get_benchmarks(self) -> BenchmarksResponse:
+        if self._cached_benchmarks is not None:
+            return self._cached_benchmarks
+
         eval_dir = self.exp_root / "evaluation"
-        return BenchmarksResponse(
+        self._cached_benchmarks = BenchmarksResponse(
             master_results_table=sanitize_records(pd.read_csv(self.exp_root / "master_results_table.csv")),
             missing_modality_ablations=sanitize_records(pd.read_csv(eval_dir / "missing_modality_ablations.csv")),
             busi_ultrasound_noise=sanitize_records(pd.read_csv(eval_dir / "busi_ultrasound_noise.csv")),
@@ -431,6 +445,7 @@ class CDSSInferenceService:
             faithfulness_ablation=sanitize_records(pd.read_csv(eval_dir / "xai" / "faithfulness_ablation.csv")),
             statistical_validation=sanitize_records(pd.read_csv(eval_dir / "statistical_validation.csv")),
         )
+        return self._cached_benchmarks
 
     def _encode_clinical(self, df_in: pd.DataFrame) -> Tuple[torch.Tensor, torch.Tensor, List[str], np.ndarray]:
         aligned = pd.DataFrame(index=pd.Index([0]), columns=pd.Index(self.clin_cols), dtype=np.float32)

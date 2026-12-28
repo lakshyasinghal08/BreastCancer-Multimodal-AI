@@ -44,8 +44,11 @@ class TestBackendCDSSAPI(unittest.TestCase):
     def test_health_models_and_benchmarks(self) -> None:
         h = self.client.get("/health")
         self.assertEqual(h.status_code, 200)
+        self.assertEqual(h.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(h.headers.get("x-frame-options"), "DENY")
         hj = h.json()
         self.assertEqual(hj["status"], "ok")
+        self.assertEqual(hj["database_status"], "connected")
         self.assertTrue(hj["gse45827_excluded"])
         self.assertEqual(hj["active_parameters"], 85638)
 
@@ -491,7 +494,20 @@ class TestBackendSaaSAuthAndCases(unittest.TestCase):
         self.assertEqual(p_detail.status_code, 200)
         self.assertEqual(len(p_detail.json()["cases"]), 1)
 
-        # 5b. Dedicated Explainability endpoint & Clinical PDF export (Phase 4)
+        # 5a. Workspace Summary (real DB counts + security cache headers)
+        self.assertEqual(self.client.get("/workspace/summary").status_code, 401)
+        ws_res = self.client.get("/workspace/summary", headers=doc_h)
+        self.assertEqual(ws_res.status_code, 200, ws_res.text)
+        self.assertIn("no-store", ws_res.headers.get("cache-control", ""))
+        ws_j = ws_res.json()
+        self.assertEqual(ws_j["database_status"], "connected")
+        self.assertEqual(ws_j["total_patients"], 1)
+        self.assertEqual(ws_j["total_cases"], 1)
+        self.assertEqual(ws_j["total_reports"], 1)
+        self.assertEqual(ws_j["today_reports"], 1)
+        self.assertGreaterEqual(len(ws_j["recent_reports"]), 1)
+
+        # 5b. Dedicated Explainability endpoint & 2-Page Clinical PDF export (Phase 4 & 5)
         exp_res = self.client.get(f"/explainability/{report_id}", headers=doc_h)
         self.assertEqual(exp_res.status_code, 200, exp_res.text)
         exp_j = exp_res.json()
@@ -508,6 +524,7 @@ class TestBackendSaaSAuthAndCases(unittest.TestCase):
         self.assertEqual(pdf_res.status_code, 200)
         self.assertEqual(pdf_res.headers.get("content-type"), "application/pdf")
         self.assertTrue(pdf_res.content.startswith(b"%PDF-1."), "Expected valid PDF binary header")
+        self.assertGreaterEqual(pdf_res.content.count(b"/Type /Page"), 2, "Expected 2-page PDF document")
         self.assertIn("MammoSense_Report_", pdf_res.headers.get("content-disposition", ""))
         self.assertEqual(self.client.get(f"/reports/{report_id}/pdf", headers=peer_h).status_code, 403)
 

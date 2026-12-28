@@ -251,6 +251,81 @@ export function ResearchPage() {
       : data.master_results_table.filter((r) => String(r.track).includes(trackFilter))
     : [];
 
+  const [storyIdx, setStoryIdx] = useState(0);
+  const researchStory = [
+    {
+      step: "01",
+      title: "Research Problem",
+      summary: "Incomplete & heterogeneous breast oncology exams",
+      detail:
+        "Real patients rarely arrive with all 7 exams (Mammogram, Ultrasound, Histopathology, MRI, Clinical biomarkers, EHR, and Genomic profiling). Conventional fusion crashes or injects distorted zeros when scans are absent.",
+    },
+    {
+      step: "02",
+      title: "Literature Gap",
+      summary: "Shortcut bias, uncalibrated confidence & heavy encoders",
+      detail:
+        "Existing multi-cohort pipelines often pair unrelated screening cohorts artificially (creating dataset-origin shortcuts), deploy 14M+ parameter omics towers on small cohorts, and omit quantitative XAI faithfulness validation.",
+    },
+    {
+      step: "03",
+      title: "Research Objectives",
+      summary: "5-Pillar scientific validation framework",
+      detail:
+        "Obj 1: Zero-leakage 5-fold CV & statistics. Obj 2: Masked gated fusion + Stochastic Modality Dropout. Obj 3: Multi-level XAI + faithfulness. Obj 4: Lightweight detached encoders. Obj 5: Calibration & 3-tier clinical triage.",
+    },
+    {
+      step: "04",
+      title: "Proposed Framework",
+      summary: "7-bit M_i mask + Masked Adaptive Gated Attention",
+      detail:
+        "Encoders map active modalities into R^128; binary mask M_i suppresses missing inputs to -inf before softmax (guaranteeing w_k = 0.00), trained under 25% Stochastic Modality Dropout with fold-isolated PCA(16).",
+    },
+    {
+      step: "05",
+      title: "Dataset Engineering",
+      summary: "2,685 clean patients with zero cross-split leakage",
+      detail:
+        "Collision-free namespaces (CBIS_P_*, BUSI_*, HISTO_*, CLIN_*, GSE_*, TCGA-*) separate decoupled screening cohorts (1,890 train / 404 val / 405 test) from real paired TCGA-BRCA staging (N=122, k=2..4 overlapping modalities).",
+    },
+    {
+      step: "06",
+      title: "Architecture",
+      summary: "0.0856M core params running in 1.58 ms on CPU",
+      detail:
+        "Detaches the 14.11M GSE45827 microarray model from paired fusion and routes active imaging/clinical/EHR/PCA-16 embeddings through decoupled heads (diagnosis, t_stage, survival).",
+    },
+    {
+      step: "07",
+      title: "Experiments",
+      summary: "Unimodal, dual-modal, ablations & noise curves",
+      detail:
+        "Evaluated all 7 unimodal experts, 6 paired dual-modal baselines, ConcatFusionNet, LateFusionEnsemble, single-modality drops, BUSI ultrasound noise (n=116), and DeLong / McNemar significance tests.",
+    },
+    {
+      step: "08",
+      title: "Results",
+      summary: "Improved reliability, retention & causal faithfulness",
+      detail:
+        `Proposed CV AUC ${proposedCv ? String(proposedCv.cv_roc_auc_mean_sd) : "0.5701 ± 0.1027"} vs Concat ${concatCv ? String(concatCv.cv_roc_auc_mean_sd) : "0.5007 ± 0.1731"}; Diagnosis head AUC 0.8822 (n=342); ECE improved ${rawCal ? Number(rawCal.ece).toFixed(3) : "0.341"} -> ${scaledCal ? Number(scaledCal.ece).toFixed(3) : "0.125"}; top-cue |ΔP| = ${faithMax ? Number(faithMax.mean_abs_delta_p).toFixed(3) : "0.305"} vs lowest ${faithMin ? Number(faithMin.mean_abs_delta_p).toFixed(3) : "0.011"}.`,
+    },
+    {
+      step: "09",
+      title: "Clinical Impact",
+      summary: "Actionable 3-tier triage for real incomplete workups",
+      detail:
+        "When complementary labs or scans are delayed, clinicians receive calibrated risk, MC Dropout uncertainty checks, Grad-CAM/SHAP evidence, and automatic Tier 3 escalation on ambiguous cases.",
+    },
+    {
+      step: "10",
+      title: "Future Scope",
+      summary: "Multi-center prospective cohorts & PACS integration",
+      detail:
+        "External prospective multi-hospital cohorts with larger paired N (>500), PostgreSQL/HL7-FHIR connectors, and radiologist reader studies can address the N=122 TCGA statistical power limit.",
+    },
+  ];
+  const currentStory = researchStory[storyIdx] ?? researchStory[0];
+
   return (
     <div>
       <section className="saas-section">
@@ -260,6 +335,33 @@ export function ResearchPage() {
         <p className="card-sub" style={{ marginTop: "0.35rem", marginBottom: "1.5rem" }}>
           A plain-English walkthrough of the research story, controlled missing-modality ablations, calibration safety, and honest limitations.
         </p>
+
+        {/* Part F: Complete 10-Stage Interactive Research Storytelling Timeline */}
+        <div className="saas-card" style={{ marginBottom: "1.25rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.85rem" }}>
+            <h2 className="card-h" style={{ margin: 0 }}>Interactive Research Journey (Click Any Milestone)</h2>
+            <span className="tech-pill" style={{ marginTop: 0 }}>Verified Frozen Findings</span>
+          </div>
+          <div className="story-timeline-strip" role="tablist" aria-label="10-step research story">
+            {researchStory.map((st, idx) => (
+              <button
+                key={st.step}
+                type="button"
+                role="tab"
+                aria-selected={storyIdx === idx}
+                className={`story-step-btn ${storyIdx === idx ? "is-active" : ""}`}
+                onClick={() => setStoryIdx(idx)}
+              >
+                <span className="story-num">{st.step}</span>
+                <span>{st.title}</span>
+              </button>
+            ))}
+          </div>
+          <div className="takeaway-callout" style={{ marginTop: "0.95rem", marginBottom: 0 }}>
+            <strong>{currentStory.step}. {currentStory.title} — {currentStory.summary}:</strong>{" "}
+            {currentStory.detail}
+          </div>
+        </div>
 
         {/* Complete 8-Pillar Verified Research Showcase */}
         <div className="saas-card">
@@ -286,7 +388,7 @@ export function ResearchPage() {
               <div className="pillar-tag">03. Proposed Method</div>
               <div className="pillar-title">Masked Gated Fusion + Dropout</div>
               <div className="pillar-copy">
-                7-bit binary masking ($M_i$) enforces <code>-inf</code> attention suppression (`w_k = 0.0` when absent), combined with Stochastic Modality Dropout (`p = 0.25`) and train-only `PCA(16)`.
+                7-bit binary masking (M&#7522;) enforces <code>-inf</code> attention suppression (<code>w_k = 0.0</code> when absent), combined with Stochastic Modality Dropout (<code>p = 0.25</code>) and train-only <code>PCA(16)</code>.
               </div>
             </div>
             <div className="research-pillar-card">

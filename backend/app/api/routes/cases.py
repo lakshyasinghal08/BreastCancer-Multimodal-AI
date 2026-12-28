@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import sqlite3
-from typing import List, Optional
+from collections import Counter
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
@@ -27,7 +29,9 @@ from ...schemas import (
     DiagnosticReportDetail,
     DiagnosticReportSummary,
     ExplainabilitySummaryResponse,
+    PatientSummaryResponse,
     UpdateCaseRequest,
+    WorkspaceSummaryResponse,
 )
 from ...services.pdf_service import generate_clinical_report_pdf
 from ...utils.validators import validate_task_type
@@ -465,4 +469,92 @@ def download_report_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/workspace/summary", response_model=WorkspaceSummaryResponse)
+def get_workspace_summary(
+    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    db: sqlite3.Connection = Depends(get_db),
+) -> WorkspaceSummaryResponse:
+    """Return live dashboard summary aggregated strictly from persisted SQLite rows."""
+    include_all = current_user.role.lower() == "admin"
+    today_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    patient_rows = PatientRepository.list_for_user(db, user_id=current_user.id, include_all=include_all)
+    case_rows = CaseRepository.list_for_user(db, user_id=current_user.id, include_all=include_all)
+    report_rows = ReportRepository.list_for_user(db, user_id=current_user.id, include_all=include_all)
+
+    triage_counts: Counter[str] = Counter()
+    prediction_counts: Counter[str] = Counter()
+    for item in report_rows:
+        rep: DiagnosticReport = item["report"]
+        triage_counts[rep.triage_tier] += 1
+        prediction_counts[rep.prediction] += 1
+
+    recent_patients = [
+        PatientSummaryResponse(
+            id=item["patient"].id,
+            patient_identifier=item["patient"].patient_identifier,
+            created_by=item["patient"].created_by,
+            notes=item["patient"].notes,
+            created_at=item["patient"].created_at,
+            case_count=item["case_count"],
+            latest_case_at=item["latest_case_at"],
+        )
+        for item in patient_rows[:5]
+    ]
+    recent_cases = [
+        CaseSummaryResponse(
+            id=item["case"].id,
+            patient_id=item["case"].patient_id,
+            patient_identifier=item["patient_identifier"],
+            created_by=item["case"].created_by,
+            available_modalities=item["case"].available_modalities,
+            task_type=item["case"].task_type,
+            status=item["case"].status,
+            notes=item["case"].notes,
+            created_at=item["case"].created_at,
+            report_count=item["report_count"],
+            latest_report_id=item["latest_report_id"],
+            latest_prediction=item["latest_prediction"],
+            latest_confidence=item["latest_confidence"],
+            latest_triage_tier=item["latest_triage_tier"],
+        )
+        for item in case_rows[:5]
+    ]
+    recent_reports = [
+        _to_report_summary(
+            item["report"],
+            task_type=item["task_type"],
+            case_status=item["case_status"],
+            patient_id=item["patient_id"],
+            patient_identifier=item["patient_identifier"],
+        )
+        for item in report_rows[:5]
+    ]
+
+    db_status = "connected"
+    try:
+        db.execute("SELECT 1").fetchone()
+    except Exception:
+        db_status = "error"
+
+    return WorkspaceSummaryResponse(
+        today_utc=today_prefix,
+        database_status=db_status,
+        model_version="Unified7ModalityFusionNet (final_proposed_7mod.pt)",
+        total_patients=len(patient_rows),
+        total_cases=len(case_rows),
+        analyzed_cases=sum(1 for i in case_rows if i["case"].status == "analyzed"),
+        reviewed_cases=sum(1 for i in case_rows if i["case"].status == "reviewed"),
+        total_reports=len(report_rows),
+        today_patients=sum(1 for i in patient_rows if i["patient"].created_at.startswith(today_prefix)),
+        today_cases=sum(1 for i in case_rows if i["case"].created_at.startswith(today_prefix)),
+        today_reports=sum(1 for i in report_rows if i["report"].created_at.startswith(today_prefix)),
+        triage_counts=dict(triage_counts),
+        prediction_counts=dict(prediction_counts),
+        recent_patients=recent_patients,
+        recent_cases=recent_cases,
+        recent_reports=recent_reports,
     )

@@ -3,6 +3,8 @@ import { fetchBenchmarks, fetchHealth, fetchModels } from "../services/api";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import type { BenchmarksResponse, HealthResponse, ModelEntry } from "../types";
 
+type ViewerRoleMode = "clinician" | "researcher" | "developer";
+
 interface FlowStage {
   id: string;
   step: string;
@@ -10,45 +12,45 @@ interface FlowStage {
   summary: string;
   clinicianView: string;
   researcherView: string;
-  technicalView: string;
+  developerView: string;
 }
 
 const FLOW_STAGES: FlowStage[] = [
   {
     id: "modalities",
     step: "01",
-    title: "Modalities",
+    title: "Input Modalities",
     summary: "Any 1–7 clinical or imaging exams",
     clinicianView: "Upload whichever Mammogram, Ultrasound, Histopathology, MRI, Clinical, EHR, or Genomic record is available today.",
     researcherView: "Prevents synthetic cross-cohort pairing while preserving real k=1..4 modality sparsity patterns.",
-    technicalView: "Validates extensions, PIL integrity, byte size caps (<=25 MB images / <=2 MB tabular), and JSON/CSV schemas.",
+    developerView: "FastAPI multipart + validators enforce extensions, PIL integrity, byte size caps (<=25 MB / <=2 MB), and CSV/JSON rows.",
   },
   {
     id: "encoders",
     step: "02",
-    title: "Feature Encoders",
+    title: "Individual Encoders",
     summary: "Detached lightweight CNNs & MLPs",
     clinicianView: "Evaluates each provided medical scan or lab panel independently in milliseconds without requiring heavy GPU clusters.",
     researcherView: "Uses fold-isolated PCA(16) on TCGA RNA_CNV-331 and detaches the 14.11M GSE45827 microarray model from fusion.",
-    technicalView: "4 compact CNN backbones (~0.15M params each) + Clinical/EHR/RNA MLPs extracting standardized representations.",
+    developerView: "4 compact CNNs (~0.15M params each) + Clinical/EHR/RNA MLPs loaded in CDSSInferenceService without sharing dead towers.",
   },
   {
     id: "embedding",
     step: "03",
-    title: "Embedding",
+    title: "Embedding Space",
     summary: "Shared LayerNorm -> R^128 projection",
     clinicianView: "Converts visual textures and clinical biomarker tables into a common diagnostic language.",
     researcherView: "Adds learnable modality identity tokens so attention distinguishes MRI cues from pathology or clinical signatures.",
-    technicalView: "Maps heterogeneous encoder outputs through pre_norm -> Linear(128, 128) -> post_norm + modality_embed (1, 7, 128).",
+    developerView: "pre_norm -> Linear(128, 128) -> post_norm + modality_embed tensor shape (B, 7, 128).",
   },
   {
     id: "mask",
     step: "04",
-    title: "Modality Mask (Mᵢ)",
-    summary: "7-bit binary availability gate + Dropout",
-    clinicianView: "Explicitly records which exams are missing so blank placeholders never pollute diagnostic scoring.",
+    title: "Modality Mask",
+    summary: "7-bit binary Mᵢ + Dropout",
+    clinicianView: "Explicitly flags which exams are missing so blank placeholders never pollute diagnostic scoring.",
     researcherView: "Stochastic Modality Dropout (p=0.25, keeping >=1 modality active) trains resilience across arbitrary missing subsets.",
-    technicalView: "Generates active_mask in {0,1}^7 and fills absent logits with -inf prior to softmax normalization.",
+    developerView: "Boolean active_mask in {0,1}^7 applies masked_fill(~mask_bool, float('-inf')) prior to softmax.",
   },
   {
     id: "attention",
@@ -56,8 +58,8 @@ const FLOW_STAGES: FlowStage[] = [
     title: "Adaptive Gated Attention",
     summary: "e_k = v^T tanh(W_g z_k + b_g)",
     clinicianView: "Dynamically prioritizes stronger diagnostic evidence for each patient rather than forcing fixed equal weights.",
-    researcherView: "Mathematically guarantees w_k = 0.00 identically on missing slots while preserving convex combination of active tokens.",
-    technicalView: "MaskedAdaptiveGatedAttention (attn_dim=64, 85,638 core fusion params, 1.58 ms CPU mean latency).",
+    researcherView: "Mathematically guarantees w_k = 0.00 identically on missing slots while forming a convex combination of active inputs.",
+    developerView: "MaskedAdaptiveGatedAttention (attn_dim=64, 85,638 core fusion params, 1.58 ms CPU mean latency).",
   },
   {
     id: "heads",
@@ -66,30 +68,40 @@ const FLOW_STAGES: FlowStage[] = [
     summary: "3 decoupled clinical heads",
     clinicianView: "Separates Malignancy Screening from Tumor Staging and Follow-Up Survival Risk.",
     researcherView: "Decoupled output heads (`diagnosis`, `t_stage`, `survival`) prevent cohort-origin leakage across screening vs TCGA.",
-    technicalView: "Applies task-specific classification head followed by validation-fit Temperature Scaling and 20-pass MC Dropout.",
+    developerView: "Routes fused 128-D token to task-specific linear classifier head cleanly selected by task_type.",
+  },
+  {
+    id: "calibration",
+    step: "07",
+    title: "Calibration",
+    summary: "Temperature Scaling + MC Dropout",
+    clinicianView: "Aligns confidence percentages with real outcomes and runs 20 consistency checks to warn on uncertain scans.",
+    researcherView: "Validation-fit TemperatureScaler cuts ECE 0.3408 -> 0.1250 and Brier 0.3723 -> 0.2615 without touching test logits.",
+    developerView: "compute_mc_dropout_uncertainty(n_passes=20) outputs mc_std, predictive_entropy, and mutual_information.",
   },
   {
     id: "xai",
-    step: "07",
-    title: "XAI",
+    step: "08",
+    title: "Explainability",
     summary: "Grad-CAM, Grad-CAM++ & SHAP",
-    clinicianView: "Overlays heatmaps onto scans and ranks top lab drivers to explain why the score occurred.",
-    researcherView: "Verified via quantitative faithfulness checks: masking w_max shifts risk by 0.305 vs 0.011 for w_min.",
-    technicalView: "Captures final Conv2d spatial gradients for vision CNNs and runs coalition permutation SHAP for tabular records.",
+    clinicianView: "Highlights suspicious scan regions and lists top clinical/genomic risk drivers in plain English.",
+    researcherView: "Quantitatively faithful: perturbing w_max shifts risk by 0.305 (36.1% flips) vs 0.011 for w_min.",
+    developerView: "Captures final Conv2d gradients (find_target_vision_layer) + coalition compute_permutation_shap attributions.",
   },
   {
     id: "report",
-    step: "08",
+    step: "09",
     title: "Clinical Report",
-    summary: "3-Tier triage, PDF & DB history",
-    clinicianView: "Outputs clear triage guidance (AutoReport / StandardReview / EscalateUncertain) and a downloadable clinical PDF.",
-    researcherView: "Persists privacy-safe metadata, missing modalities, uncertainty, and rationale in SQLite without storing raw scans.",
-    technicalView: "Returns typed PredictResponse + stores DiagnosticReport linked to ClinicalCase with /reports/{id}/pdf export.",
+    summary: "Triage, 2-Page PDF & SQLite history",
+    clinicianView: "Produces structured 3-tier clinical guidance (AutoReport / StandardReview / EscalateUncertain) and a 2-page PDF.",
+    researcherView: "Logs privacy-safe metadata, missing modalities, model version, and SHAP summaries with zero raw images persisted.",
+    developerView: "Saves DiagnosticReport in SQLite linked to ClinicalCase + streams downloadable /reports/{id}/pdf.",
   },
 ];
 
 export function ArchitecturePage() {
   const [selectedStage, setSelectedStage] = useState<string>("attention");
+  const [viewerRole, setViewerRole] = useState<ViewerRoleMode>("clinician");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [models, setModels] = useState<ModelEntry[]>([]);
   const [bench, setBench] = useState<BenchmarksResponse | null>(null);
@@ -134,17 +146,34 @@ export function ArchitecturePage() {
         </p>
       </section>
 
-      {/* Interactive 8-Stage Visual Pipeline */}
+      {/* Interactive 9-Stage Visual Pipeline + 3-Role Switcher */}
       <section id="missing-modality" className="saas-section" style={{ paddingTop: 0 }}>
         <div className="saas-card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
             <h2 className="card-h" style={{ margin: 0 }}>
-              Interactive End-to-End Architecture Pipeline (Click Any Stage)
+              Interactive 9-Stage Architecture Pipeline
             </h2>
-            <span className="tech-pill" style={{ marginTop: 0 }}>Missing-Modality-Resilient Flow</span>
+            <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }} role="group" aria-label="Architecture explanation perspective">
+              {(
+                [
+                  ["clinician", "Clinician View"],
+                  ["researcher", "Researcher View"],
+                  ["developer", "Technical Developer View"],
+                ] as Array<[ViewerRoleMode, string]>
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`btn btn-xs ${viewerRole === mode ? "is-active-dark" : ""}`}
+                  onClick={() => setViewerRole(mode)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flow-pipeline-grid" role="tablist" aria-label="8-stage system architecture">
+          <div className="flow-pipeline-grid" role="tablist" aria-label="9-stage system architecture">
             {FLOW_STAGES.map((st, idx) => (
               <button
                 key={st.id}
@@ -172,18 +201,30 @@ export function ArchitecturePage() {
             ))}
           </div>
 
+          <div className="takeaway-callout" style={{ marginTop: "1rem", marginBottom: "0.85rem" }}>
+            <strong>
+              {activeStage.step}. {activeStage.title} (
+              {viewerRole === "clinician" ? "Clinician" : viewerRole === "researcher" ? "Researcher" : "Technical Developer"}):
+            </strong>{" "}
+            {viewerRole === "clinician"
+              ? activeStage.clinicianView
+              : viewerRole === "researcher"
+                ? activeStage.researcherView
+                : activeStage.developerView}
+          </div>
+
           <div className="stage-perspectives-grid">
-            <div className="perspective-box">
-              <div className="pillar-tag">For Clinicians</div>
+            <div className="perspective-box" style={viewerRole === "clinician" ? { borderColor: "#0f172a", background: "#eff6ff" } : undefined}>
+              <div className="pillar-tag">Clinician Perspective</div>
               <p className="pillar-copy">{activeStage.clinicianView}</p>
             </div>
-            <div className="perspective-box">
-              <div className="pillar-tag">For Researchers</div>
+            <div className="perspective-box" style={viewerRole === "researcher" ? { borderColor: "#0f172a", background: "#eff6ff" } : undefined}>
+              <div className="pillar-tag">Researcher Perspective</div>
               <p className="pillar-copy">{activeStage.researcherView}</p>
             </div>
-            <div className="perspective-box">
-              <div className="pillar-tag">For Technical Reviewers</div>
-              <p className="pillar-copy">{activeStage.technicalView}</p>
+            <div className="perspective-box" style={viewerRole === "developer" ? { borderColor: "#0f172a", background: "#eff6ff" } : undefined}>
+              <div className="pillar-tag">Technical Developer Perspective</div>
+              <p className="pillar-copy">{activeStage.developerView}</p>
             </div>
           </div>
         </div>

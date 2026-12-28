@@ -30,8 +30,13 @@ export function MainLayout({
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <Navbar health={health} healthError={healthError} onRetryHealth={onRetryHealth} />
-      <main className="saas-main">{children}</main>
+      <main id="main-content" tabIndex={-1} className="saas-main page-fade-enter" key={pathname}>
+        {children}
+      </main>
       <Footer />
     </div>
   );

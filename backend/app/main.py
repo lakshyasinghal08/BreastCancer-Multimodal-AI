@@ -66,6 +66,14 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         response.headers["X-Request-ID"] = req_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        if any(
+            request.url.path.startswith(prefix)
+            for prefix in ("/auth", "/patients", "/cases", "/reports", "/explainability", "/workspace", "/predict")
+        ):
+            response.headers["Cache-Control"] = "no-store, max-age=0"
         req_logger.debug("%s %s -> %d (%.1f ms)", request.method, request.url.path, response.status_code, elapsed_ms)
         return response
 

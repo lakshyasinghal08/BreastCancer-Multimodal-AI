@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
+import { useToast } from "../hooks/useToast";
 import {
   createCase,
   deleteCase,
@@ -21,6 +22,7 @@ import { formatModalityLabel } from "../utils/validators";
 
 export function CasesPage() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [cases, setCases] = useState<CaseSummaryResponse[]>([]);
   const [patients, setPatients] = useState<PatientSummaryResponse[]>([]);
   const [selectedCase, setSelectedCase] = useState<CaseDetailResponse | null>(null);
@@ -105,6 +107,7 @@ export function CasesPage() {
         setSelectedCase(updated);
       }
       await loadData();
+      showToast(`Case status updated to "${nextStatus}".`, "success");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not update case status.");
     }
@@ -116,6 +119,7 @@ export function CasesPage() {
       await deleteCase(caseId);
       if (selectedCase?.id === caseId) setSelectedCase(null);
       await loadData();
+      showToast("Clinical case deleted.", "info");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not delete case.");
     }

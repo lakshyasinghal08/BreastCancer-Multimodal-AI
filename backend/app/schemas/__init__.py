@@ -33,6 +33,7 @@ from .saas import (
     RegisterRequest,
     UpdateCaseRequest,
     UserPublic,
+    WorkspaceSummaryResponse,
 )
 
 __all__ = [
@@ -66,4 +67,5 @@ __all__ = [
     "CaseSummaryResponse",
     "CaseDetailResponse",
     "DeleteCaseResponse",
+    "WorkspaceSummaryResponse",
 ]

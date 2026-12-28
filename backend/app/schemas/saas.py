@@ -127,6 +127,25 @@ class ExplainabilitySummaryResponse(BaseModel):
     result_summary: Optional[Dict[str, Any]] = None
 
 
+class WorkspaceSummaryResponse(BaseModel):
+    today_utc: str
+    database_status: str
+    model_version: str
+    total_patients: int
+    total_cases: int
+    analyzed_cases: int
+    reviewed_cases: int
+    total_reports: int
+    today_patients: int
+    today_cases: int
+    today_reports: int
+    triage_counts: Dict[str, int] = Field(default_factory=dict)
+    prediction_counts: Dict[str, int] = Field(default_factory=dict)
+    recent_patients: List[PatientSummaryResponse] = Field(default_factory=list)
+    recent_cases: List[CaseSummaryResponse] = Field(default_factory=list)
+    recent_reports: List[DiagnosticReportSummary] = Field(default_factory=list)
+
+
 class CaseSummaryResponse(BaseModel):
     id: str
     patient_id: str

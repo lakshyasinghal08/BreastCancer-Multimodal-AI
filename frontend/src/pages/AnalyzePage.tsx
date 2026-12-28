@@ -10,6 +10,7 @@ import {
 } from "../services/api";
 import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
 import { PageSkeleton } from "../components/ErrorBoundary";
+import { useToast } from "../hooks/useToast";
 import type { CaseDetailResponse, CaseSummaryResponse, PredictResponse, TaskType } from "../types";
 import { validateClientImageFile, validateClientTabularText } from "../utils/validators";
 
@@ -191,6 +192,7 @@ function confidenceSummaryCopy(res: PredictResponse): { title: string; subtitle:
 
 export function AnalyzePage() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [searchParams] = useSearchParams();
   const linkedCaseId = searchParams.get("caseId") ?? "";
   const [linkedCase, setLinkedCase] = useState<CaseDetailResponse | null>(null);
@@ -304,6 +306,7 @@ export function AnalyzePage() {
       });
       setResult(pred);
       if (pred.report_id) {
+        showToast("Analysis complete and saved to case history.", "success");
         navigate(`/results/${encodeURIComponent(pred.report_id)}`, {
           state: { liveResult: pred, patientIdentifier: linkedCase?.patient_identifier || preset.patient_id },
         });
@@ -373,6 +376,7 @@ export function AnalyzePage() {
       });
       setResult(pred);
       if (pred.report_id) {
+        showToast("Diagnostic report generated and saved.", "success");
         navigate(`/results/${encodeURIComponent(pred.report_id)}`, {
           state: { liveResult: pred, patientIdentifier: effPatientIdent },
         });
@@ -408,9 +412,25 @@ export function AnalyzePage() {
           </p>
         </div>
         <Link to="/workspace" className="btn">
-          ← Back to Workspace
+          ← Back to Dashboard
         </Link>
       </div>
+
+      {/* Part D: Visual Clinical Workflow Stepper */}
+      <nav aria-label="Clinical analysis steps" className="workflow-stepper">
+        {[
+          { step: "1. Patient", done: Boolean(linkedCase || patientIdentifierInput.trim()) },
+          { step: "2. Case", done: Boolean(linkedCase || selectedExistingCaseId) },
+          { step: "3. Modality Upload", done: Object.values(imageFiles).some(Boolean) || Object.values(tabular).some((v) => v.trim().length > 0) },
+          { step: "4. Live Inference", done: submitting || Boolean(result) },
+          { step: "5. Report & XAI", done: Boolean(result?.report_id) },
+        ].map((item) => (
+          <div key={item.step} className={`stepper-chip ${item.done ? "is-done" : ""}`}>
+            <span className="stepper-dot">{item.done ? "✓" : "•"}</span>
+            <span>{item.step}</span>
+          </div>
+        ))}
+      </nav>
 
       {linkedCase && (
         <div

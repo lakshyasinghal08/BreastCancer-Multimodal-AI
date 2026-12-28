@@ -14,12 +14,15 @@ All machine learning models, preprocessing, training, calibration, and explainab
 ## 2. Production SaaS Backend (`backend/app/`)
 Clean layered FastAPI backend cleanly separated from ML training scripts:
 - `core/`: `BackendSettings` (`.env`-aware), structured logger (`mammosense`), and global JSON exception handlers (`MammoSenseAPIError`, `PayloadValidationError`, `ResourceNotFoundError`, `ModelInferenceError`).
-- `api/routes/`: Versionable FastAPI routers for `system` (`/health`), `registry` (`/models`, `/benchmarks`), `presets` (`/presets/{preset_id}`), and `inference` (`/predict`).
-- `services/`: Thread-safe `CDSSInferenceService` executing live PyTorch checkpoints from `outputs/final_experiments/`.
+- `auth/`: Salted PBKDF2-HMAC-SHA256 (`310,000` iterations) password hashing, HS256 JWT tokens, and RBAC dependencies (`doctor`, `researcher`, `admin`).
+- `database/`: SQLite persistence (`backend/data/mammosense.db`, WAL + foreign keys) with PostgreSQL-ready URL configuration and repositories for `User`, `Patient`, `ClinicalCase`, `DiagnosticReport`.
+- `api/routes/`: Modular routers for `system` (`/health`), `auth`, `patients`, `cases` / `reports` / `explainability` / `workspace/summary` / `pdf`, `registry` (`/models`, `/benchmarks`), `presets`, and `inference` (`/predict`).
+- `services/`: Thread-safe cached `CDSSInferenceService` executing live PyTorch checkpoints + `pdf_service.py` rendering privacy-safe 2-page PDF reports.
 - `utils/`: Strict upload byte-size, extension, PIL image verification, and JSON/CSV tabular parsing validators.
-- `models/`: Future-ready domain models (`UserRecord`, `PatientRecord`, `ClinicalCaseRecord`, `ModalitySubmissionRecord`, `DiagnosticReportRecord`) prepared for Phase 2 persistence.
 
 ## 3. Production SaaS Frontend (`frontend/src/`)
-Modular React + TypeScript + Vite architecture:
-- `layouts/` (`MainLayout.tsx`), `pages/` (`HomePage`, `AnalyzePage`, `ResearchPage`, `ArchitecturePage`), `components/` (`Navbar`, `Footer`, `ErrorBoundary`).
-- `services/api.ts`, `hooks/` (`useHealthStatus`, `useAsyncResource`), `utils/` (`env.ts`, `formatters.ts`), `types/` (`cdss.ts`).
+Code-split React + TypeScript + Vite architecture:
+- `context/` & `hooks/`: `AuthContext` (JWT session management), `ToastContext` (`aria-live` feedback), `useHealthStatus`, `useAsyncResource`.
+- `layouts/` (`MainLayout.tsx` with skip-to-content link & transitions) & `components/` (`Navbar`, `Footer`, `ProtectedRoute`, `MissingModalityPanel`, `CalibrationUncertaintyPanel`, `ClinicalSafetyBanner`, `ErrorBoundary`).
+- `pages/` (lazy-loaded): `HomePage`, `LoginPage`, `RegisterPage`, `WorkspacePage`, `PatientsPage`, `CasesPage`, `AnalyzePage`, `ResultPage`, `ExplainabilityPage`, `ReportsPage`, `ResearchPage`, `ArchitecturePage`.
+- `services/api.ts`: Centralized HTTP client with request timeout, client-side caching for static benchmarks/models, and Blob PDF downloads.

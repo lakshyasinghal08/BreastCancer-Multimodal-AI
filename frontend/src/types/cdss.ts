@@ -30,6 +30,7 @@ export interface HealthResponse {
   gse45827_excluded: boolean;
   split_verification: SplitVerificationSummary | null;
   supported_tasks: string[];
+  database_status?: string;
 }
 
 export interface ModelEntry {
@@ -276,6 +277,25 @@ export interface DiagnosticReportDetail extends DiagnosticReportSummary {
   result_summary?: PersistedResultSummary | null;
 }
 
+export interface WorkspaceSummaryResponse {
+  today_utc: string;
+  database_status: string;
+  model_version: string;
+  total_patients: number;
+  total_cases: number;
+  analyzed_cases: number;
+  reviewed_cases: number;
+  total_reports: number;
+  today_patients: number;
+  today_cases: number;
+  today_reports: number;
+  triage_counts: Record<string, number>;
+  prediction_counts: Record<string, number>;
+  recent_patients: PatientSummaryResponse[];
+  recent_cases: CaseSummaryResponse[];
+  recent_reports: DiagnosticReportSummary[];
+}
+
 export interface ExplainabilitySummaryResponse {
   report_id: string;
   case_id: string;
@@ -303,6 +323,25 @@ export interface ExplainabilitySummaryResponse {
     target_class_index: number;
   }>;
   result_summary?: PersistedResultSummary | null;
+}
+
+export interface WorkspaceSummaryResponse {
+  today_utc: string;
+  database_status: string;
+  model_version: string;
+  total_patients: number;
+  total_cases: number;
+  analyzed_cases: number;
+  reviewed_cases: number;
+  total_reports: number;
+  today_patients: number;
+  today_cases: number;
+  today_reports: number;
+  triage_counts: Record<string, number>;
+  prediction_counts: Record<string, number>;
+  recent_patients: PatientSummaryResponse[];
+  recent_cases: CaseSummaryResponse[];
+  recent_reports: DiagnosticReportSummary[];
 }
 
 export interface CaseSummaryResponse {

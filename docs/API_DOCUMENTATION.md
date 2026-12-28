@@ -14,7 +14,7 @@ All error responses follow a unified schema (`ErrorResponse`):
   "timestamp": "2026-12-27T06:40:00+00:00"
 }
 ```
-Every HTTP response includes an `X-Request-ID` header for traceability.
+Every HTTP response includes `X-Request-ID`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy` headers; protected clinical/auth endpoints additionally return `Cache-Control: no-store, max-age=0`.
 
 ---
 
@@ -53,7 +53,8 @@ Requires `Authorization: Bearer <token>` for roles `doctor`, `researcher`, or `a
 - `GET /reports`: Lists stored diagnostic reports with `?search=`, `?task_type=`, and `?triage_tier=` filters.
 - `GET /reports/{report_id}`: Retrieves a persisted `DiagnosticReportDetail` including `missing_modalities`, `model_version`, `latency_ms`, and privacy-safe `result_summary` (raw uploaded patient images are **never** stored permanently).
 - `GET /explainability/{report_id}`: Returns structured clinical reasoning (`dominant_modality`, `human_explanation`, `modality_breakdown`, `tabular_attributions`, `visual_xai_modalities`).
-- `GET /reports/{report_id}/pdf`: Streams a multi-section downloadable PDF clinical report (`application/pdf`) containing patient/case metadata, prediction, confidence, MC uncertainty, missing-modality chart, SHAP drivers, and safety disclaimer.
+- `GET /reports/{report_id}/pdf`: Streams a 2-page downloadable clinical PDF report (`application/pdf`) containing patient/case metadata, prediction, confidence, MC uncertainty, missing-modality chart, SHAP drivers, governance metadata, and safety/research disclaimers.
+- `GET /workspace/summary`: Returns real persisted counts (`today_*`, total patients/cases/reports), triage & prediction breakdowns, recent patients/cases/reports, active model version, and SQLite status.
 
 ---
 

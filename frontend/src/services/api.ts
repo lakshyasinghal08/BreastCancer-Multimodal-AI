@@ -20,6 +20,7 @@ import type {
   RegisterPayload,
   TaskType,
   UpdateCasePayload,
+  WorkspaceSummaryResponse,
 } from "../types";
 import { ENV_CONFIG } from "../utils/env";
 export { base64ToFile } from "../utils/formatters";
@@ -120,16 +121,35 @@ function toQueryString(params: Record<string, string | undefined | null>): strin
   return qs ? `?${qs}` : "";
 }
 
+let _cachedModelsPromise: Promise<ModelsResponse> | null = null;
+let _cachedBenchmarksPromise: Promise<BenchmarksResponse> | null = null;
+
 export function fetchHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>("/health");
 }
 
 export function fetchModels(): Promise<ModelsResponse> {
-  return requestJson<ModelsResponse>("/models");
+  if (!_cachedModelsPromise) {
+    _cachedModelsPromise = requestJson<ModelsResponse>("/models").catch((err) => {
+      _cachedModelsPromise = null;
+      throw err;
+    });
+  }
+  return _cachedModelsPromise;
 }
 
 export function fetchBenchmarks(): Promise<BenchmarksResponse> {
-  return requestJson<BenchmarksResponse>("/benchmarks");
+  if (!_cachedBenchmarksPromise) {
+    _cachedBenchmarksPromise = requestJson<BenchmarksResponse>("/benchmarks").catch((err) => {
+      _cachedBenchmarksPromise = null;
+      throw err;
+    });
+  }
+  return _cachedBenchmarksPromise;
+}
+
+export function fetchWorkspaceSummary(): Promise<WorkspaceSummaryResponse> {
+  return requestJson<WorkspaceSummaryResponse>("/workspace/summary");
 }
 
 export function fetchPreset(presetId: string): Promise<PresetCaseResponse> {
