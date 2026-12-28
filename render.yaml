@@ -1,0 +1,58 @@
+# Render Blueprint for MammoSense Backend API
+# Deploy directly via Render Dashboard -> Blueprints -> Connect GitHub Repo
+
+services:
+  - type: web
+    name: mammosense-api
+    runtime: python
+    plan: free
+    region: oregon
+    autoDeploy: true
+    healthCheckPath: /health
+    buildCommand: >-
+      pip install --upgrade pip &&
+      pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch &&
+      pip install --no-cache-dir -r backend/requirements.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: MAMMOSENSE_ENV
+        value: production
+      - key: MAMMOSENSE_HOST
+        value: 0.0.0.0
+      - key: MAMMOSENSE_LOG_LEVEL
+        value: INFO
+      - key: MAMMOSENSE_DEVICE
+        value: cpu
+      - key: MAMMOSENSE_EXPERIMENTS_DIR
+        value: outputs/final_experiments
+      - key: MAMMOSENSE_CHECKPOINT_REL
+        value: multimodal/final_proposed_7mod.pt
+      - key: MAMMOSENSE_ARTIFACTS_DIR
+        value: backend/artifacts
+      - key: MAMMOSENSE_MC_PASSES
+        value: "20"
+      - key: MAMMOSENSE_JWT_SECRET
+        generateValue: true
+      - key: MAMMOSENSE_JWT_EXPIRE_MINUTES
+        value: "720"
+      # Replace with your exact Vercel production URL(s) in Render Dashboard:
+      - key: MAMMOSENSE_CORS_ORIGINS
+        value: http://127.0.0.1:5173,http://localhost:5173
+      # Optional Vercel preview deployment regex (restrict to your Vercel project slug):
+      - key: MAMMOSENSE_CORS_ORIGIN_REGEX
+        value: ^https://mammosense.*\.vercel\.app$
+      # For persistent SQLite on Render paid Starter+ plan, attach a disk at /var/data
+      # and switch this to: sqlite:////var/data/mammosense.db
+      - key: MAMMOSENSE_DATABASE_URL
+        value: sqlite:///backend/data/mammosense.db
+      - key: MPLCONFIGDIR
+        value: /tmp/matplotlib
+      - key: TORCH_HOME
+        value: /tmp/torch
+    # Uncomment on paid Render plans (Starter+) for persistent SQLite storage:
+    # disk:
+    #   name: mammosense-sqlite-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

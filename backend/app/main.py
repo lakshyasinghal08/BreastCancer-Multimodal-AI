@@ -31,7 +31,13 @@ def get_service():
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     setup_logging(settings.log_level)
-    get_logger("mammosense.main").info("Initializing MammoSense backend (%s).", settings.app_version)
+    log = get_logger("mammosense.main")
+    log.info("Initializing MammoSense backend (%s, env=%s).", settings.app_version, settings.env)
+    if settings.env.lower() == "production" and settings.uses_default_jwt_secret:
+        log.warning(
+            "MAMMOSENSE_JWT_SECRET is using the fallback dev key while MAMMOSENSE_ENV=production; "
+            "set a dedicated 32+ char secret in cloud environments."
+        )
     init_database(settings.database_url)
     get_cdss_service()
     yield
@@ -50,13 +56,16 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=list(settings.cors_origins),
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    cors_kwargs = {
+        "allow_origins": list(settings.cors_origins),
+        "allow_credentials": True,
+        "allow_methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        "allow_headers": ["*"],
+        "expose_headers": ["X-Request-ID", "Content-Disposition"],
+    }
+    if settings.cors_origin_regex:
+        cors_kwargs["allow_origin_regex"] = settings.cors_origin_regex
+    application.add_middleware(CORSMiddleware, **cors_kwargs)
 
     @application.middleware("http")
     async def request_context_middleware(request: Request, call_next):

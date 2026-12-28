@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Tuple
+from typing import Optional, Tuple
 
 _DEFAULT_CORS_ORIGINS: Tuple[str, ...] = (
     "http://127.0.0.1:5173",
@@ -35,22 +35,41 @@ def _load_dotenv_if_present() -> None:
                 os.environ[key] = val
 
 
-def _parse_csv_tuple(raw: str | None, default: Tuple[str, ...]) -> Tuple[str, ...]:
-    if not raw or not raw.strip():
-        return default
-    items = tuple(part.strip() for part in raw.split(",") if part.strip())
-    return items or default
+def _parse_cors_origins(
+    raw_csv: str | None,
+    frontend_url: str | None,
+    default: Tuple[str, ...],
+) -> Tuple[str, ...]:
+    items = []
+    if raw_csv and raw_csv.strip():
+        items.extend(part.strip().rstrip("/") for part in raw_csv.split(",") if part.strip())
+    else:
+        items.extend(default)
+    if frontend_url and frontend_url.strip():
+        norm = frontend_url.strip().rstrip("/")
+        if norm and norm not in items:
+            items.append(norm)
+    deduped = tuple(dict.fromkeys(items))
+    return deduped or default
 
 
-def _parse_int(name: str, default: int, minimum: int = 1) -> int:
+def _parse_int(names: Tuple[str, ...], default: int, minimum: int = 1) -> int:
+    for name in names:
+        raw = os.environ.get(name)
+        if raw is None or not raw.strip():
+            continue
+        try:
+            return max(minimum, int(raw.strip()))
+        except ValueError:
+            continue
+    return default
+
+
+def _parse_optional_str(name: str) -> Optional[str]:
     raw = os.environ.get(name)
     if raw is None or not raw.strip():
-        return default
-    try:
-        parsed = int(raw.strip())
-    except ValueError:
-        return default
-    return max(minimum, parsed)
+        return None
+    return raw.strip()
 
 
 @dataclass(frozen=True)
@@ -68,6 +87,7 @@ class BackendSettings:
     port: int = 8000
     log_level: str = "INFO"
     cors_origins: Tuple[str, ...] = field(default_factory=lambda: _DEFAULT_CORS_ORIGINS)
+    cors_origin_regex: Optional[str] = None
     database_url: str = "sqlite:///backend/data/mammosense.db"
     jwt_secret: str = _DEFAULT_DEV_JWT_SECRET
     jwt_algorithm: str = "HS256"
@@ -75,12 +95,18 @@ class BackendSettings:
     device: str = "auto"
     experiments_dir: str = "outputs/final_experiments"
     checkpoint_rel: str = "multimodal/final_proposed_7mod.pt"
+    artifacts_dir: str = "backend/artifacts"
     mc_passes: int = 20
     max_image_bytes: int = 26_214_400
     max_tabular_bytes: int = 2_097_152
     allowed_image_extensions: Tuple[str, ...] = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff")
     allowed_tasks: Tuple[str, ...] = ("diagnosis", "t_stage", "survival")
     allowed_roles: Tuple[str, ...] = ("doctor", "researcher", "admin")
+
+    @property
+    def uses_default_jwt_secret(self) -> bool:
+        """Return True if the built-in local fallback JWT secret is still active."""
+        return self.jwt_secret == _DEFAULT_DEV_JWT_SECRET
 
 
 @lru_cache(maxsize=1)
@@ -92,21 +118,28 @@ def get_settings() -> BackendSettings:
         app_name=os.environ.get("MAMMOSENSE_APP_NAME", "MammoSense CDSS API").strip() or "MammoSense CDSS API",
         app_version=os.environ.get("MAMMOSENSE_APP_VERSION", "1.1.0").strip() or "1.1.0",
         host=os.environ.get("MAMMOSENSE_HOST", "127.0.0.1").strip() or "127.0.0.1",
-        port=_parse_int("MAMMOSENSE_PORT", 8000, minimum=1),
+        port=_parse_int(("MAMMOSENSE_PORT", "PORT"), 8000, minimum=1),
         log_level=(os.environ.get("MAMMOSENSE_LOG_LEVEL", "INFO").strip() or "INFO").upper(),
-        cors_origins=_parse_csv_tuple(os.environ.get("MAMMOSENSE_CORS_ORIGINS"), _DEFAULT_CORS_ORIGINS),
+        cors_origins=_parse_cors_origins(
+            os.environ.get("MAMMOSENSE_CORS_ORIGINS"),
+            os.environ.get("MAMMOSENSE_FRONTEND_URL"),
+            _DEFAULT_CORS_ORIGINS,
+        ),
+        cors_origin_regex=_parse_optional_str("MAMMOSENSE_CORS_ORIGIN_REGEX"),
         database_url=os.environ.get("MAMMOSENSE_DATABASE_URL", "sqlite:///backend/data/mammosense.db").strip()
         or "sqlite:///backend/data/mammosense.db",
         jwt_secret=os.environ.get("MAMMOSENSE_JWT_SECRET", _DEFAULT_DEV_JWT_SECRET).strip()
         or _DEFAULT_DEV_JWT_SECRET,
         jwt_algorithm=os.environ.get("MAMMOSENSE_JWT_ALGORITHM", "HS256").strip() or "HS256",
-        jwt_expire_minutes=_parse_int("MAMMOSENSE_JWT_EXPIRE_MINUTES", 720, minimum=5),
+        jwt_expire_minutes=_parse_int(("MAMMOSENSE_JWT_EXPIRE_MINUTES",), 720, minimum=5),
         device=os.environ.get("MAMMOSENSE_DEVICE", "auto").strip() or "auto",
         experiments_dir=os.environ.get("MAMMOSENSE_EXPERIMENTS_DIR", "outputs/final_experiments").strip()
         or "outputs/final_experiments",
         checkpoint_rel=os.environ.get("MAMMOSENSE_CHECKPOINT_REL", "multimodal/final_proposed_7mod.pt").strip()
         or "multimodal/final_proposed_7mod.pt",
-        mc_passes=_parse_int("MAMMOSENSE_MC_PASSES", 20, minimum=2),
-        max_image_bytes=_parse_int("MAMMOSENSE_MAX_IMAGE_BYTES", 26_214_400, minimum=1024),
-        max_tabular_bytes=_parse_int("MAMMOSENSE_MAX_TABULAR_BYTES", 2_097_152, minimum=64),
+        artifacts_dir=os.environ.get("MAMMOSENSE_ARTIFACTS_DIR", "backend/artifacts").strip()
+        or "backend/artifacts",
+        mc_passes=_parse_int(("MAMMOSENSE_MC_PASSES",), 20, minimum=2),
+        max_image_bytes=_parse_int(("MAMMOSENSE_MAX_IMAGE_BYTES",), 26_214_400, minimum=1024),
+        max_tabular_bytes=_parse_int(("MAMMOSENSE_MAX_TABULAR_BYTES",), 2_097_152, minimum=64),
     )

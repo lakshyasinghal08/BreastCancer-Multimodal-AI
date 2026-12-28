@@ -57,6 +57,17 @@ outputs/models/scheduler_state.pt
 !outputs/models/best_model_scripted.pt
 !outputs/models/model_torchscript.pt
 
+# Whitelist detached runtime checkpoints (~9.4 MB total; excludes 54 MB GSE45827)
+!outputs/final_experiments/multimodal/final_proposed_7mod.pt
+!outputs/final_experiments/unimodal/mammography/best_model.pt
+!outputs/final_experiments/unimodal/ultrasound/best_model.pt
+!outputs/final_experiments/unimodal/histopathology_idc/best_model.pt
+!outputs/final_experiments/unimodal/mri/best_model.pt
+!outputs/final_experiments/unimodal/clinical_wbcd/best_model.pt
+!outputs/final_experiments/unimodal/ehr_brca/best_model.pt
+!backend/artifacts/
+!backend/artifacts/**
+
 # --- Python & Bytecode Cache ---
 __pycache__/
 *.py[cod]

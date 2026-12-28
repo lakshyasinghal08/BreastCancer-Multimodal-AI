@@ -179,6 +179,11 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ```
 Open **`http://127.0.0.1:5173`** in your browser and inspect OpenAPI docs at **`http://127.0.0.1:8000/docs`**.
 
+### 3. Cloud Deployment (Render Backend + Vercel Frontend)
+- **Backend (Render):** Blueprint ready via [render.yaml](render.yaml) (`uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`, CPU PyTorch wheel optimization, `$PORT` support, `MAMMOSENSE_JWT_SECRET`, Vercel CORS origins/regex, and cloud preprocessor fallback in `backend/artifacts/` so Render boots cleanly without `datasets/`).
+- **Frontend (Vercel):** Set Vercel Root Directory to `frontend`, configure `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` & `VITE_API_TIMEOUT_MS=90000`, and deploy using [frontend/vercel.json](frontend/vercel.json) SPA rewrites and security headers.
+- **Storage Guide:** See [docs/deployment/DATABASE_DEPLOYMENT.md](docs/deployment/DATABASE_DEPLOYMENT.md) and [docs/deployment/DEPLOYMENT_ARCHITECTURE.md](docs/deployment/DEPLOYMENT_ARCHITECTURE.md) for Render Persistent Disk SQLite setup and PostgreSQL migration.
+
 ---
 
 ## 8. Testing, Security & Verification

@@ -51,6 +51,7 @@ from src.utils.config import load_config
 from src.utils.paths import resolve_project_path
 from src.utils.reproducibility import get_device
 
+from .runtime_artifacts import load_cloud_preset, load_tabular_runtime_artifacts
 from ..core.config import get_settings
 from ..core.exceptions import ModelInferenceError, PayloadValidationError, ResourceNotFoundError
 from ..core.logging import get_logger
@@ -209,91 +210,118 @@ class CDSSInferenceService:
         )
 
     def _init_tabular_preprocessors(self) -> None:
-        self.manifest_df = pd.read_parquet(resolve_project_path("outputs/tables/curated_master_manifest.parquet"))
-
-        # 1. Clinical WBCD (30 numeric features)
-        clin_df, clin_cols = load_clinical_wbcd_dataframe(resolve_project_path("datasets/Clinical/data.csv"))
-        clin_df["patient_id"] = clin_df["id"].apply(lambda x: f"CLIN_{str(x).strip()}")
-        clin_tr_pids = set(
-            self.manifest_df[
-                (self.manifest_df["modality"] == "clinical") & (self.manifest_df["split"] == "train")
-            ]["patient_id"]
-        )
-        self.clin_df = clin_df
-        self.clin_cols = clin_cols
-        self.clin_encoder = TabularFeatureEncoder("wbcd_api", numeric_cols=clin_cols).fit(
-            clin_df.loc[clin_df["patient_id"].isin(clin_tr_pids), clin_cols]
-        )
-        self.clin_bg = torch.from_numpy(
-            self.clin_encoder.transform(clin_df.loc[clin_df["patient_id"].isin(clin_tr_pids), clin_cols].head(64))
-        ).to(self.device)
-
-        # 2. EHR BRCA (33-dim screening/survival)
-        ehr_full = load_ehr_brca_dataframe(
-            resolve_project_path("datasets/EHR/BRCA.csv"), drop_missing_targets=False, deduplicate=True
-        )
-        ehr_full["Patient_ID"] = ehr_full["Patient_ID"].astype(str).str.strip()
-        self.ehr_cols = [c for c in list(EHR_NUM_COLS) + list(EHR_CAT_COLS) if c in ehr_full.columns]
-        ehr_valid = ehr_full.dropna(subset=["Patient_Status"]).copy()
-        ehr_tr_pids = set(
-            self.manifest_df[
-                (self.manifest_df["modality"] == "ehr") & (self.manifest_df["split"] == "train")
-            ]["patient_id"]
-        )
-        self.ehr_full = ehr_full
-        self.ehr_brca_encoder = TabularFeatureEncoder(
-            "ehr_brca_api",
-            numeric_cols=[c for c in EHR_NUM_COLS if c in self.ehr_cols],
-            categorical_cols=[c for c in EHR_CAT_COLS if c in self.ehr_cols],
-            add_missing_indicators=True,
-        ).fit(ehr_valid.loc[ehr_valid["Patient_ID"].isin(ehr_tr_pids), self.ehr_cols])
-        self.ehr_brca_bg = torch.from_numpy(
-            self.ehr_brca_encoder.transform(
-                ehr_valid.loc[ehr_valid["Patient_ID"].isin(ehr_tr_pids), self.ehr_cols].head(64)
-            )
-        ).to(self.device)
-
-        # 3. TCGA Fold-4 encoders matching final_proposed_7mod.pt (ehr_in_features=30, rna_pca=16)
-        tcga_splits = (
+        self.artifacts_dir = resolve_project_path(self.settings.artifacts_dir)
+        self.tcga_splits = (
             pd.read_parquet(resolve_project_path("outputs/splits/tcga_paired_multimodal_splits.parquet"))
             .sort_values("patient_id")
             .reset_index(drop=True)
         )
-        self.tcga_splits = tcga_splits
-        folds = tcga_splits["fold"].to_numpy(dtype=int)
-        fold_test = int(self.payload.get("fold", 4))
-        fold_val = (fold_test + 1) % 5
-        train_idx = [i for i in range(len(folds)) if folds[i] not in (fold_test, fold_val)]
-        tcga_pids = tcga_splits["patient_id"].astype(str).tolist()
 
-        ehr_aligned = pd.DataFrame({"Patient_ID": tcga_pids}).merge(
-            ehr_full[["Patient_ID"] + self.ehr_cols].drop_duplicates(subset=["Patient_ID"]),
-            on="Patient_ID",
-            how="left",
-        )
-        ehr_tr_sub = ehr_aligned.iloc[train_idx]
-        ehr_tr_valid = ehr_tr_sub[ehr_tr_sub["Age"].notna()]
-        self.ehr_tcga_encoder = TabularFeatureEncoder(
-            "tcga_ehr_f4_api",
-            numeric_cols=[c for c in EHR_NUM_COLS if c in self.ehr_cols],
-            categorical_cols=[c for c in EHR_CAT_COLS if c in self.ehr_cols],
-            add_missing_indicators=True,
-        ).fit(ehr_tr_valid.loc[:, self.ehr_cols])
-        self.ehr_tcga_bg = torch.from_numpy(
-            self.ehr_tcga_encoder.transform(ehr_tr_valid.loc[:, self.ehr_cols])
-        ).to(self.device)
+        clin_csv = resolve_project_path("datasets/Clinical/data.csv")
+        ehr_csv = resolve_project_path("datasets/EHR/BRCA.csv")
+        rna_csv = resolve_project_path("datasets/Vision_Genomic_Fusion/RNA_CNV_ModelReady.csv")
+        manifest_pq = resolve_project_path("outputs/tables/curated_master_manifest.parquet")
 
-        rna_df = pd.read_csv(resolve_project_path("datasets/Vision_Genomic_Fusion/RNA_CNV_ModelReady.csv"))
-        rna_df["Patient_ID"] = rna_df["Patient_ID"].astype(str).str.strip()
-        self.rna_df = rna_df
-        self.rna_cols = [c for c in rna_df.columns if c != "Patient_ID"]
-        rna_aligned = pd.DataFrame({"Patient_ID": tcga_pids}).merge(rna_df, on="Patient_ID", how="left")
-        self.rna_scaler = TabularFeatureEncoder("tcga_rna_f4_api", numeric_cols=self.rna_cols).fit(
-            rna_aligned.iloc[train_idx].loc[:, self.rna_cols]
-        )
-        tr_rna_scaled = self.rna_scaler.transform(rna_aligned.iloc[train_idx].loc[:, self.rna_cols]).astype(np.float64)
-        tr_pca16 = ((tr_rna_scaled - self.pca_mean[None, :]) @ self.pca_components.T).astype(np.float32)
-        self.rna_pca_bg = torch.from_numpy(tr_pca16).to(self.device)
+        if clin_csv.is_file() and ehr_csv.is_file() and rna_csv.is_file() and manifest_pq.is_file():
+            self.manifest_df = pd.read_parquet(manifest_pq)
+
+            # 1. Clinical WBCD (30 numeric features)
+            clin_df, clin_cols = load_clinical_wbcd_dataframe(clin_csv)
+            clin_df["patient_id"] = clin_df["id"].apply(lambda x: f"CLIN_{str(x).strip()}")
+            clin_tr_pids = set(
+                self.manifest_df[
+                    (self.manifest_df["modality"] == "clinical") & (self.manifest_df["split"] == "train")
+                ]["patient_id"]
+            )
+            self.clin_df = clin_df
+            self.clin_cols = clin_cols
+            self.clin_encoder = TabularFeatureEncoder("wbcd_api", numeric_cols=clin_cols).fit(
+                clin_df.loc[clin_df["patient_id"].isin(clin_tr_pids), clin_cols]
+            )
+            self.clin_bg = torch.from_numpy(
+                self.clin_encoder.transform(clin_df.loc[clin_df["patient_id"].isin(clin_tr_pids), clin_cols].head(64))
+            ).to(self.device)
+
+            # 2. EHR BRCA (33-dim screening/survival)
+            ehr_full = load_ehr_brca_dataframe(ehr_csv, drop_missing_targets=False, deduplicate=True)
+            ehr_full["Patient_ID"] = ehr_full["Patient_ID"].astype(str).str.strip()
+            self.ehr_cols = [c for c in list(EHR_NUM_COLS) + list(EHR_CAT_COLS) if c in ehr_full.columns]
+            ehr_valid = ehr_full.dropna(subset=["Patient_Status"]).copy()
+            ehr_tr_pids = set(
+                self.manifest_df[
+                    (self.manifest_df["modality"] == "ehr") & (self.manifest_df["split"] == "train")
+                ]["patient_id"]
+            )
+            self.ehr_full = ehr_full
+            self.ehr_brca_encoder = TabularFeatureEncoder(
+                "ehr_brca_api",
+                numeric_cols=[c for c in EHR_NUM_COLS if c in self.ehr_cols],
+                categorical_cols=[c for c in EHR_CAT_COLS if c in self.ehr_cols],
+                add_missing_indicators=True,
+            ).fit(ehr_valid.loc[ehr_valid["Patient_ID"].isin(ehr_tr_pids), self.ehr_cols])
+            self.ehr_brca_bg = torch.from_numpy(
+                self.ehr_brca_encoder.transform(
+                    ehr_valid.loc[ehr_valid["Patient_ID"].isin(ehr_tr_pids), self.ehr_cols].head(64)
+                )
+            ).to(self.device)
+
+            # 3. TCGA Fold-4 encoders matching final_proposed_7mod.pt (ehr_in_features=30, rna_pca=16)
+            folds = self.tcga_splits["fold"].to_numpy(dtype=int)
+            fold_test = int(self.payload.get("fold", 4))
+            fold_val = (fold_test + 1) % 5
+            train_idx = [i for i in range(len(folds)) if folds[i] not in (fold_test, fold_val)]
+            tcga_pids = self.tcga_splits["patient_id"].astype(str).tolist()
+
+            ehr_aligned = pd.DataFrame({"Patient_ID": tcga_pids}).merge(
+                ehr_full[["Patient_ID"] + self.ehr_cols].drop_duplicates(subset=["Patient_ID"]),
+                on="Patient_ID",
+                how="left",
+            )
+            ehr_tr_sub = ehr_aligned.iloc[train_idx]
+            ehr_tr_valid = ehr_tr_sub[ehr_tr_sub["Age"].notna()]
+            self.ehr_tcga_encoder = TabularFeatureEncoder(
+                "tcga_ehr_f4_api",
+                numeric_cols=[c for c in EHR_NUM_COLS if c in self.ehr_cols],
+                categorical_cols=[c for c in EHR_CAT_COLS if c in self.ehr_cols],
+                add_missing_indicators=True,
+            ).fit(ehr_tr_valid.loc[:, self.ehr_cols])
+            self.ehr_tcga_bg = torch.from_numpy(
+                self.ehr_tcga_encoder.transform(ehr_tr_valid.loc[:, self.ehr_cols])
+            ).to(self.device)
+
+            rna_df = pd.read_csv(rna_csv)
+            rna_df["Patient_ID"] = rna_df["Patient_ID"].astype(str).str.strip()
+            self.rna_df = rna_df
+            self.rna_cols = [c for c in rna_df.columns if c != "Patient_ID"]
+            rna_aligned = pd.DataFrame({"Patient_ID": tcga_pids}).merge(rna_df, on="Patient_ID", how="left")
+            self.rna_scaler = TabularFeatureEncoder("tcga_rna_f4_api", numeric_cols=self.rna_cols).fit(
+                rna_aligned.iloc[train_idx].loc[:, self.rna_cols]
+            )
+            tr_rna_scaled = self.rna_scaler.transform(rna_aligned.iloc[train_idx].loc[:, self.rna_cols]).astype(np.float64)
+            tr_pca16 = ((tr_rna_scaled - self.pca_mean[None, :]) @ self.pca_components.T).astype(np.float32)
+            self.rna_pca_bg = torch.from_numpy(tr_pca16).to(self.device)
+            self._datasets_available = True
+            return
+
+        # Cloud / slim mode: load pre-fitted scaler parameters & SHAP backgrounds from backend/artifacts/
+        bundle = load_tabular_runtime_artifacts(self.artifacts_dir, self.device)
+        self.manifest_df = pd.DataFrame()
+        self.clin_df = pd.DataFrame()
+        self.ehr_full = pd.DataFrame()
+        self.rna_df = pd.DataFrame()
+        self.clin_cols = bundle.clin_cols
+        self.clin_encoder = bundle.clin_encoder
+        self.clin_bg = bundle.clin_bg
+        self.ehr_cols = bundle.ehr_cols
+        self.ehr_brca_encoder = bundle.ehr_brca_encoder
+        self.ehr_brca_bg = bundle.ehr_brca_bg
+        self.ehr_tcga_encoder = bundle.ehr_tcga_encoder
+        self.ehr_tcga_bg = bundle.ehr_tcga_bg
+        self.rna_cols = bundle.rna_cols
+        self.rna_scaler = bundle.rna_scaler
+        self.rna_pca_bg = bundle.rna_pca_bg
+        self._datasets_available = False
+        logger.info("Raw datasets/ absent; loaded pre-fitted cloud runtime preprocessors from %s.", self.artifacts_dir)
 
     def get_health(self) -> HealthResponse:
         if self._cached_health is not None:
@@ -922,8 +950,13 @@ class CDSSInferenceService:
         raise ResourceNotFoundError("No readable image files found for preset cohort.")
 
     def get_real_preset(self, preset_id: str) -> PresetCaseResponse:
-        """Return real held-out patient inputs directly from disk for interactive CDSS testing."""
+        """Return real held-out patient inputs directly from disk (or bundled cloud demo presets)."""
         pid_key = preset_id.lower().strip()
+        if not self._datasets_available:
+            cached = load_cloud_preset(self.artifacts_dir, pid_key)
+            if cached is not None:
+                return cached
+            raise ResourceNotFoundError(f"Unknown preset_id: {preset_id!r}", error_code="PRESET_NOT_FOUND")
         if pid_key in ("tcga_complete", "tcga_missing"):
             f4_test = self.tcga_splits[self.tcga_splits["fold"] == 4]["patient_id"].astype(str).tolist()
             ehr_set = set(self.ehr_full[self.ehr_full["Age"].notna()]["Patient_ID"].astype(str).tolist())
