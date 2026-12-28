@@ -528,6 +528,21 @@ class TestBackendSaaSAuthAndCases(unittest.TestCase):
         self.assertIn("MammoSense_Report_", pdf_res.headers.get("content-disposition", ""))
         self.assertEqual(self.client.get(f"/reports/{report_id}/pdf", headers=peer_h).status_code, 403)
 
+        # Verify demo_mode=true returns live inference WITHOUT polluting user DB records
+        demo_res = self.client.post(
+            "/predict",
+            headers=doc_h,
+            files=files,
+            data={
+                "task_type": preset["task_type"],
+                "demo_mode": "true",
+                "rna_cnv_data": json.dumps(preset["rna_cnv_data"]),
+            },
+        )
+        self.assertEqual(demo_res.status_code, 200, demo_res.text)
+        self.assertIsNone(demo_res.json()["report_id"])
+        self.assertEqual(len(self.client.get("/reports", headers=doc_h).json()), 1)
+
         # 6. Delete Patient cascades case & reports cleanly
         del_p = self.client.delete(f"/patients/{patient_id}", headers=doc_h)
         self.assertEqual(del_p.status_code, 200)

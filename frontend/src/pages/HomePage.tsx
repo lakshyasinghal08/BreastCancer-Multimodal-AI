@@ -105,6 +105,7 @@ export function HomePage() {
       }
       const pred = await runPrediction({
         taskType: preset.task_type,
+        demoMode: true,
         imageFiles: imgs,
         rnaCnvText: preset.rna_cnv_data ? JSON.stringify(preset.rna_cnv_data) : "",
       });
@@ -201,7 +202,7 @@ export function HomePage() {
               <div className="browser-dots" aria-hidden="true">
                 <span /><span /><span />
               </div>
-              <div className="browser-url">mammosense.app/analyze</div>
+              <div className="browser-url">mammosense.app/demo-preview</div>
             </div>
             <div className="browser-body">
               {err ? (
@@ -215,8 +216,11 @@ export function HomePage() {
                       {livePreview.triage_action_headline.replace("Action Required: ", "")}
                     </span>
                     <span className="tech-pill tabular-nums" style={{ marginTop: 0 }}>
-                      Real Held-Out Case: {previewPid}
+                      DEMO DATA · Held-Out TCGA Preset: {previewPid}
                     </span>
+                  </div>
+                  <div style={{ fontSize: "0.71rem", color: "#64748b", marginTop: "0.35rem" }}>
+                    Public evaluation demonstration from local held-out test cohorts — not a live patient record or medical diagnosis.
                   </div>
 
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: "0.95rem" }}>

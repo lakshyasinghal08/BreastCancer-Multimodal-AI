@@ -71,6 +71,7 @@ async def predict(
     task_type: str = Form("diagnosis"),
     case_id: Optional[str] = Form(None),
     patient_identifier: Optional[str] = Form(None),
+    demo_mode: bool = Form(False),
     mammography_file: Optional[UploadFile] = File(None),
     ultrasound_file: Optional[UploadFile] = File(None),
     histopathology_file: Optional[UploadFile] = File(None),
@@ -137,7 +138,7 @@ async def predict(
     result.missing_modalities = missing_modalities
     result.model_version = MODEL_VERSION_LABEL
 
-    if current_user is not None:
+    if current_user is not None and not demo_mode:
         if target_case_id is None:
             ident = (
                 patient_identifier.strip()

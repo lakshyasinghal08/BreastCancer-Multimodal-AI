@@ -285,32 +285,16 @@ export function AnalyzePage() {
       });
 
       setSubmitting(true);
-      let activeCaseId = linkedCaseId || selectedExistingCaseId;
-      if (!activeCaseId) {
-        const created = await createCase({
-          patient_identifier: patientIdentifierInput.trim() || preset.patient_id,
-          task_type: preset.task_type,
-          notes: `Structured preset workflow (${preset.preset_id})`,
-        });
-        activeCaseId = created.id;
-      }
-
       const pred = await runPrediction({
         taskType: preset.task_type,
-        caseId: activeCaseId,
-        patientIdentifier: linkedCase?.patient_identifier || patientIdentifierInput || preset.patient_id,
+        demoMode: true,
         imageFiles: nextImgs,
         clinicalText: nextTab.clinical,
         ehrText: nextTab.ehr,
         rnaCnvText: nextTab.rna_cnv,
       });
       setResult(pred);
-      if (pred.report_id) {
-        showToast("Analysis complete and saved to case history.", "success");
-        navigate(`/results/${encodeURIComponent(pred.report_id)}`, {
-          state: { liveResult: pred, patientIdentifier: linkedCase?.patient_identifier || preset.patient_id },
-        });
-      }
+      showToast("Demo evaluation output generated (not stored in clinical patient records).", "info");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load sample case.");
     } finally {
@@ -448,6 +432,22 @@ export function AnalyzePage() {
         </div>
       )}
 
+      {presetInfo && !result?.report_id && result && (
+        <div
+          style={{
+            marginBottom: "1rem",
+            padding: "0.75rem 1rem",
+            background: "#fffbeb",
+            border: "1px solid #fde68a",
+            borderRadius: "10px",
+            fontSize: "0.86rem",
+            color: "#92400e",
+          }}
+        >
+          <strong>DEMO DATA (Evaluation Preset: {presetInfo.patientId}):</strong> Generated live from local held-out benchmark cohorts and strictly excluded from persisted patient records.
+        </div>
+      )}
+
       {result?.report_id && (
         <div
           style={{
@@ -477,9 +477,12 @@ export function AnalyzePage() {
       <div className="analyze-grid">
         {/* Left Acquisition Card */}
         <aside className="saas-card" aria-label="Patient Modality Inputs">
-          <h2 className="card-h">Quick-Load Real Sample</h2>
-          <p className="card-sub">
-            Test MammoSense immediately on real anonymized patients from held-out local evaluation cohorts.
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+            <h2 className="card-h" style={{ marginBottom: 0 }}>Evaluation Demo Presets</h2>
+            <span className="status-badge is-created">DEMO DATA</span>
+          </div>
+          <p className="card-sub" style={{ marginTop: "0.3rem" }}>
+            Load held-out anonymized evaluation presets for demonstration (clearly separated from clinical patient workups).
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
             <button
@@ -488,7 +491,7 @@ export function AnalyzePage() {
               disabled={loadingPreset || submitting}
               onClick={() => void handleLoadPreset("tcga_complete")}
             >
-              Sample A: Complete Record (4 Modalities)
+              Demo A: Complete Record (4 Modalities)
             </button>
             <button
               type="button"
@@ -496,7 +499,7 @@ export function AnalyzePage() {
               disabled={loadingPreset || submitting}
               onClick={() => void handleLoadPreset("tcga_missing")}
             >
-              Sample B: Missing MRI &amp; Lab Report
+              Demo B: Missing MRI &amp; Lab Report
             </button>
             <button
               type="button"
@@ -504,7 +507,7 @@ export function AnalyzePage() {
               disabled={loadingPreset || submitting}
               onClick={() => void handleLoadPreset("screening_multimodal")}
             >
-              Sample C: Screening Exam (Mammo + US + FNA)
+              Demo C: Screening Exam (Mammo + US + FNA)
             </button>
           </div>
 
@@ -513,14 +516,14 @@ export function AnalyzePage() {
               style={{
                 marginTop: "0.85rem",
                 padding: "0.65rem 0.8rem",
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
+                background: "#fffbeb",
+                border: "1px solid #fde68a",
                 borderRadius: "10px",
                 fontSize: "0.79rem",
               }}
             >
-              <div><strong>Patient Record:</strong> {presetInfo.patientId}</div>
-              <div><strong>Ground Truth:</strong> {presetInfo.groundTruth}</div>
+              <div><strong>DEMO PRESET:</strong> {presetInfo.patientId}</div>
+              <div><strong>Benchmark Label:</strong> {presetInfo.groundTruth}</div>
             </div>
           )}
 

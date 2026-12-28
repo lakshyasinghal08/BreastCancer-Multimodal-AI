@@ -289,6 +289,7 @@ export interface PredictFormPayload {
   taskType: TaskType;
   caseId?: string;
   patientIdentifier?: string;
+  demoMode?: boolean;
   imageFiles: Partial<Record<"mammography" | "ultrasound" | "histopathology" | "mri", File | null>>;
   clinicalText?: string;
   ehrText?: string;
@@ -303,6 +304,9 @@ export function runPrediction(payload: PredictFormPayload): Promise<PredictRespo
   }
   if (payload.patientIdentifier?.trim()) {
     form.append("patient_identifier", payload.patientIdentifier.trim());
+  }
+  if (payload.demoMode) {
+    form.append("demo_mode", "true");
   }
 
   const fileKeys: Array<"mammography" | "ultrasound" | "histopathology" | "mri"> = [
