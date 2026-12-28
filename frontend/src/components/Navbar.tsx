@@ -27,13 +27,14 @@ export function Navbar({
       ]
     : [
         { to: "/", label: "Platform", end: true },
+        { to: "/analyze?mode=sample", label: "Try Sample Data" },
         { to: "/research", label: "Research" },
         { to: "/architecture", label: "Architecture" },
       ];
 
   const handleGoPrimary = () => {
     setMobileOpen(false);
-    navigate(isAuthenticated ? "/analyze" : "/login");
+    navigate(isAuthenticated ? "/analyze" : "/analyze?mode=sample");
   };
 
   const handleSignOut = async () => {

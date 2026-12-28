@@ -5,24 +5,40 @@ import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import { MissingModalityPanel } from "../components/MissingModalityPanel";
 import { useToast } from "../hooks/useToast";
-import { downloadReportPdf, getReportDetail, updateCase } from "../services/api";
-import type { DiagnosticReportDetail, PredictResponse } from "../types";
+import { downloadDemoReportPdf, downloadReportPdf, getReportDetail, updateCase } from "../services/api";
+import type { DemoSessionState, DiagnosticReportDetail, PredictResponse } from "../types";
+import { loadDemoSession } from "../utils/demoSession";
 import { formatModalityLabel } from "../utils/validators";
 
 export function ResultPage() {
   const { reportId } = useParams<{ reportId: string }>();
   const { showToast } = useToast();
   const location = useLocation();
-  const liveState = (location.state as { liveResult?: PredictResponse; patientIdentifier?: string } | null) ?? null;
+  const isDemoRoute = location.pathname === "/results/demo" || reportId === "demo";
 
+  const liveState =
+    (location.state as {
+      liveResult?: PredictResponse;
+      patientIdentifier?: string;
+      demoSession?: DemoSessionState;
+    } | null) ?? null;
+
+  const [demoSession, setDemoSession] = useState<DemoSessionState | null>(
+    () => liveState?.demoSession ?? (isDemoRoute ? loadDemoSession() : null)
+  );
   const [report, setReport] = useState<DiagnosticReportDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isDemoRoute);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showTechnical, setShowTechnical] = useState(false);
   const [markingReviewed, setMarkingReviewed] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const loadReport = useCallback(async () => {
+    if (isDemoRoute) {
+      setDemoSession(liveState?.demoSession ?? loadDemoSession());
+      setLoading(false);
+      return;
+    }
     if (!reportId) return;
     setLoading(true);
     setErrorMsg(null);
@@ -34,7 +50,7 @@ export function ResultPage() {
     } finally {
       setLoading(false);
     }
-  }, [reportId]);
+  }, [isDemoRoute, liveState?.demoSession, reportId]);
 
   useEffect(() => {
     void loadReport();
@@ -55,12 +71,22 @@ export function ResultPage() {
   };
 
   const handleDownloadPdf = async () => {
-    if (!reportId) return;
     setDownloadingPdf(true);
     setErrorMsg(null);
     try {
-      await downloadReportPdf(reportId);
-      showToast("Clinical PDF report downloaded.", "success");
+      if (isDemoRoute && demoSession) {
+        await downloadDemoReportPdf({
+          demoCaseId: demoSession.demoCase.demo_case_id,
+          demoPatientId: demoSession.demoCase.patient.demo_patient_id,
+          demoCaseTitle: demoSession.demoCase.title,
+          taskType: demoSession.demoCase.task_type,
+          result: demoSession.result,
+        });
+        showToast("Demo PDF report downloaded (marked Synthetic Demo Data).", "success");
+      } else if (reportId) {
+        await downloadReportPdf(reportId);
+        showToast("Clinical PDF report downloaded.", "success");
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF report.");
     } finally {
@@ -68,15 +94,34 @@ export function ResultPage() {
     }
   };
 
-  if (loading && !liveState?.liveResult) {
+  if (isDemoRoute && !demoSession) {
+    return (
+      <div className="saas-card" style={{ padding: "2.5rem 2rem", textAlign: "center" }}>
+        <span className="hero-pill" style={{ marginBottom: "0.7rem" }}>
+          Synthetic Demo Data - Not For Clinical Use
+        </span>
+        <h1 style={{ margin: "0 0 0.5rem 0", fontSize: "1.45rem", fontWeight: 800 }}>
+          No Active Demo Result Yet
+        </h1>
+        <p className="card-sub" style={{ maxWidth: "520px", margin: "0 auto 1.2rem auto" }}>
+          Select a synthetic demo patient case and run the live AI pipeline to inspect Demo Prediction, Confidence, Missing Modalities, Explainability, and PDF download.
+        </p>
+        <Link to="/analyze?mode=sample" className="btn btn-navy">
+          Open Use Sample Data →
+        </Link>
+      </div>
+    );
+  }
+
+  if (loading && !liveState?.liveResult && !isDemoRoute) {
     return <PageSkeleton cards={3} />;
   }
 
-  if (errorMsg && !liveState?.liveResult) {
+  if (errorMsg && !liveState?.liveResult && !isDemoRoute) {
     return <RetryableError message={errorMsg} onRetry={() => void loadReport()} />;
   }
 
-  const live = liveState?.liveResult;
+  const live = isDemoRoute ? demoSession?.result : liveState?.liveResult;
   const summary = report?.result_summary ?? null;
 
   const prediction = live?.predicted_class ?? report?.prediction ?? "—";
@@ -96,16 +141,39 @@ export function ResultPage() {
   const missingModalities = report?.missing_modalities ?? live?.missing_modalities ?? breakdown.filter((m) => !m.present).map((m) => m.modality_key);
   const tabularAttribs = live?.tabular_attributions ?? summary?.tabular_attributions ?? [];
   const gradcams = live?.gradcam_overlays ?? [];
-  const patientLabel = report?.patient_identifier ?? liveState?.patientIdentifier ?? "Patient Record";
+  const patientLabel = isDemoRoute
+    ? `${demoSession?.demoCase.patient.demo_patient_id} — ${demoSession?.demoCase.patient.display_name}`
+    : report?.patient_identifier ?? liveState?.patientIdentifier ?? "Patient Record";
   const caseId = report?.case_id ?? live?.case_id ?? "";
+  const explainLink = isDemoRoute ? "/explainability/demo" : `/explainability/${encodeURIComponent(reportId ?? "")}`;
 
   return (
     <div>
+      {isDemoRoute && (
+        <div
+          role="status"
+          style={{
+            marginBottom: "1rem",
+            padding: "0.85rem 1.05rem",
+            background: "#fffbeb",
+            border: "1px solid #fcd34d",
+            borderRadius: "12px",
+            color: "#92400e",
+            fontSize: "0.86rem",
+          }}
+        >
+          <strong>Synthetic Demo Data - Not For Clinical Use:</strong> This evaluation result ran live on the MammoSense PyTorch pipeline for{" "}
+          <strong>{demoSession?.demoCase.patient.demo_patient_id}</strong> ({demoSession?.demoCase.ground_truth_label}) and was <strong>not</strong> written to clinical databases.
+        </div>
+      )}
+
       <div className="workspace-header">
         <div>
           <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap", marginBottom: "0.35rem" }}>
-            <span className="hero-pill">Clinical Decision Support Report</span>
-            {report?.case_status && (
+            <span className="hero-pill">
+              {isDemoRoute ? "Demo Evaluation Result — Not For Clinical Use" : "Clinical Decision Support Report"}
+            </span>
+            {report?.case_status && !isDemoRoute && (
               <span className={`status-badge ${report.case_status === "reviewed" || report.case_status === "analyzed" ? "is-done" : "is-created"}`}>
                 Case: {report.case_status}
               </span>
@@ -115,30 +183,37 @@ export function ResultPage() {
             {patientLabel} — {prediction}
           </h1>
           <p className="card-sub" style={{ marginTop: "0.25rem", marginBottom: 0 }}>
-            Report ID: <code>{reportId?.slice(0, 12)}</code> &bull; Model: <strong>{modelVersion}</strong>
-            {report?.created_at && ` • Generated ${new Date(report.created_at).toLocaleString()}`}
+            {isDemoRoute ? (
+              <>
+                Demo Case: <code>{demoSession?.demoCase.demo_case_id}</code> &bull; Model: <strong>{modelVersion}</strong>
+                {demoSession?.generatedAt && ` • Evaluated ${new Date(demoSession.generatedAt).toLocaleString()}`}
+              </>
+            ) : (
+              <>
+                Report ID: <code>{reportId?.slice(0, 12)}</code> &bull; Model: <strong>{modelVersion}</strong>
+                {report?.created_at && ` • Generated ${new Date(report.created_at).toLocaleString()}`}
+              </>
+            )}
           </p>
         </div>
 
         <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap" }}>
-          {reportId && (
-            <Link
-              to={`/explainability/${encodeURIComponent(reportId)}`}
-              state={live ? { liveResult: live } : undefined}
-              className="btn-primary-nav"
-            >
-              Explainability View →
-            </Link>
-          )}
+          <Link
+            to={explainLink}
+            state={isDemoRoute && demoSession ? { demoSession } : live ? { liveResult: live } : undefined}
+            className="btn-primary-nav"
+          >
+            Explainability View →
+          </Link>
           <button
             type="button"
             className="btn"
             disabled={downloadingPdf}
             onClick={() => void handleDownloadPdf()}
           >
-            {downloadingPdf ? "Generating PDF..." : "Download PDF"}
+            {downloadingPdf ? "Generating PDF..." : isDemoRoute ? "Download Demo PDF" : "Download PDF"}
           </button>
-          {report && report.case_status !== "reviewed" && (
+          {!isDemoRoute && report && report.case_status !== "reviewed" && (
             <button
               type="button"
               className="btn"
@@ -148,14 +223,22 @@ export function ResultPage() {
               {markingReviewed ? "Updating..." : "Mark Reviewed"}
             </button>
           )}
-          {caseId && (
-            <Link to={`/analyze?caseId=${encodeURIComponent(caseId)}`} className="btn">
-              Re-Run / Add Modalities
+          {isDemoRoute ? (
+            <Link to="/analyze?mode=sample" className="btn">
+              Try Another Demo Case
             </Link>
+          ) : (
+            <>
+              {caseId && (
+                <Link to={`/analyze?caseId=${encodeURIComponent(caseId)}`} className="btn">
+                  Re-Run / Add Modalities
+                </Link>
+              )}
+              <Link to="/reports" className="btn">
+                All Reports
+              </Link>
+            </>
           )}
-          <Link to="/reports" className="btn">
-            All Reports
-          </Link>
         </div>
       </div>
 
@@ -167,7 +250,7 @@ export function ResultPage() {
           <div className="hero-top-row">
             <div>
               <div style={{ fontSize: "0.78rem", color: "#64748b", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.04em" }}>
-                Calibrated Prediction &amp; Risk Level
+                {isDemoRoute ? "Demo Prediction & Demo Confidence" : "Calibrated Prediction & Risk Level"}
               </div>
               <div className="hero-prob">{(confidence * 100).toFixed(1)}%</div>
               <div style={{ fontSize: "1.02rem", fontWeight: 700, marginTop: "0.2rem" }}>{prediction}</div>
@@ -183,12 +266,12 @@ export function ResultPage() {
 
           <div className="kpi-strip">
             <div className="kpi-cell">
-              <div className="kpi-label">Uncertainty (MC Std)</div>
+              <div className="kpi-label">{isDemoRoute ? "Demo Confidence & Uncertainty" : "Uncertainty (MC Std)"}</div>
               <div className="kpi-val tabular-nums">{uncertainty.toFixed(4)}</div>
               <div style={{ fontSize: "0.76rem", color: "#64748b" }}>{Math.round(agreementPct)}% agreement across checks</div>
             </div>
             <div className="kpi-cell">
-              <div className="kpi-label">Available Modalities</div>
+              <div className="kpi-label">Available / Missing Modalities</div>
               <div className="kpi-val tabular-nums">{availableModalities.length} / 7</div>
               <div style={{ fontSize: "0.76rem", color: "#64748b" }}>{availableModalities.map(formatModalityLabel).join(", ")}</div>
             </div>
@@ -237,15 +320,13 @@ export function ResultPage() {
       <div className="saas-card" style={{ marginBottom: "1.2rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.6rem", marginBottom: "0.65rem" }}>
           <h2 className="card-h" style={{ margin: 0 }}>Explainable Evidence Summary (Grad-CAM &amp; SHAP)</h2>
-          {reportId && (
-            <Link
-              to={`/explainability/${encodeURIComponent(reportId)}`}
-              state={live ? { liveResult: live } : undefined}
-              className="btn btn-xs"
-            >
-              Open Full Explainability View →
-            </Link>
-          )}
+          <Link
+            to={explainLink}
+            state={isDemoRoute && demoSession ? { demoSession } : live ? { liveResult: live } : undefined}
+            className="btn btn-xs"
+          >
+            Open Full Explainability View →
+          </Link>
         </div>
 
         {gradcams.length > 0 ? (
@@ -341,8 +422,9 @@ export function ResultPage() {
             <pre className="tech-pre">
               {JSON.stringify(
                 {
-                  report_id: report?.id ?? live?.report_id,
-                  case_id: caseId,
+                  mode: isDemoRoute ? "synthetic_demo_evaluation" : "persisted_clinical_report",
+                  report_id: isDemoRoute ? `DEMO-${demoSession?.demoCase.demo_case_id}` : (report?.id ?? live?.report_id),
+                  case_id: caseId || demoSession?.demoCase.demo_case_id,
                   model_version: modelVersion,
                   raw_logits: live?.raw_logits ?? summary?.raw_logits,
                   raw_probability: live?.raw_probability ?? summary?.raw_probability,
@@ -363,7 +445,6 @@ export function ResultPage() {
         )}
       </div>
 
-      {/* 6. Clinical Safety Layer */}
       <ClinicalSafetyBanner compact />
     </div>
   );

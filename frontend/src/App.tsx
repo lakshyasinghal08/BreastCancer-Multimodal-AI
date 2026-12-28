@@ -64,12 +64,10 @@ export function App() {
                   />
                   <Route
                     path="/analyze"
-                    element={
-                      <ProtectedRoute>
-                        <AnalyzePage />
-                      </ProtectedRoute>
-                    }
+                    element={<AnalyzePage />}
                   />
+                  <Route path="/results/demo" element={<ResultPage />} />
+                  <Route path="/explainability/demo" element={<ExplainabilityPage />} />
                   <Route
                     path="/reports"
                     element={

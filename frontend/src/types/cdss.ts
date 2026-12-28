@@ -382,3 +382,55 @@ export interface CaseDetailResponse {
   created_at: string;
   reports: DiagnosticReportSummary[];
 }
+
+export interface DemoPatientSummary {
+  demo_patient_id: string;
+  display_name: string;
+  age_years: number;
+  clinical_profile: string;
+  synthetic_note: string;
+  safety_label: string;
+}
+
+export interface DemoCaseListItem {
+  demo_case_id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  task_type: TaskType;
+  patient: DemoPatientSummary;
+  available_modalities: string[];
+  missing_modalities: string[];
+  expected_highlights: string;
+  safety_label: string;
+}
+
+export interface DemoCasesListResponse {
+  safety_banner: string;
+  total_cases: number;
+  cases: DemoCaseListItem[];
+}
+
+export interface DemoCasePayloadResponse {
+  demo_case_id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  task_type: TaskType;
+  ground_truth_label: string;
+  patient: DemoPatientSummary;
+  available_modalities: string[];
+  missing_modalities: string[];
+  images: PresetFileDescriptor[];
+  clinical_data: Record<string, number> | null;
+  ehr_data: Record<string, string | number | null> | null;
+  rna_cnv_data: Record<string, number> | null;
+  safety_label: string;
+  is_synthetic_demo: boolean;
+}
+
+export interface DemoSessionState {
+  demoCase: DemoCasePayloadResponse;
+  result: PredictResponse;
+  generatedAt: string;
+}

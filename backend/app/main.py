@@ -56,16 +56,15 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    cors_kwargs = {
-        "allow_origins": list(settings.cors_origins),
-        "allow_credentials": True,
-        "allow_methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        "allow_headers": ["*"],
-        "expose_headers": ["X-Request-ID", "Content-Disposition"],
-    }
-    if settings.cors_origin_regex:
-        cors_kwargs["allow_origin_regex"] = settings.cors_origin_regex
-    application.add_middleware(CORSMiddleware, **cors_kwargs)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_origin_regex=settings.cors_origin_regex,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["X-Request-ID", "Content-Disposition"],
+    )
 
     @application.middleware("http")
     async def request_context_middleware(request: Request, call_next):

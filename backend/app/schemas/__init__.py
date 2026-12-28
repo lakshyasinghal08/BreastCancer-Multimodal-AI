@@ -2,6 +2,11 @@
 
 from .cdss import (
     BenchmarksResponse,
+    DemoCaseListItem,
+    DemoCasePayloadResponse,
+    DemoCasesListResponse,
+    DemoPatientSummary,
+    DemoPdfExportRequest,
     ErrorResponse,
     FeatureAttribution,
     GradCAMOverlay,
@@ -49,6 +54,11 @@ __all__ = [
     "PredictResponse",
     "PresetFileDescriptor",
     "PresetCaseResponse",
+    "DemoPatientSummary",
+    "DemoCaseListItem",
+    "DemoCasesListResponse",
+    "DemoCasePayloadResponse",
+    "DemoPdfExportRequest",
     "ErrorResponse",
     "RegisterRequest",
     "LoginRequest",

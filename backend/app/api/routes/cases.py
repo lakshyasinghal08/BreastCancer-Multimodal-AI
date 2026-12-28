@@ -273,7 +273,8 @@ def update_case(
         available_modalities=next_mods,
         notes=payload.notes,
     )
-    assert updated is not None
+    if updated is None:
+        raise ResourceNotFoundError(f"Clinical case {case_id!r} not found.", error_code="CASE_NOT_FOUND")
     case = updated["case"]
     reports = ReportRepository.list_for_case(db, case.id)
     return CaseDetailResponse(

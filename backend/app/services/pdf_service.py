@@ -12,6 +12,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.transforms import Bbox
 
 from ..database.models import DiagnosticReport
 
@@ -30,11 +31,24 @@ def _wrap(text: str, width: int = 92) -> str:
     return "\n".join(textwrap.wrap(text.strip(), width=width)) if text else "—"
 
 
-def _draw_header_footer(fig: plt.Figure, *, patient_identifier: str, report: DiagnosticReport, page_num: int, total_pages: int) -> None:
-    ax_top = fig.add_axes((0.05, 0.90, 0.90, 0.075))
+def _draw_header_footer(
+    fig: plt.Figure,
+    *,
+    patient_identifier: str,
+    report: DiagnosticReport,
+    page_num: int,
+    total_pages: int,
+    is_demo: bool = False,
+) -> None:
+    ax_top = fig.add_axes((0.05, 0.905, 0.90, 0.072))
     ax_top.axis("off")
     ax_top.add_patch(plt.Rectangle((0, 0), 1, 1, facecolor="#0f172a", edgecolor="none"))
-    ax_top.text(0.025, 0.65, "MammoSense — Clinical Decision Support Report", color="#ffffff", fontsize=13.5, fontweight="bold", va="center")
+    title_txt = (
+        "MammoSense — Synthetic Demo Evaluation Report"
+        if is_demo
+        else "MammoSense — Clinical Decision Support Report"
+    )
+    ax_top.text(0.025, 0.65, title_txt, color="#ffffff", fontsize=13.5, fontweight="bold", va="center")
     ax_top.text(
         0.025,
         0.26,
@@ -44,10 +58,30 @@ def _draw_header_footer(fig: plt.Figure, *, patient_identifier: str, report: Dia
         va="center",
     )
 
+    if is_demo:
+        ax_demo = fig.add_axes((0.05, 0.882, 0.90, 0.020))
+        ax_demo.axis("off")
+        ax_demo.add_patch(plt.Rectangle((0, 0), 1, 1, facecolor="#fef3c7", edgecolor="#f59e0b", linewidth=0.8))
+        ax_demo.text(
+            0.50,
+            0.50,
+            "SYNTHETIC DEMO DATA — NOT FOR CLINICAL USE (PUBLIC SHOWCASE EVALUATION REPORT)",
+            color="#92400e",
+            fontsize=8.2,
+            fontweight="bold",
+            ha="center",
+            va="center",
+        )
+
     ax_foot = fig.add_axes((0.05, 0.015, 0.90, 0.03))
     ax_foot.axis("off")
     ax_foot.plot([0, 1], [0.85, 0.85], color="#e2e8f0", linewidth=0.8)
-    ax_foot.text(0.0, 0.35, "MammoSense CDSS · Missing-Modality-Resilient Breast Cancer AI · Privacy-Safe Audit Summary", fontsize=7.2, color="#64748b", va="center")
+    foot_left = (
+        "MammoSense CDSS · Synthetic Demo Data - Not For Clinical Use · Excluded from Real Patient Records"
+        if is_demo
+        else "MammoSense CDSS · Missing-Modality-Resilient Breast Cancer AI · Privacy-Safe Audit Summary"
+    )
+    ax_foot.text(0.0, 0.35, foot_left, fontsize=7.2, color="#64748b", va="center")
     ax_foot.text(1.0, 0.35, f"Page {page_num} of {total_pages}", fontsize=7.4, fontweight="bold", color="#334155", ha="right", va="center")
 
 
@@ -57,6 +91,7 @@ def generate_clinical_report_pdf(
     patient_identifier: str,
     task_type: str,
     case_status: str,
+    is_demo: bool = False,
 ) -> bytes:
     """Render a publication-grade 2-page A4 clinical PDF report in memory (never embeds raw scans)."""
     summary: Dict[str, Any] = report.result_summary or {}
@@ -82,7 +117,7 @@ def generate_clinical_report_pdf(
         # ======================= PAGE 1: EXECUTIVE SUMMARY & MISSING MODALITY =======================
         fig1 = plt.figure(figsize=(8.27, 11.69), dpi=150)
         fig1.patch.set_facecolor("#ffffff")
-        _draw_header_footer(fig1, patient_identifier=patient_identifier, report=report, page_num=1, total_pages=2)
+        _draw_header_footer(fig1, patient_identifier=patient_identifier, report=report, page_num=1, total_pages=2, is_demo=is_demo)
 
         # Case & Outcome KPI Table Grid
         ax_meta = fig1.add_axes((0.05, 0.72, 0.90, 0.16))
@@ -94,7 +129,7 @@ def generate_clinical_report_pdf(
             ["Predicted Outcome", report.prediction, "Risk Category", risk_band],
             ["Clinical Triage Tier", report.triage_tier, "Inference Latency", f"{report.latency_ms:.1f} ms"],
         ]
-        tbl1 = ax_meta.table(cellText=meta_rows, cellLoc="left", loc="lower center", bbox=(0.0, 0.0, 1.0, 0.76))
+        tbl1 = ax_meta.table(cellText=meta_rows, cellLoc="left", loc="lower center", bbox=Bbox.from_bounds(0.0, 0.0, 1.0, 0.76))
         tbl1.auto_set_font_size(False)
         tbl1.set_fontsize(7.8)
         for (r, c), cell in tbl1.get_celld().items():
@@ -120,7 +155,7 @@ def generate_clinical_report_pdf(
                 generated_utc,
             ],
         ]
-        tbl2 = ax_conf.table(cellText=conf_rows, cellLoc="left", loc="center", bbox=(0.0, 0.36, 1.0, 0.44))
+        tbl2 = ax_conf.table(cellText=conf_rows, cellLoc="left", loc="center", bbox=Bbox.from_bounds(0.0, 0.36, 1.0, 0.44))
         tbl2.auto_set_font_size(False)
         tbl2.set_fontsize(7.8)
         for (_, c), cell in tbl2.get_celld().items():
@@ -168,7 +203,7 @@ def generate_clinical_report_pdf(
         # ======================= PAGE 2: EXPLAINABILITY, GOVERNANCE & DISCLAIMERS =======================
         fig2 = plt.figure(figsize=(8.27, 11.69), dpi=150)
         fig2.patch.set_facecolor("#ffffff")
-        _draw_header_footer(fig2, patient_identifier=patient_identifier, report=report, page_num=2, total_pages=2)
+        _draw_header_footer(fig2, patient_identifier=patient_identifier, report=report, page_num=2, total_pages=2, is_demo=is_demo)
 
         ax_xai_hdr = fig2.add_axes((0.05, 0.78, 0.90, 0.095))
         ax_xai_hdr.axis("off")
@@ -209,7 +244,7 @@ def generate_clinical_report_pdf(
                 colLabels=["Modality", "Feature", "Observed Value", "SHAP Shift", "Clinical Direction"],
                 cellLoc="left",
                 loc="upper center",
-                bbox=(0.0, 0.04, 1.0, 0.85),
+                bbox=Bbox.from_bounds(0.0, 0.04, 1.0, 0.85),
             )
             tbl3.auto_set_font_size(False)
             tbl3.set_fontsize(7.4)

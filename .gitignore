@@ -1,10 +1,9 @@
 # ==============================================================================
-# Comprehensive .gitignore for Multimodal Breast Cancer AI Research Project
-# PyTorch 2.1.2 | Python 3.10.13 | Medical Deep Learning (7 Modalities)
+# MammoSense — Production & Cloud Deployment .gitignore
+# Target Platforms: GitHub + Render (FastAPI PyTorch CPU) + Vercel (React + Vite)
 # ==============================================================================
 
-# --- Clinical Datasets & Large Manifests (Exceeded GitHub limits & HIPAA Protected) ---
-# Original datasets MUST remain intact locally but excluded from version control
+# --- 1. Clinical Datasets & HIPAA / Oversized Raw Data (Never Push to Git) ---
 datasets/
 data/
 raw_data/
@@ -29,7 +28,7 @@ splits/*.csv
 *.h5
 *.hdf5
 
-# --- Large Model Checkpoints & Serialized Weights (> 50 MB) ---
+# --- 2. Large Model Checkpoints (> 50 MB) & Unneeded Training States ---
 *.pt
 *.pth
 *.ckpt
@@ -65,10 +64,29 @@ outputs/models/scheduler_state.pt
 !outputs/final_experiments/unimodal/mri/best_model.pt
 !outputs/final_experiments/unimodal/clinical_wbcd/best_model.pt
 !outputs/final_experiments/unimodal/ehr_brca/best_model.pt
+
+# Whitelist compact cloud runtime scalers, SHAP backgrounds & demo presets (~4.9 MB)
 !backend/artifacts/
 !backend/artifacts/**
 
-# --- Python & Bytecode Cache ---
+# --- 3. Secrets, Environment Files & Local Runtime Databases ---
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# --- 4. Python Bytecode, Environments & Linter Caches ---
 __pycache__/
 *.py[cod]
 *$py.class
@@ -91,32 +109,35 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
-
-# --- Jupyter Notebook & Interactive Checkpoints ---
-.ipynb_checkpoints/
-*-checkpoint.ipynb
-.virtual_documents/
-
-# --- Virtual Environments & Package Managers ---
 venv/
 .venv/
-
-# --- Local SaaS Runtime Database & Env Overrides ---
-*.db
-*.db-shm
-*.db-wal
-*.sqlite
-*.sqlite3
-backend/data/
-backend/.env
-frontend/.env.local
 env/
 ENV/
 env.bak/
 venv.bak/
 conda-env/
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
 
-# --- IDEs, Editors & Tooling Settings ---
+# --- 5. Frontend Dependencies, Build Outputs & Cloud Deploy Metadata ---
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.tsbuildinfo
+frontend/tsconfig.tsbuildinfo
+.vercel/
+frontend/.vercel/
+.render/
+
+# --- 6. Jupyter Notebooks & IDE / OS Artifacts ---
+.ipynb_checkpoints/
+*-checkpoint.ipynb
+.virtual_documents/
 .vscode/
 .idea/
 *.sublime-project
@@ -125,8 +146,6 @@ conda-env/
 *.swo
 *~
 .directory
-
-# --- Operating System Generated Artifacts ---
 .DS_Store
 .DS_Store?
 ._*
@@ -136,7 +155,7 @@ ehthumbs.db
 Thumbs.db
 [Dd]esktop.ini
 
-# --- Logging, Experiment Tracking & Profiling ---
+# --- 7. Logs, Experiments Telemetry & Temporary Folders ---
 logs/
 *.log
 runs/
@@ -144,11 +163,7 @@ wandb/
 tensorboard/
 *.tfevents.*
 lightning_logs/
-.coverage
-htmlcov/
-.pytest_cache/
-
-# --- Cache, Temporary Directories & Legacy Archive ---
+mlruns/
 cache/
 .cache/
 scratch/
@@ -159,8 +174,3 @@ tmp/
 temp/
 *.tmp
 *.bak
-
-# --- Frontend Node Dependencies & Build Outputs ---
-node_modules/
-frontend/dist/
-

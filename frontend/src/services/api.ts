@@ -7,6 +7,8 @@ import type {
   CaseSummaryResponse,
   CreateCasePayload,
   CreatePatientPayload,
+  DemoCasePayloadResponse,
+  DemoCasesListResponse,
   DiagnosticReportDetail,
   DiagnosticReportSummary,
   ExplainabilitySummaryResponse,
@@ -278,6 +280,57 @@ export async function downloadReportPdf(reportId: string): Promise<void> {
   const link = document.createElement("a");
   link.href = url;
   link.download = `MammoSense_Report_${reportId.slice(0, 10)}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+// ---------------- Public Demo Showcase Endpoints ----------------
+export function fetchDemoCases(): Promise<DemoCasesListResponse> {
+  return requestJson<DemoCasesListResponse>("/demo/cases");
+}
+
+export function fetchDemoCase(demoCaseId: string): Promise<DemoCasePayloadResponse> {
+  return requestJson<DemoCasePayloadResponse>(`/demo/cases/${encodeURIComponent(demoCaseId)}`);
+}
+
+export async function downloadDemoReportPdf(params: {
+  demoCaseId: string;
+  demoPatientId: string;
+  demoCaseTitle: string;
+  taskType: TaskType | string;
+  result: PredictResponse;
+}): Promise<void> {
+  const sanitizedResult: PredictResponse = {
+    ...params.result,
+    gradcam_overlays: params.result.gradcam_overlays.map((g) => ({
+      ...g,
+      gradcam_overlay_base64: "",
+      gradcam_pp_overlay_base64: "",
+      original_image_base64: "",
+    })),
+  };
+
+  const resp = await fetch(`${ENV_CONFIG.apiBaseUrl}/demo/report/pdf`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      demo_case_id: params.demoCaseId,
+      demo_patient_id: params.demoPatientId,
+      demo_case_title: params.demoCaseTitle,
+      task_type: params.taskType,
+      result: sanitizedResult,
+    }),
+  });
+  if (!resp.ok) {
+    throw new MammoSenseApiError(`Failed to export Demo PDF (HTTP ${resp.status}).`, resp.status, "PDF_EXPORT_ERROR");
+  }
+  const blob = await resp.blob();
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `MammoSense_Demo_Report_${params.demoPatientId}.pdf`;
   document.body.appendChild(link);
   link.click();
   link.remove();

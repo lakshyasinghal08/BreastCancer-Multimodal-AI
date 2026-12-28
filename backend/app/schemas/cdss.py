@@ -164,3 +164,57 @@ class PresetCaseResponse(BaseModel):
     clinical_data: Optional[Dict[str, float]] = None
     ehr_data: Optional[Dict[str, Any]] = None
     rna_cnv_data: Optional[Dict[str, float]] = None
+
+
+class DemoPatientSummary(BaseModel):
+    demo_patient_id: str
+    display_name: str
+    age_years: int
+    clinical_profile: str
+    synthetic_note: str
+    safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
+
+
+class DemoCaseListItem(BaseModel):
+    demo_case_id: str
+    title: str
+    subtitle: str
+    description: str
+    task_type: str
+    patient: DemoPatientSummary
+    available_modalities: List[str] = Field(default_factory=list)
+    missing_modalities: List[str] = Field(default_factory=list)
+    expected_highlights: str
+    safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
+
+
+class DemoCasesListResponse(BaseModel):
+    safety_banner: str = "Synthetic Demo Data - Not For Clinical Use"
+    total_cases: int
+    cases: List[DemoCaseListItem]
+
+
+class DemoCasePayloadResponse(BaseModel):
+    demo_case_id: str
+    title: str
+    subtitle: str
+    description: str
+    task_type: str
+    ground_truth_label: str
+    patient: DemoPatientSummary
+    available_modalities: List[str] = Field(default_factory=list)
+    missing_modalities: List[str] = Field(default_factory=list)
+    images: List[PresetFileDescriptor] = Field(default_factory=list)
+    clinical_data: Optional[Dict[str, float]] = None
+    ehr_data: Optional[Dict[str, Any]] = None
+    rna_cnv_data: Optional[Dict[str, float]] = None
+    safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
+    is_synthetic_demo: bool = True
+
+
+class DemoPdfExportRequest(BaseModel):
+    demo_case_id: str = Field(..., min_length=1, max_length=64)
+    demo_patient_id: str = Field(..., min_length=1, max_length=64)
+    demo_case_title: str = Field(..., min_length=1, max_length=200)
+    task_type: str = Field(..., min_length=1, max_length=32)
+    result: PredictResponse

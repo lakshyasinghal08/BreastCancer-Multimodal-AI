@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from .auth import router as auth_router
 from .cases import router as cases_router
+from .demo import router as demo_router
 from .inference import router as inference_router
 from .patients import router as patients_router
 from .presets import router as presets_router
@@ -17,4 +18,5 @@ api_router.include_router(patients_router)
 api_router.include_router(cases_router)
 api_router.include_router(registry_router)
 api_router.include_router(presets_router)
+api_router.include_router(demo_router)
 api_router.include_router(inference_router)

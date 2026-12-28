@@ -169,8 +169,11 @@ export function HomePage() {
               MammoSense turns whichever radiology scans, pathology slides, or lab records a patient arrives with into calibrated triage and visual clinical evidence—safely ignoring missing exams.
             </p>
             <div style={{ display: "flex", gap: "0.85rem", flexWrap: "wrap", marginTop: "1.6rem" }}>
-              <Link to="/analyze" className="btn btn-navy btn-lg">
-                Try Live Analysis
+              <Link to="/analyze?mode=sample" className="btn btn-navy btn-lg">
+                Use Sample Data (Live Demo)
+              </Link>
+              <Link to="/analyze?mode=upload" className="btn btn-lg">
+                Upload Your Own Data
               </Link>
               <Link to="/research" className="btn btn-lg">
                 Explore Research
