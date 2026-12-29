@@ -3,22 +3,19 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 from PIL import Image
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
 from src.data.splits import verify_zero_patient_leakage
 from src.utils.config import load_config
 from src.utils.export import save_json, save_table
 from src.utils.logging import setup_logging_from_config
-from src.utils.paths import ensure_dir, resolve_project_path
+from src.utils.paths import ensure_dir, get_project_root, resolve_project_path
+
+ROOT_DIR = get_project_root()
 
 
 MODALITIES_7: Tuple[str, ...] = (

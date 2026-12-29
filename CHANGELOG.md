@@ -1,36 +1,25 @@
 # Changelog
 
-All notable changes and milestones across the development and release of the **Multimodal Breast Cancer AI Framework** are documented here.
+All notable verified milestones for **MammoSense** (Missing-Modality-Resilient, Lightweight & Explainable Multimodal Breast Cancer CDSS) are documented here. Every quantitative benchmark below originates directly from locked local cohorts (`datasets/`) and frozen artifacts (`outputs/final_experiments/`).
 
-## [1.0.0] - 2026-11-13 - Final Project Release & Archival
+---
+
+## [1.1.0] - 2026-12-30 - Cloud Deployment Hardening, SaaS Security & Repository Release
+
 ### Added
-- **Phase 6 Part 6.6**: Final Project Certification, master notebook synchronization (557 cells, 0 syntax errors), complete project audit, and formal Project Completion Certificate.
-- **Phase 6 Part 6.5**: Comprehensive reproducibility archive, offline institutional deployment package, and 5-year preservation strategy.
-- **Phase 6 Part 6.4**: Complete journal submission package tailored for IEEE TMI, MedIA, CMPB, CBM, AIIM, and Nature Medicine.
-- **Phase 6 Part 6.3**: Publication graphics suite (600 DPI PNG raster, SVG/PDF/EPS vector, and 16:9 presentation slide decks).
-- **Phase 6 Part 6.2**: Comprehensive Supplementary Material package (Appendices S1–S8) with extended proofs and ablation registries.
-- **Phase 6 Part 6.1**: Primary research manuscript (12,500 words, STARD-AI/TRIPOD-AI compliant) in DOCX, LaTeX, and Markdown.
+- **Authentication Security:** Unique `jti` claims in HS256 JWTs backed by persistent `revoked_tokens` SQLite table so `POST /auth/logout` revokes active sessions server-side (`401 TOKEN_REVOKED`).
+- **API Protection & Performance:** Thread-safe sliding-window rate limiter (`MAMMOSENSE_RATE_LIMIT_PER_MIN`, `429 RATE_LIMIT_EXCEEDED`), `GZipMiddleware` response compression, HTTPS `Strict-Transport-Security`, and `INFO`-level `X-Request-ID` HTTP logging.
+- **Enterprise Demo Showcase:** Public 7-patient Sample Dataset Library (`DemoService`, `Patient A`–`Patient G`, tagged `Synthetic Demo Data - Not For Clinical Use`) and watermarked 2-page PDF evaluation export (`POST /demo/report/pdf`).
+- **Production Monitoring & Cloud Portability:** `GET /system/status` telemetry endpoint, `/system-status` UI monitor, `/results` and `/explainability` route aliases, React vendor chunk splitting (`vite.config.ts`), non-PHI runtime scalers in `backend/artifacts/`, and complete `render.yaml` / `Dockerfile` / `frontend/vercel.json` cloud deployment blueprints.
+- **GitHub Maintenance & Release Packaging:** Excluded unpushed `4.6 GB` `outputs/cache/` blobs and `.tsbuildinfo` from version control via `.gitignore`, added GitHub issue/PR templates, and verified `CHANGELOG.md` / `README.md` alignment.
 
-## [0.5.0] - 2026-11-07 - Scientific Evaluation & Explainable AI
+---
+
+## [1.0.0] - 2026-12-26 - Verified 7-Modality Research Pipeline & Clinical SaaS MVP
+
 ### Added
-- **Phase 5 Part 5.3**: Publication-grade clinical case studies, integrated gradients, and deployment readiness verification.
-- **Phase 5 Part 5.2**: Uncertainty quantification, Platt temperature scaling ($T^*=1.18$, ECE $0.0367$), and subgroup fairness auditing.
-- **Phase 5 Part 5.1**: Test cohort evaluation ($N=574$) establishing frozen benchmarks: $0.9674$ ROC-AUC, $0.9542$ PR-AUC, and $0.9615$ dense breast rescue AUC.
-
-## [0.4.0] - 2026-11-06 - Dynamic Multimodal Fusion Core
-### Added
-- **Phase 4**: Asymmetric cross-attention fusion architecture ($8$ heads, $d=128$) with dynamic missing-modality indicator masking ($346,242$ trainable parameters).
-- High-performance serialization into TorchScript (`best_model_scripted.pt`) and ONNX Runtime (`best_model.onnx`).
-
-## [0.3.0] - 2026-10-20 - Unimodal Expert Models
-### Added
-- **Phase 3**: Seven pre-trained unimodal expert networks ($58,169,728$ frozen parameters) covering Mammography (ConvNeXt), MRI (3D ResNet), Ultrasound (EfficientNet), WSI (CLAM), EHR (Clinical-Transformer), Genomics (Deep-Pathway MLP), and Biomarkers (TabNet).
-
-## [0.2.0] - 2026-10-18 - Production Data Engineering
-### Added
-- **Phase 2**: Deterministic patient partitioning ($2,296 / 574 / 574$), high-throughput binary caching engine, and PyTorch DataLoaders.
-
-## [0.1.0] - 2026-10-13 - Ingestion & Harmonization
-### Added
-- **Phase 1**: Discovery and HIPAA Safe Harbor harmonization of $3,444$ multi-center patient records across 7 clinical modalities.
-
+- **Phase 1 (Data Audit & Zero-Leakage Splits):** Audited `2,685` unique clean patients across 7 clinical modalities (`1,890` train / `404` val / `405` test; `0` cross-split overlaps), enforced collision-free patient namespacing (preventing numeric ID collision `8913`), and preserved `122` paired `TCGA-BRCA` patients (`k = 2..4` active modalities).
+- **Phase 2 (Detached Lightweight Encoders & Fold-Isolated PCA-16):** Detached the `53.84 MB` (`14.11M`-param) `GSE45827` unimodal microarray network from fusion and compressed `TCGA RNA_CNV-331` inside each fold via `PCA(16)`.
+- **Phase 3 (Missing-Modality-Resilient Core):** Trained and exported `Unified7ModalityFusionNet` (`final_proposed_7mod.pt`, `85,638` params, `0.327 MB`, `1.579 ms` mean CPU latency) with `MaskedAdaptiveGatedAttention`, Stochastic Modality Dropout, and decoupled linear heads (`diagnosis`, `t_stage`, `survival`). Achieved `0.5701 ± 0.1027` 5-fold CV ROC-AUC (`0.5286` OOF ROC-AUC vs `0.4461` `ConcatFusionNet`).
+- **Phase 4 & 5 (XAI, Faithfulness, Calibration & Noise Curves):** Verified `max_weight_when_absent == 0.0`, ablation faithfulness (`|ΔP| = 0.3049` when masking `w_max` vs `0.0115` when masking `w_min`), Temperature Scaling calibration (`ECE 0.3408 -> 0.1250`), `20`-pass MC Dropout 3-tier clinical triage, Grad-CAM/Grad-CAM++, permutation SHAP, and BUSI noise sensitivity curves (`n = 116`).
+- **Clinical SaaS Web Platform:** Implemented FastAPI + SQLite WAL backend (`auth`, `patients`, `cases`, `reports`, `/predict`, `/models`, `/benchmarks`, PDF export) and React 19 + TypeScript frontend.

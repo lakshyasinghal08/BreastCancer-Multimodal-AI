@@ -1048,12 +1048,13 @@ class CDSSInferenceService:
                 rna_cnv_data=rna_rec,
             )
 
-        if pid_key == "screening_multimodal":
+        if pid_key in ("screening_multimodal", "screening_benign"):
+            target_lbl = 0 if pid_key == "screening_benign" else 1
             us_row = self._first_valid_image_row(
                 self.manifest_df.loc[
                     (self.manifest_df["modality"] == "ultrasound")
                     & (self.manifest_df["split"] == "test")
-                    & (self.manifest_df["label"] == 1)
+                    & (self.manifest_df["label"] == target_lbl)
                     & (~self.manifest_df["is_corrupted"].astype(bool))
                 ].sort_values("sample_id")
             )
@@ -1061,7 +1062,7 @@ class CDSSInferenceService:
                 self.manifest_df.loc[
                     (self.manifest_df["modality"] == "mammography")
                     & (self.manifest_df["split"] == "test")
-                    & (self.manifest_df["label"] == 1)
+                    & (self.manifest_df["label"] == target_lbl)
                     & (~self.manifest_df["is_corrupted"].astype(bool))
                 ].sort_values("sample_id")
             )
@@ -1069,7 +1070,7 @@ class CDSSInferenceService:
                 self.manifest_df.loc[
                     (self.manifest_df["modality"] == "clinical")
                     & (self.manifest_df["split"] == "test")
-                    & (self.manifest_df["label"] == 1),
+                    & (self.manifest_df["label"] == target_lbl),
                     "patient_id",
                 ]
                 .astype(str)
@@ -1078,13 +1079,19 @@ class CDSSInferenceService:
             )
             clin_series = self.clin_df.loc[self.clin_df["patient_id"] == clin_te_pid, self.clin_cols].iloc[0].astype(float)
             clin_rec: Dict[str, Any] = {str(k): float(v) for k, v in clin_series.to_dict().items()}
+            lbl_text = "Benign (0)" if target_lbl == 0 else "Malignant (1)"
+            title_txt = (
+                "Benign Lesion Screening Workup (Mammo + Ultrasound + WBCD)"
+                if target_lbl == 0
+                else "Screening Malignancy Assessment (Mammo + Ultrasound + WBCD)"
+            )
             return PresetCaseResponse(
-                preset_id="screening_multimodal",
-                title="Screening Malignancy Assessment (Mammo + Ultrasound + WBCD)",
+                preset_id=pid_key,
+                title=title_txt,
                 description="Held-out patient-disjoint test samples from CBIS-DDSM, BUSI Ultrasound, and WBCD Clinical.",
                 patient_id=f"{us_row['patient_id']} + {clin_te_pid}",
                 task_type="diagnosis",
-                ground_truth_label="Malignant (1)",
+                ground_truth_label=lbl_text,
                 images=[
                     PresetFileDescriptor(
                         modality_key="mammography",

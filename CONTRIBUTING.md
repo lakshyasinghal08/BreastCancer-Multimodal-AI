@@ -1,33 +1,39 @@
-# Contributing Guidelines
+# Contributing to MammoSense
 
-Thank you for your interest in contributing to the **Multimodal Breast Cancer AI Framework**!
+Thank you for contributing to **MammoSense** (*Missing-Modality-Resilient, Lightweight & Explainable Multimodal Breast Cancer Clinical Decision Support System*).
 
-## 1. Scope & Research Freezing
-Please note that all core scientific findings, trained checkpoints, and test cohort evaluations ($N=574$) reported in the primary manuscript are frozen. Contributions are primarily invited for:
-- Inference engine optimizations and deployment packaging (e.g., Triton, TensorRT, CoreML).
-- Documentation improvements, clinical case studies, and tutorials.
-- Bug fixes in non-clinical utilities, testing harnesses, and tooling scripts.
+## 1. Research Integrity & Frozen Assets
+To preserve full scientific reproducibility, **do not alter** verified research cohorts, locked splits, checkpoints, or evaluation CSVs in pull requests:
+- `datasets/` (never commit raw clinical data)
+- `outputs/splits/` & `outputs/final_experiments/`
+- Model math / calibration / attention weights reported in `master_results_table.csv`
 
-## 2. Development Workflow
-1. **Fork and Clone**: Fork the repository and create your feature branch:
-   ```bash
-   git checkout -b feature/inference-acceleration
-   ```
-2. **Environment Setup**: Ensure exact package versions match `requirements.txt`:
-   ```bash
-   conda env create -f environment.yml
-   conda activate bca_multimodal
-   ```
-3. **Coding Standards**:
-   - Write clean, type-hinted, and docstring-commented Python 3.10+ code.
-   - Adhere to PEP 8 styling conventions.
-   - Do NOT commit patient data, PHI, or large binaries ($> 50\text{ MB}$).
-4. **Testing**: Run local regression and verification checks:
-   ```bash
-   python outputs/deployment/offline_inference_engine.py --device cpu
-   ```
-5. **Pull Request Protocol**: Submit your pull request with a clear description of changes, motivation, and test outputs.
+Contributions are welcome for backend/frontend engineering hardening, deployment adapters (PostgreSQL, Docker, cloud blueprints), automated tests, UI/UX accessibility, and documentation.
 
-## 3. Patient Privacy & Ethics
-All contributors must ensure zero exposure of Protected Health Information (PHI). Do not upload proprietary hospital identifiers or raw clinical imaging files to issue trackers or pull requests.
+## 2. Local Setup
+```bash
+git clone https://github.com/lakshyasinghal08/BreastCancer-Multimodal-AI.git
+cd BreastCancer-Multimodal-AI
 
+pip install --index-url https://download.pytorch.org/whl/cpu torch
+pip install -r backend/requirements.txt
+pip install --no-deps --no-build-isolation -e .
+
+cd frontend && npm ci && cd ..
+```
+
+## 3. Coding & Repository Hygiene
+- **Python 3.11+:** Keep type annotations, concise docstrings, and relative/centralized path resolution (`src.utils.paths.resolve_project_path`); never hardcode OS paths or add manual `sys.path` hacks.
+- **TypeScript / React:** Ensure `tsc -b && vite build` succeeds cleanly with zero warnings or errors.
+- **Never Commit:** `.env` files, JWT secrets, SQLite `.db` files, `__pycache__/`, `node_modules/`, `frontend/dist/`, `outputs/cache/` `.npy` tensors, raw datasets, or files > 25 MB.
+
+## 4. Verification Before Opening a Pull Request
+```bash
+python -m unittest discover -s tests -v
+python -m backend.live_server_smoke
+python -m scripts.validate_repository
+cd frontend && npm run build
+```
+
+## 5. Patient Privacy & Clinical Ethics
+All contributors must maintain zero exposure of Protected Health Information (PHI). Never attach real patient images, DICOM headers, or identifiable clinical tables to issues or pull requests.

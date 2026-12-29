@@ -394,6 +394,7 @@ export interface DemoPatientSummary {
 
 export interface DemoCaseListItem {
   demo_case_id: string;
+  patient_tag: string;
   title: string;
   subtitle: string;
   description: string;
@@ -402,6 +403,7 @@ export interface DemoCaseListItem {
   available_modalities: string[];
   missing_modalities: string[];
   expected_highlights: string;
+  research_capability: string;
   safety_label: string;
 }
 
@@ -413,6 +415,7 @@ export interface DemoCasesListResponse {
 
 export interface DemoCasePayloadResponse {
   demo_case_id: string;
+  patient_tag: string;
   title: string;
   subtitle: string;
   description: string;
@@ -421,12 +424,34 @@ export interface DemoCasePayloadResponse {
   patient: DemoPatientSummary;
   available_modalities: string[];
   missing_modalities: string[];
+  research_capability: string;
   images: PresetFileDescriptor[];
   clinical_data: Record<string, number> | null;
   ehr_data: Record<string, string | number | null> | null;
   rna_cnv_data: Record<string, number> | null;
   safety_label: string;
   is_synthetic_demo: boolean;
+}
+
+export interface SystemStatusResponse {
+  deployment_version: string;
+  environment: string;
+  git_commit?: string | null;
+  build_time?: string | null;
+  server_started_at: string;
+  server_time_utc: string;
+  model_version: string;
+  backend_status: string;
+  database_status: string;
+  database_backend: string;
+  api_status: string;
+  inference_engine_status: string;
+  device: string;
+  active_parameters: number;
+  detached_pipeline_parameters: number;
+  memory_rss_mb?: number | null;
+  gse45827_excluded: boolean;
+  datasets_mode: string;
 }
 
 export interface DemoSessionState {

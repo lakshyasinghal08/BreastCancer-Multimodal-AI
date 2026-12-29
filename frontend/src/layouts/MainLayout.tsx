@@ -1,7 +1,9 @@
 import { useEffect, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
+import { Breadcrumbs } from "../components/Breadcrumbs";
 import { Footer } from "../components/Footer";
 import { Navbar } from "../components/Navbar";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import type { HealthResponse } from "../types";
 
 export function MainLayout({
@@ -16,6 +18,7 @@ export function MainLayout({
   children: ReactNode;
 }) {
   const { pathname, hash } = useLocation();
+  useDocumentTitle();
 
   useEffect(() => {
     if (hash) {
@@ -35,6 +38,7 @@ export function MainLayout({
       </a>
       <Navbar health={health} healthError={healthError} onRetryHealth={onRetryHealth} />
       <main id="main-content" tabIndex={-1} className="saas-main page-fade-enter" key={pathname}>
+        <Breadcrumbs />
         {children}
       </main>
       <Footer />

@@ -261,6 +261,11 @@ class TestBackendSaaSAuthAndCases(unittest.TestCase):
         self.assertEqual(logout_res.status_code, 200)
         self.assertEqual(logout_res.json()["status"], "logged_out")
 
+        # Server-side revoked JWT must be rejected immediately after logout
+        revoked_me = self.client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+        self.assertEqual(revoked_me.status_code, 401)
+        self.assertEqual(revoked_me.json()["error_code"], "TOKEN_REVOKED")
+
     def test_03_end_to_end_case_creation_real_inference_rbac_and_history(self) -> None:
         # Login doctor
         doc_login = self.client.post(

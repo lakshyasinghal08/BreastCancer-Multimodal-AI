@@ -1,5 +1,6 @@
 # Render Blueprint for MammoSense Backend API
 # Deploy directly via Render Dashboard -> Blueprints -> Connect GitHub Repo
+# Keep Root Directory at repository root ('.') so pyproject.toml, src/, backend/, and outputs/ are unified.
 
 services:
   - type: web
@@ -11,9 +12,11 @@ services:
     healthCheckPath: /health
     buildCommand: >-
       pip install --upgrade pip &&
+      pip install --no-cache-dir setuptools wheel &&
       pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch &&
-      pip install --no-cache-dir -r backend/requirements.txt
-    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+      pip install --no-cache-dir -r backend/requirements.txt &&
+      pip install --no-cache-dir --no-deps --no-build-isolation -e .
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.11
@@ -37,13 +40,13 @@ services:
         generateValue: true
       - key: MAMMOSENSE_JWT_EXPIRE_MINUTES
         value: "720"
-      # Replace with your exact Vercel production URL(s) in Render Dashboard:
+      # Optional exact Vercel production URL(s) — comma-separated:
       - key: MAMMOSENSE_CORS_ORIGINS
-        value: http://127.0.0.1:5173,http://localhost:5173
-      # Optional Vercel preview deployment regex (restrict to your Vercel project slug):
+        value: https://mammosense.vercel.app
+      # Matches Vercel production & preview URLs cleanly over HTTPS:
       - key: MAMMOSENSE_CORS_ORIGIN_REGEX
-        value: ^https://mammosense.*\.vercel\.app$
-      # For persistent SQLite on Render paid Starter+ plan, attach a disk at /var/data
+        value: ^https://.*\.vercel\.app$
+      # For persistent SQLite on Render Starter+ plan, attach a disk at /var/data
       # and switch this to: sqlite:////var/data/mammosense.db
       - key: MAMMOSENSE_DATABASE_URL
         value: sqlite:///backend/data/mammosense.db

@@ -21,7 +21,7 @@ import type {
   PredictResponse,
   TaskType,
 } from "../types";
-import { saveDemoSession } from "../utils/demoSession";
+import { clearDemoSession, saveDemoSession } from "../utils/demoSession";
 import { formatModalityLabel, validateClientImageFile, validateClientTabularText } from "../utils/validators";
 
 type ImageKey = "mammography" | "ultrasound" | "histopathology" | "mri";
@@ -235,7 +235,7 @@ export function AnalyzePage() {
     rna_cnv: "",
   });
 
-  // Sample Data Mode State
+  // Sample Dataset Library State
   const [demoCases, setDemoCases] = useState<DemoCaseListItem[]>([]);
   const [demoCatalogLoading, setDemoCatalogLoading] = useState(false);
   const [demoCatalogError, setDemoCatalogError] = useState<string | null>(null);
@@ -298,7 +298,7 @@ export function AnalyzePage() {
         }
       })
       .catch((err) => {
-        setDemoCatalogError(err instanceof Error ? err.message : "Failed to load demo showcase cases.");
+        setDemoCatalogError(err instanceof Error ? err.message : "Failed to load Sample Dataset Library.");
       })
       .finally(() => setDemoCatalogLoading(false));
   };
@@ -331,7 +331,38 @@ export function AnalyzePage() {
     setImageFiles((prev) => ({ ...prev, [key]: file }));
   };
 
-  const handleLoadDemoCase = async (demoCaseId: string) => {
+  const executeDemoPrediction = async (
+    demoCaseObj: DemoCasePayloadResponse,
+    imgs: Partial<Record<ImageKey, File | null>>,
+    tabs: Record<TabularKey, string>
+  ) => {
+    setSubmitting(true);
+    try {
+      const pred = await runPrediction({
+        taskType: demoCaseObj.task_type,
+        demoMode: true,
+        imageFiles: imgs,
+        clinicalText: tabs.clinical,
+        ehrText: tabs.ehr,
+        rnaCnvText: tabs.rna_cnv,
+      });
+
+      const sessionPayload = {
+        demoCase: demoCaseObj,
+        result: pred,
+        generatedAt: new Date().toISOString(),
+      };
+      saveDemoSession(sessionPayload);
+      showToast(`Completed live AI analysis for ${demoCaseObj.patient_tag}.`, "success");
+      navigate("/results/demo", { state: { demoSession: sessionPayload } });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Demo inference failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleLoadDemoCase = async (demoCaseId: string, autoRun = false) => {
     setErrorMsg(null);
     setSelectedDemoId(demoCaseId);
     setLoadingDemoCase(true);
@@ -353,7 +384,12 @@ export function AnalyzePage() {
       setLoadedDemoCase(loaded);
       setDemoFiles(nextImgs);
       setDemoTabular(nextTab);
-      showToast(`Loaded modalities for ${loaded.patient.demo_patient_id}. Ready to run AI pipeline.`, "info");
+
+      if (autoRun) {
+        await executeDemoPrediction(loaded, nextImgs, nextTab);
+      } else {
+        showToast(`Populated ${loaded.patient_tag} (${loaded.patient.demo_patient_id}) modalities.`, "info");
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load demo modalities.");
     } finally {
@@ -361,41 +397,32 @@ export function AnalyzePage() {
     }
   };
 
-  const handleRunDemoPipeline = async () => {
+  const handleRunLoadedDemo = async () => {
     if (!loadedDemoCase) return;
     setErrorMsg(null);
-
     const hasAnyImg = Object.values(demoFiles).some((f) => Boolean(f));
     const hasAnyTab = Object.values(demoTabular).some((t) => t.trim().length > 0);
     if (!hasAnyImg && !hasAnyTab) {
       setErrorMsg("At least one sample modality must remain enabled to run the pipeline.");
       return;
     }
+    await executeDemoPrediction(loadedDemoCase, demoFiles, demoTabular);
+  };
 
-    setSubmitting(true);
-    try {
-      const pred = await runPrediction({
-        taskType: loadedDemoCase.task_type,
-        demoMode: true,
-        imageFiles: demoFiles,
-        clinicalText: demoTabular.clinical,
-        ehrText: demoTabular.ehr,
-        rnaCnvText: demoTabular.rna_cnv,
-      });
+  const handleResetDemo = () => {
+    clearDemoSession();
+    setLoadedDemoCase(null);
+    setDemoFiles({});
+    setDemoTabular({ clinical: "", ehr: "", rna_cnv: "" });
+    setErrorMsg(null);
+    showToast("Demo workspace reset. Choose any sample patient from the library.", "info");
+  };
 
-      const sessionPayload = {
-        demoCase: loadedDemoCase,
-        result: pred,
-        generatedAt: new Date().toISOString(),
-      };
-      saveDemoSession(sessionPayload);
-      showToast("Demo AI inference completed (not saved to clinical patient records).", "success");
-      navigate("/results/demo", { state: { demoSession: sessionPayload } });
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Demo inference failed.");
-    } finally {
-      setSubmitting(false);
-    }
+  const handleLoadAnotherSample = () => {
+    if (demoCases.length === 0) return;
+    const curIdx = demoCases.findIndex((c) => c.demo_case_id === loadedDemoCase?.demo_case_id);
+    const nextCase = demoCases[(curIdx + 1) % demoCases.length];
+    void handleLoadDemoCase(nextCase.demo_case_id, false);
   };
 
   const handleAnalyzeUpload = async (e: React.FormEvent) => {
@@ -499,7 +526,7 @@ export function AnalyzePage() {
             AI Multimodal Analysis
           </h1>
           <p className="card-sub" style={{ marginTop: "0.3rem", marginBottom: 0 }}>
-            Upload your own clinical modalities or try MammoSense live with pre-configured sample patient data—missing modalities are safely masked to 0%.
+            Upload your own clinical scans or explore the 7-patient Sample Dataset Library to evaluate missing-modality resilience live.
           </p>
         </div>
         <Link to={isAuthenticated ? "/workspace" : "/"} className="btn">
@@ -507,17 +534,17 @@ export function AnalyzePage() {
         </Link>
       </div>
 
-      {/* Clear Two-Option Selector */}
+      {/* Mode Switcher: Upload Data vs Use Sample Case */}
       <div className="saas-card" style={{ marginBottom: "1.2rem", padding: "1rem 1.15rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.85rem" }}>
           <div>
             <div style={{ fontSize: "0.74rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#64748b" }}>
-              Select Evaluation Input Source
+              Select Evaluation Input Mode
             </div>
             <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#0f172a", marginTop: "0.15rem" }}>
               {inputMode === "sample"
-                ? "Option 2 Active: Try With Sample Data (Public Evaluation Mode)"
-                : "Option 1 Active: Upload Your Own Data"}
+                ? "Try Demo Case — Sample Dataset Library (Zero File Upload Required)"
+                : "Upload Your Own Data — Custom Clinical / Imaging Assessment"}
             </div>
           </div>
 
@@ -529,7 +556,7 @@ export function AnalyzePage() {
               className={`tab-pill ${inputMode === "upload" ? "is-active" : ""}`}
               onClick={() => handleModeSwitch("upload")}
             >
-              Option 1: Upload Your Own Data
+              Upload Your Own Data
             </button>
             <button
               type="button"
@@ -538,25 +565,48 @@ export function AnalyzePage() {
               className={`tab-pill ${inputMode === "sample" ? "is-active" : ""}`}
               onClick={() => handleModeSwitch("sample")}
             >
-              Option 2: Use Sample Data
+              Use Sample Case
             </button>
           </div>
         </div>
       </div>
 
-      {errorMsg && (
-        <div className="error-panel" role="alert" style={{ marginBottom: "1rem" }}>
-          <div>
-            <strong>Analysis Alert:</strong> {errorMsg}
+      {submitting && (
+        <div
+          className="saas-card"
+          role="status"
+          aria-live="polite"
+          style={{ marginBottom: "1rem", background: "#eff6ff", borderColor: "#bfdbfe" }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
+            <span className="spinner" aria-hidden="true" />
+            <strong style={{ color: "#1e3a8a" }}>
+              Running Unified 7-Modality Fusion Pipeline (Calibrated Probability + 20-Pass MC Uncertainty + Grad-CAM + SHAP)...
+            </strong>
           </div>
-          <button type="button" className="btn btn-xs" onClick={() => setErrorMsg(null)}>
-            Dismiss
-          </button>
+          <div className="attention-track" style={{ height: "6px", background: "#dbeafe" }}>
+            <div className="attention-fill" style={{ width: "78%", background: "#1d4ed8", transition: "width 0.4s ease" }} />
+          </div>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div style={{ marginBottom: "1rem" }}>
+          <RetryableError
+            message={errorMsg}
+            onRetry={() => {
+              setErrorMsg(null);
+              if (inputMode === "sample" && demoCases.length === 0) {
+                loadDemoCatalog();
+              }
+            }}
+            technicalDetail="Check /demo/cases, /predict, and backend connectivity."
+          />
         </div>
       )}
 
       {inputMode === "sample" ? (
-        /* ==================== OPTION 2: USE SAMPLE DATA FLOW ==================== */
+        /* ==================== OPTION 2: ENTERPRISE DEMO & SAMPLE DATASET LIBRARY ==================== */
         <div>
           <div
             style={{
@@ -566,7 +616,7 @@ export function AnalyzePage() {
               border: "1px solid #fcd34d",
               borderRadius: "12px",
               color: "#92400e",
-              fontSize: "0.87rem",
+              fontSize: "0.86rem",
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
@@ -575,17 +625,28 @@ export function AnalyzePage() {
             }}
           >
             <div>
-              <strong>Synthetic Demo Data - Not For Clinical Use:</strong> Sample personas below pair synthetic demo patient metadata with held-out model-compatible inputs to run the real PyTorch pipeline live. Demo evaluations are strictly separated from hospital databases.
+              <strong>Synthetic Demo Data - Not For Clinical Use:</strong> Selecting any sample patient automatically populates all modality panels with real held-out cohort inputs and executes the live PyTorch model. Excluded from persisted clinical tables.
             </div>
-            <span className="status-badge is-created">DEMO EVALUATION</span>
+            <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+              {loadedDemoCase && (
+                <>
+                  <button type="button" className="btn btn-xs" disabled={submitting || loadingDemoCase} onClick={handleLoadAnotherSample}>
+                    Load Another Sample
+                  </button>
+                  <button type="button" className="btn btn-xs" disabled={submitting || loadingDemoCase} onClick={handleResetDemo}>
+                    Reset Demo
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           <nav aria-label="Demo evaluation workflow steps" className="workflow-stepper">
             {[
-              { step: "1. Select Demo Case", done: Boolean(selectedDemoId) },
-              { step: "2. Load Demo Modalities", done: Boolean(loadedDemoCase) },
-              { step: "3. Run AI Pipeline", done: submitting },
-              { step: "4. View Demo Result & PDF", done: false },
+              { step: "1. Choose Sample Patient (A–G)", done: Boolean(selectedDemoId) },
+              { step: "2. Auto-Populate Modalities", done: Boolean(loadedDemoCase) },
+              { step: "3. Execute Live AI Pipeline", done: submitting },
+              { step: "4. Inspect Result, XAI & PDF", done: false },
             ].map((item) => (
               <div key={item.step} className={`stepper-chip ${item.done ? "is-done" : ""}`}>
                 <span className="stepper-dot">{item.done ? "✓" : "•"}</span>
@@ -595,268 +656,258 @@ export function AnalyzePage() {
           </nav>
 
           {demoCatalogLoading ? (
-            <PageSkeleton cards={2} />
+            <PageSkeleton cards={3} />
           ) : demoCatalogError ? (
             <RetryableError message={demoCatalogError} onRetry={loadDemoCatalog} />
           ) : (
-            <div className="analyze-grid">
-              {/* Left: Step 1 Demo Patient & Case Selector */}
-              <aside className="saas-card" aria-label="Demo Case Catalog">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-                  <h2 className="card-h" style={{ marginBottom: 0 }}>1. Select Demo Patient &amp; Case</h2>
-                  <span className="tech-pill" style={{ marginTop: 0 }}>{demoCases.length} Cases</span>
+            <div>
+              {/* Visual Sample Dataset Library */}
+              <section aria-label="Sample Dataset Library" style={{ marginBottom: "1.35rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.85rem" }}>
+                  <div>
+                    <h2 className="card-h" style={{ margin: 0, fontSize: "1.18rem" }}>
+                      Sample Dataset Library ({demoCases.length} Clinical Scenarios)
+                    </h2>
+                    <p className="card-sub" style={{ margin: "0.2rem 0 0 0" }}>
+                      Compare benign screening, complete 4-modality staging, single-modality drop ablations, and multi-missing rescue.
+                    </p>
+                  </div>
+                  {loadedDemoCase && (
+                    <div style={{ display: "flex", gap: "0.45rem" }}>
+                      <button type="button" className="btn btn-xs" onClick={handleLoadAnotherSample}>
+                        Load Another Sample →
+                      </button>
+                      <button type="button" className="btn btn-xs" onClick={handleResetDemo}>
+                        Reset Demo
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <p className="card-sub" style={{ marginTop: "0.3rem" }}>
-                  Choose a scenario and click <strong>Load Demo Modalities</strong> to inspect the inputs before running inference.
-                </p>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                <div className="cases-card-grid">
                   {demoCases.map((dc) => {
-                    const isSelected = loadedDemoCase?.demo_case_id === dc.demo_case_id || selectedDemoId === dc.demo_case_id;
                     const isLoaded = loadedDemoCase?.demo_case_id === dc.demo_case_id;
+                    const isSelected = selectedDemoId === dc.demo_case_id;
                     return (
-                      <div
+                      <article
                         key={dc.demo_case_id}
+                        className="saas-card case-card"
                         style={{
-                          border: isLoaded ? "2px solid #0f172a" : isSelected ? "1.5px solid #475569" : "1px solid #e2e8f0",
-                          borderRadius: "12px",
-                          padding: "0.9rem",
+                          border: isLoaded ? "2px solid #0f172a" : isSelected ? "1.5px solid #475569" : undefined,
                           background: isLoaded ? "#f8fafc" : "#ffffff",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "space-between",
                         }}
                       >
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", alignItems: "flex-start", flexWrap: "wrap" }}>
-                          <span className="tech-pill" style={{ marginTop: 0, background: "#fef3c7", color: "#92400e", borderColor: "#fde68a" }}>
-                            {dc.patient.demo_patient_id} &bull; Age {dc.patient.age_years}
-                          </span>
-                          <span className="status-badge is-created">
-                            {dc.available_modalities.length}/7 Active
-                          </span>
-                        </div>
-
-                        <div style={{ fontWeight: 700, fontSize: "0.93rem", color: "#0f172a", marginTop: "0.45rem" }}>
-                          {dc.title}
-                        </div>
-                        <div style={{ fontSize: "0.79rem", color: "#475569", marginTop: "0.2rem" }}>
-                          {dc.subtitle}
-                        </div>
-                        <p style={{ fontSize: "0.77rem", color: "#64748b", margin: "0.45rem 0" }}>
-                          {dc.description}
-                        </p>
-
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", marginBottom: "0.65rem" }}>
-                          {dc.available_modalities.map((m) => (
-                            <span key={m} className="status-badge is-done">
-                              ✓ {formatModalityLabel(m)}
+                        <div>
+                          <div style={{ display: "flex", justifyContent: "space-between", gap: "0.45rem", flexWrap: "wrap", marginBottom: "0.45rem" }}>
+                            <span className="tech-pill" style={{ marginTop: 0, background: "#fef3c7", color: "#92400e", borderColor: "#fde68a" }}>
+                              {dc.patient_tag} &bull; {dc.patient.demo_patient_id}
                             </span>
-                          ))}
+                            <span className="status-badge is-created">
+                              {dc.available_modalities.length}/7 Present
+                            </span>
+                          </div>
+
+                          <h3 style={{ margin: "0.25rem 0", fontSize: "0.97rem", fontWeight: 700, color: "#0f172a" }}>
+                            {dc.title}
+                          </h3>
+                          <div style={{ fontSize: "0.78rem", color: "#1e3a8a", fontWeight: 600, marginBottom: "0.35rem" }}>
+                            Capability: {dc.research_capability}
+                          </div>
+                          <p style={{ fontSize: "0.78rem", color: "#475569", margin: "0 0 0.65rem 0" }}>
+                            {dc.description}
+                          </p>
+
+                          <div style={{ fontSize: "0.73rem", color: "#64748b", marginBottom: "0.35rem", fontWeight: 600 }}>
+                            Available vs. Intentionally Missing:
+                          </div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", marginBottom: "0.85rem" }}>
+                            {dc.available_modalities.map((m) => (
+                              <span key={m} className="status-badge is-done">
+                                ✓ {formatModalityLabel(m)}
+                              </span>
+                            ))}
+                            {dc.missing_modalities.slice(0, 3).map((m) => (
+                              <span
+                                key={m}
+                                className="status-badge"
+                                style={{ background: "#f1f5f9", color: "#64748b", borderColor: "#e2e8f0" }}
+                              >
+                                ✕ {formatModalityLabel(m)}
+                              </span>
+                            ))}
+                          </div>
                         </div>
 
-                        <button
-                          type="button"
-                          className={`btn ${isLoaded ? "btn-navy" : ""}`}
-                          style={{ width: "100%" }}
-                          disabled={loadingDemoCase || submitting}
-                          onClick={() => void handleLoadDemoCase(dc.demo_case_id)}
-                        >
-                          {loadingDemoCase && selectedDemoId === dc.demo_case_id
-                            ? "Loading Modalities..."
-                            : isLoaded
-                              ? "Reload Demo Modalities ✓"
-                              : "Load Demo Modalities"}
-                        </button>
-                      </div>
+                        <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="btn btn-xs"
+                            style={{ flex: "1 1 120px" }}
+                            disabled={loadingDemoCase || submitting}
+                            onClick={() => void handleLoadDemoCase(dc.demo_case_id, false)}
+                          >
+                            {isLoaded ? "Loaded in Panels ✓" : "Load Into Panels"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-navy btn-xs"
+                            style={{ flex: "1 1 130px" }}
+                            disabled={loadingDemoCase || submitting}
+                            onClick={() => void handleLoadDemoCase(dc.demo_case_id, true)}
+                          >
+                            Load &amp; Run Live →
+                          </button>
+                        </div>
+                      </article>
                     );
                   })}
                 </div>
-              </aside>
+              </section>
 
-              {/* Right: Step 2 Preview Loaded Modalities + Step 3 Run Existing AI Pipeline */}
-              <section aria-label="Loaded Demo Modalities Workspace">
-                {!loadedDemoCase ? (
-                  <div className="saas-card" style={{ padding: "3rem 2rem", textAlign: "center" }}>
-                    <span className="hero-pill" style={{ marginBottom: "0.7rem" }}>
-                      Synthetic Demo Data - Not For Clinical Use
-                    </span>
-                    <h2 className="card-h" style={{ fontSize: "1.2rem" }}>
-                      2. Load a Sample Patient Case to Begin
-                    </h2>
-                    <p className="card-sub" style={{ maxWidth: "520px", margin: "0.45rem auto 1.2rem auto" }}>
-                      Select any Demo Case on the left and click <strong>Load Demo Modalities</strong>. MammoSense will load real scans and tabular records into the existing PyTorch pipeline—no files required on your computer.
-                    </p>
-                    {demoCases.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn btn-navy"
-                        disabled={loadingDemoCase}
-                        onClick={() => void handleLoadDemoCase(demoCases[0].demo_case_id)}
-                      >
-                        Quick-Load {demoCases[0].patient.demo_patient_id} →
+              {/* Auto-Populated Demo Panels */}
+              {loadedDemoCase ? (
+                <section className="saas-card" aria-label="Auto-Populated Demo Modality Panels">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.85rem", flexWrap: "wrap", marginBottom: "0.95rem" }}>
+                    <div>
+                      <span className="status-badge is-created" style={{ background: "#fef3c7", color: "#92400e", borderColor: "#fde68a" }}>
+                        {loadedDemoCase.safety_label}
+                      </span>
+                      <h2 className="card-h" style={{ marginTop: "0.45rem", marginBottom: "0.2rem" }}>
+                        Auto-Populated Workspace — {loadedDemoCase.patient_tag} ({loadedDemoCase.patient.demo_patient_id})
+                      </h2>
+                      <div style={{ fontSize: "0.84rem", color: "#334155" }}>
+                        {loadedDemoCase.patient.clinical_profile} &bull; Age {loadedDemoCase.patient.age_years} &bull; Task: <strong>{loadedDemoCase.task_type.toUpperCase()}</strong> &bull;{" "}
+                        <strong>{loadedDemoCase.ground_truth_label}</strong>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                      <button type="button" className="btn" disabled={submitting || loadingDemoCase} onClick={handleLoadAnotherSample}>
+                        Load Another Sample
                       </button>
-                    )}
+                      <button type="button" className="btn" disabled={submitting || loadingDemoCase} onClick={handleResetDemo}>
+                        Reset Demo
+                      </button>
+                      <button type="button" className="btn btn-navy" disabled={submitting || loadingDemoCase} onClick={() => void handleRunLoadedDemo()}>
+                        {submitting ? "Running AI Pipeline..." : "Run Existing AI Pipeline →"}
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  <div className="saas-card">
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.8rem", flexWrap: "wrap", marginBottom: "0.9rem" }}>
-                      <div>
-                        <span className="status-badge is-created" style={{ background: "#fef3c7", color: "#92400e", borderColor: "#fde68a" }}>
-                          {loadedDemoCase.safety_label}
-                        </span>
-                        <h2 className="card-h" style={{ marginTop: "0.45rem", marginBottom: "0.2rem" }}>
-                          2. Loaded Demo Modalities — {loadedDemoCase.patient.demo_patient_id}
-                        </h2>
-                        <div style={{ fontSize: "0.84rem", color: "#334155" }}>
-                          {loadedDemoCase.patient.clinical_profile} &bull; Task: <strong>{loadedDemoCase.task_type.toUpperCase()}</strong>
-                        </div>
-                      </div>
 
-                      <button
-                        type="button"
-                        className="btn btn-navy btn-lg"
-                        disabled={submitting || loadingDemoCase}
-                        onClick={() => void handleRunDemoPipeline()}
-                      >
-                        {submitting && <span className="spinner" aria-hidden="true" />}
-                        {submitting ? "Running AI Pipeline..." : "3. Run AI Pipeline →"}
-                      </button>
-                    </div>
-
-                    <div
-                      style={{
-                        padding: "0.75rem 0.9rem",
-                        background: "#f8fafc",
-                        border: "1px solid #e2e8f0",
-                        borderRadius: "10px",
-                        fontSize: "0.82rem",
-                        color: "#334155",
-                        marginBottom: "1rem",
-                      }}
-                    >
-                      <strong>Synthetic Demo Metadata:</strong> {loadedDemoCase.patient.display_name} (Age {loadedDemoCase.patient.age_years}) &bull;{" "}
-                      <span>{loadedDemoCase.ground_truth_label}</span>
-                      <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.2rem" }}>
-                        You may omit any loaded modality below before running to interactively verify missing-modality resilience.
-                      </div>
-                    </div>
-
-                    {/* Loaded Image Modalities Preview */}
-                    <div className="section-overline">Loaded Imaging Modalities</div>
-                    <div className="grid-2" style={{ gap: "0.75rem", marginBottom: "1rem" }}>
-                      {IMAGE_SLOTS.map((slot) => {
-                        const f = demoFiles[slot.key];
-                        const b64Meta = loadedDemoCase.images.find((im) => im.modality_key === slot.key);
-                        return (
-                          <div
-                            key={slot.key}
-                            style={{
-                              border: f ? "1px solid #cbd5e1" : "1px dashed #e2e8f0",
-                              borderRadius: "10px",
-                              padding: "0.75rem",
-                              background: f ? "#ffffff" : "#f8fafc",
-                            }}
-                          >
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
-                              <strong style={{ fontSize: "0.85rem" }}>{slot.title}</strong>
-                              {f ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-xs"
-                                  onClick={() => setDemoFiles((prev) => ({ ...prev, [slot.key]: null }))}
-                                >
-                                  Omit (Test Missing)
-                                </button>
-                              ) : (
-                                <span style={{ fontSize: "0.74rem", color: "#94a3b8" }}>Missing (0% mask)</span>
-                              )}
-                            </div>
-                            {f && b64Meta ? (
-                              <div style={{ display: "flex", gap: "0.65rem", alignItems: "center" }}>
-                                <img
-                                  src={`data:${b64Meta.content_type};base64,${b64Meta.base64_data}`}
-                                  alt={`${slot.title} sample`}
-                                  style={{ width: "56px", height: "56px", objectFit: "cover", borderRadius: "6px", border: "1px solid #e2e8f0" }}
-                                />
-                                <div style={{ fontSize: "0.76rem", color: "#475569", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                  <div style={{ fontWeight: 600, color: "#0f172a" }}>{f.name}</div>
-                                  <div>{(f.size / 1024).toFixed(1)} KB &bull; Ready</div>
-                                </div>
-                              </div>
+                  <div className="section-overline">Populated Imaging Modalities</div>
+                  <div className="grid-4" style={{ gap: "0.75rem", marginBottom: "1rem" }}>
+                    {IMAGE_SLOTS.map((slot) => {
+                      const f = demoFiles[slot.key];
+                      const b64Meta = loadedDemoCase.images.find((im) => im.modality_key === slot.key);
+                      return (
+                        <div
+                          key={slot.key}
+                          style={{
+                            border: f ? "1px solid #cbd5e1" : "1px dashed #e2e8f0",
+                            borderRadius: "10px",
+                            padding: "0.75rem",
+                            background: f ? "#ffffff" : "#f8fafc",
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
+                            <strong style={{ fontSize: "0.83rem" }}>{slot.title}</strong>
+                            {f ? (
+                              <button
+                                type="button"
+                                className="btn btn-xs"
+                                onClick={() => setDemoFiles((prev) => ({ ...prev, [slot.key]: null }))}
+                              >
+                                Omit
+                              </button>
                             ) : (
-                              <div style={{ fontSize: "0.76rem", color: "#94a3b8" }}>
-                                Absent in this sample scenario (suppressed to 0.00% attention).
-                              </div>
+                              <span style={{ fontSize: "0.72rem", color: "#94a3b8" }}>Masked 0%</span>
                             )}
                           </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Loaded Tabular Modalities Preview */}
-                    <div className="section-overline">Loaded Structured / Genomic Modalities</div>
-                    <div className="grid-3" style={{ gap: "0.75rem", marginBottom: "1.1rem" }}>
-                      {(
-                        [
-                          ["clinical", "Clinical Biomarkers (WBCD)"],
-                          ["ehr", "EHR Clinical Record"],
-                          ["rna_cnv", "Genomic RNA_CNV (331)"],
-                        ] as Array<[TabularKey, string]>
-                      ).map(([k, title]) => {
-                        const val = demoTabular[k];
-                        return (
-                          <div
-                            key={k}
-                            style={{
-                              border: val ? "1px solid #cbd5e1" : "1px dashed #e2e8f0",
-                              borderRadius: "10px",
-                              padding: "0.75rem",
-                              background: val ? "#ffffff" : "#f8fafc",
-                            }}
-                          >
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.3rem", marginBottom: "0.35rem" }}>
-                              <strong style={{ fontSize: "0.8rem" }}>{title}</strong>
-                              {val ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-xs"
-                                  onClick={() => setDemoTabular((prev) => ({ ...prev, [k]: "" }))}
-                                >
-                                  Omit
-                                </button>
-                              ) : (
-                                <span style={{ fontSize: "0.72rem", color: "#94a3b8" }}>Missing</span>
-                              )}
+                          {f && b64Meta ? (
+                            <div style={{ display: "flex", gap: "0.55rem", alignItems: "center" }}>
+                              <img
+                                src={`data:${b64Meta.content_type};base64,${b64Meta.base64_data}`}
+                                alt={`${slot.title} sample`}
+                                style={{ width: "48px", height: "48px", objectFit: "cover", borderRadius: "6px", border: "1px solid #e2e8f0" }}
+                              />
+                              <div style={{ fontSize: "0.74rem", color: "#475569", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                <div style={{ fontWeight: 600, color: "#0f172a" }}>{f.name}</div>
+                                <div>{(f.size / 1024).toFixed(1)} KB</div>
+                              </div>
                             </div>
-                            <div style={{ fontSize: "0.74rem", color: val ? "#334155" : "#94a3b8" }}>
-                              {val
-                                ? `Loaded JSON (${val.length} chars) — ready for SHAP & fusion`
-                                : "Not supplied (masked to 0% weight)"}
+                          ) : (
+                            <div style={{ fontSize: "0.74rem", color: "#94a3b8" }}>
+                              Intentionally absent (0.00% attention weight).
                             </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.65rem", flexWrap: "wrap", paddingTop: "0.8rem", borderTop: "1px solid #e2e8f0" }}>
-                      <button
-                        type="button"
-                        className="btn"
-                        disabled={loadingDemoCase || submitting}
-                        onClick={() => void handleLoadDemoCase(loadedDemoCase.demo_case_id)}
-                      >
-                        Reset Sample Modalities
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-navy"
-                        disabled={submitting || loadingDemoCase}
-                        onClick={() => void handleRunDemoPipeline()}
-                      >
-                        {submitting && <span className="spinner" aria-hidden="true" />}
-                        {submitting ? "Running AI Pipeline..." : "Run Existing AI Pipeline & View Report →"}
-                      </button>
-                    </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                )}
-              </section>
+
+                  <div className="section-overline">Populated Clinical / Tabular / Genomic Modalities</div>
+                  <div className="grid-3" style={{ gap: "0.75rem" }}>
+                    {(
+                      [
+                        ["clinical", "Clinical Biomarkers (WBCD)"],
+                        ["ehr", "EHR Clinical Record"],
+                        ["rna_cnv", "Genomic RNA_CNV (331)"],
+                      ] as Array<[TabularKey, string]>
+                    ).map(([k, title]) => {
+                      const val = demoTabular[k];
+                      return (
+                        <div
+                          key={k}
+                          style={{
+                            border: val ? "1px solid #cbd5e1" : "1px dashed #e2e8f0",
+                            borderRadius: "10px",
+                            padding: "0.75rem",
+                            background: val ? "#ffffff" : "#f8fafc",
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.3rem", marginBottom: "0.35rem" }}>
+                            <strong style={{ fontSize: "0.8rem" }}>{title}</strong>
+                            {val ? (
+                              <button
+                                type="button"
+                                className="btn btn-xs"
+                                onClick={() => setDemoTabular((prev) => ({ ...prev, [k]: "" }))}
+                              >
+                                Omit
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: "0.72rem", color: "#94a3b8" }}>Masked 0%</span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: "0.74rem", color: val ? "#334155" : "#94a3b8" }}>
+                            {val
+                              ? `Auto-populated (${val.length} chars) — ready for SHAP`
+                              : "Intentionally absent (0.00% attention weight)."}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : (
+                <div className="saas-card" style={{ textAlign: "center", padding: "2.2rem 1.5rem" }}>
+                  <p className="card-sub" style={{ margin: "0 0 0.85rem 0" }}>
+                    Click <strong>Load Into Panels</strong> to inspect auto-populated modalities before running, or <strong>Load &amp; Run Live →</strong> on any Patient A–G card above.
+                  </p>
+                  {demoCases.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-navy"
+                      onClick={() => void handleLoadDemoCase(demoCases[0].demo_case_id, false)}
+                    >
+                      Quick-Populate {demoCases[0].patient_tag}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -898,7 +949,7 @@ export function AnalyzePage() {
               <span>
                 <strong>Guest Upload Mode:</strong> Live inference runs cleanly without sign-in (nothing is persisted). <Link to="/login" className="text-link-strong">Sign in</Link> to save patients &amp; diagnostic reports, or switch to{" "}
                 <button type="button" className="btn btn-xs" onClick={() => handleModeSwitch("sample")}>
-                  Use Sample Data
+                  Use Sample Case
                 </button>
                 .
               </span>
@@ -948,7 +999,6 @@ export function AnalyzePage() {
           )}
 
           <div className="analyze-grid">
-            {/* Left Upload Form */}
             <aside className="saas-card" aria-label="Patient Modality Inputs">
               <h2 className="card-h" style={{ marginBottom: "0.2rem" }}>Upload Patient Modalities</h2>
               <p className="card-sub">
@@ -1053,7 +1103,6 @@ export function AnalyzePage() {
               </form>
             </aside>
 
-            {/* Right Results Display for Upload Mode */}
             <section aria-label="Clinical Decision Output">
               {submitting && !result ? (
                 <PageSkeleton cards={3} />
@@ -1066,7 +1115,7 @@ export function AnalyzePage() {
                     Upload any subset of imaging scans or structured clinical/genomic CSV/JSON files and click <strong>Run Case Analysis</strong>. Don&apos;t have medical files ready?
                   </p>
                   <button type="button" className="btn btn-navy" onClick={() => handleModeSwitch("sample")}>
-                    Switch to Use Sample Data →
+                    Explore 7-Patient Sample Library →
                   </button>
                 </div>
               ) : (

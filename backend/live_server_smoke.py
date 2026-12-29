@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import copy
 import json
+import os
 import subprocess
 import sys
 import time
@@ -45,6 +46,7 @@ def main() -> int:
             "warning",
         ],
         cwd=str(backend_dir),
+        env={**os.environ, "PYTHONPATH": str(backend_dir.parent)},
     )
     try:
         c_in = _wait_ready(proc_inner, "http://127.0.0.1:8020")

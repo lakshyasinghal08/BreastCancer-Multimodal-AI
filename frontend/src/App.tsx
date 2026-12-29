@@ -23,6 +23,12 @@ const ResearchPage = lazy(() => import("./pages/ResearchPage").then((m) => ({ de
 const ArchitecturePage = lazy(() =>
   import("./pages/ArchitecturePage").then((m) => ({ default: m.ArchitecturePage }))
 );
+const SystemStatusPage = lazy(() =>
+  import("./pages/SystemStatusPage").then((m) => ({ default: m.SystemStatusPage }))
+);
+const ProfilePage = lazy(() =>
+  import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
+);
 
 export function App() {
   const { health, healthError, refreshHealth } = useHealthStatus();
@@ -62,11 +68,10 @@ export function App() {
                       </ProtectedRoute>
                     }
                   />
-                  <Route
-                    path="/analyze"
-                    element={<AnalyzePage />}
-                  />
+                  <Route path="/analyze" element={<AnalyzePage />} />
+                  <Route path="/results" element={<Navigate to="/results/demo" replace />} />
                   <Route path="/results/demo" element={<ResultPage />} />
+                  <Route path="/explainability" element={<Navigate to="/explainability/demo" replace />} />
                   <Route path="/explainability/demo" element={<ExplainabilityPage />} />
                   <Route
                     path="/reports"
@@ -94,6 +99,15 @@ export function App() {
                   />
                   <Route path="/research" element={<ResearchPage />} />
                   <Route path="/architecture" element={<ArchitecturePage />} />
+                  <Route path="/system-status" element={<SystemStatusPage />} />
+                  <Route
+                    path="/profile"
+                    element={
+                      <ProtectedRoute>
+                        <ProfilePage />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Suspense>

@@ -6,7 +6,6 @@ import argparse
 import copy
 import json
 import shutil
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -19,11 +18,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
 from src.calibration import TemperatureScaler, compute_calibration_metrics, reliability_curve_bins
+from src.utils.paths import get_project_root
+
+ROOT_DIR = get_project_root()
 from src.datasets.modality_loaders import _load_tcga_mri_t_stage_labels
 from src.evaluation import (
     ModelProfiler,

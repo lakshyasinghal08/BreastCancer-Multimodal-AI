@@ -73,7 +73,6 @@ export function PatientsPage() {
       setNewNotes("");
       setShowAddForm(false);
       await loadPatients(searchQuery);
-      showToast("Patient record deleted.", "info");
       const detail = await getPatientDetails(created.id);
       setSelectedPatient(detail);
       showToast(`Registered patient ${created.patient_identifier}.`, "success");
@@ -212,7 +211,16 @@ export function PatientsPage() {
             <h2 className="card-h">Patients ({patients.length})</h2>
             {patients.length === 0 ? (
               <div className="empty-state-box">
-                No patients match your workspace query yet. Click <strong>+ Add Patient</strong> to register one.
+                <p style={{ margin: "0 0 0.75rem 0" }}>
+                  No patients match your workspace query yet. Register a de-identified patient ID to track clinical workups.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-navy btn-xs"
+                  onClick={() => setShowAddForm(true)}
+                >
+                  + Register First Patient
+                </button>
               </div>
             ) : (
               <div className="table-scroll">

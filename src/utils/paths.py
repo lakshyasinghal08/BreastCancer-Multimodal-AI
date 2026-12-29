@@ -1,4 +1,4 @@
-"""Portable path resolution utilities without hardcoded drive letters."""
+"""Centralized, portable path & environment resolution utilities across OS and containers."""
 
 from __future__ import annotations
 
@@ -6,23 +6,59 @@ import os
 from pathlib import Path
 from typing import Optional, Union
 
-from src.utils.exceptions import DatasetError
+from .exceptions import DatasetError
 
 PathLike = Union[str, Path]
 
 
-def get_project_root() -> Path:
-    """Resolve the repository root dynamically or via BCA_BASE_DIR.
+def _is_repo_root(candidate: Path) -> bool:
+    """Return True if candidate directory looks like the MammoSense repository root."""
+    return (candidate / "pyproject.toml").is_file() or (
+        (candidate / "src").is_dir() and (candidate / "configs").is_dir()
+    )
 
-    Returns:
-        Absolute Path pointing to the repository root directory.
+
+def get_project_root() -> Path:
+    """Resolve repository root cleanly across Local, VSCode, Windows, Linux, Render, Docker, and CI.
+
+    Resolution order:
+    1. Explicit environment override (``BCA_BASE_DIR`` or ``MAMMOSENSE_ROOT_DIR``).
+    2. Package-relative ancestor (``<repo>/src/utils/paths.py`` -> ``parents[2]``) when editable/repo-local.
+    3. Current working directory and its ancestors containing ``pyproject.toml`` / ``src`` + ``configs``.
     """
-    env_root = os.environ.get("BCA_BASE_DIR")
-    if env_root:
-        root = Path(env_root).expanduser().resolve()
-        if root.exists():
-            return root
-    return Path(__file__).resolve().parents[2]
+    for env_var in ("BCA_BASE_DIR", "MAMMOSENSE_ROOT_DIR"):
+        env_root = os.environ.get(env_var)
+        if env_root and env_root.strip():
+            root = Path(env_root.strip()).expanduser().resolve()
+            if root.exists():
+                return root
+
+    pkg_root = Path(__file__).resolve().parents[2]
+    if _is_repo_root(pkg_root):
+        return pkg_root
+
+    cwd = Path.cwd().resolve()
+    for candidate in (cwd, *cwd.parents):
+        if _is_repo_root(candidate):
+            return candidate
+
+    return pkg_root
+
+
+def get_environment_mode() -> str:
+    """Auto-detect runtime environment mode: ``testing`` | ``development`` | ``production``."""
+    explicit = os.environ.get("MAMMOSENSE_ENV", "").strip().lower()
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("MAMMOSENSE_TESTING") == "1":
+        return "testing"
+    if explicit in {"development", "dev", "local"}:
+        return "development"
+    if explicit in {"testing", "test"}:
+        return "testing"
+    if explicit in {"production", "prod"}:
+        return "production"
+    if os.environ.get("RENDER") or os.environ.get("VERCEL") or os.environ.get("PORT"):
+        return "production"
+    return "development"
 
 
 def resolve_project_path(path: PathLike, base_dir: Optional[PathLike] = None) -> Path:
@@ -66,9 +102,12 @@ def resolve_dataset_path(
     raw = str(rel_or_abs_path).replace("\\", "/")
     candidate = Path(raw)
 
-    search_candidates = [candidate] if candidate.is_absolute() else [root / candidate, root / "datasets" / candidate]
+    search_candidates = (
+        [candidate]
+        if candidate.is_absolute()
+        else [root / candidate, root / "datasets" / candidate]
+    )
 
-    # Support stripping legacy hardcoded drive prefixes (e.g. D:/BreastCancer-Multimodal-AI/datasets/...)
     if "datasets/" in raw:
         tail = raw.split("datasets/", maxsplit=1)[1]
         search_candidates.append(root / "datasets" / tail)

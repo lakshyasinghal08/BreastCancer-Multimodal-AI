@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -11,16 +10,15 @@ import numpy as np
 import pandas as pd
 import torch
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
 from src.datasets.modality_loaders import (
     _load_tcga_mri_t_stage_labels,
     build_clinical_dataset,
     build_ehr_dataset,
     build_genomic_dataset,
 )
+from src.utils.paths import get_project_root
+
+ROOT_DIR = get_project_root()
 from src.evaluation.profiler import ModelProfiler
 from src.models import (
     ClinicalDiagnosticMLP,

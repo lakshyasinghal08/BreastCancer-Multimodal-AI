@@ -47,6 +47,17 @@ For hospital pilots, multi-worker scaling, automated backups, and high-concurren
    - Normalize Render's legacy `postgres://` scheme prefix to `postgresql://` in `config.py` if needed.
    - Replace `sqlite3.Connection` context management in `session.py` with a pooled `psycopg_pool.ConnectionPool` or `sqlalchemy.create_engine(..., pool_pre_ping=True)`.
 3. **Schema Compatibility (`SCHEMA_STATEMENTS`):**
-   - All 4 tables (`users`, `patients`, `clinical_cases`, `diagnostic_reports`) use standard ANSI SQL types (`TEXT`, `INTEGER`, `REAL`, `PRIMARY KEY`, `REFERENCES ... ON DELETE CASCADE`, `CHECK (...)`) that map 1-to-1 to PostgreSQL (`TEXT`, `INTEGER`, `DOUBLE PRECISION`, `TIMESTAMPTZ`).
+   - All tables (`users`, `patients`, `clinical_cases`, `diagnostic_reports`, `revoked_tokens`) use standard ANSI SQL types (`TEXT`, `INTEGER`, `REAL`, `PRIMARY KEY`, `REFERENCES ... ON DELETE CASCADE`, `CHECK (...)`) that map 1-to-1 to PostgreSQL (`TEXT`, `INTEGER`, `DOUBLE PRECISION`, `TIMESTAMPTZ`).
 4. **Zero-Data-Loss Migration Script (When Upgrading Live Data):**
    - Export existing SQLite rows (`users`, `patients`, `clinical_cases`, `diagnostic_reports`) in foreign-key dependency order (`users` -> `patients` -> `clinical_cases` -> `diagnostic_reports`) and bulk-insert inside a single PostgreSQL transaction, verifying exact row counts before flipping `MAMMOSENSE_DATABASE_URL`.
+
+---
+
+## 5. Automated Backup & Recovery Strategy
+1. **SQLite Hot Backups (Render Persistent Disk / Local Server):**
+   - Because WAL mode splits active transactions between `mammosense.db` and `mammosense.db-wal`, never copy raw files via plain `cp` while traffic is active. Use SQLite's online backup API (`sqlite3 /var/data/mammosense.db ".backup '/var/data/backups/mammosense-$(date +%F).db'"`) to take an atomic, lock-safe snapshot.
+   - Ship encrypted snapshots off-host daily (e.g., S3/R2 bucket with SSE-KMS and 30-day retention).
+2. **PostgreSQL Managed Backups (Clinical Production):**
+   - Enable automated daily WAL archiving and Point-in-Time Recovery (PITR) on Render PostgreSQL / RDS with automated weekly restore verification drills.
+3. **PHI Minimization by Design:**
+   - MammoSense never persists uploaded raw medical images (`PNG`/`JPG`/`TIFF`/`DICOM`) or raw multi-gene CSV blobs on disk or in database rows — only inference metadata, de-identified case IDs, attention weights, and report summaries are stored.

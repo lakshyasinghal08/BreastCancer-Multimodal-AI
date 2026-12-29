@@ -568,3 +568,26 @@ class ReportRepository:
             }
             for row in rows
         ]
+
+
+class RevokedTokenRepository:
+    """Persistent repository for invalidated JWT token identifiers (`jti`)."""
+
+    @staticmethod
+    def revoke(conn: sqlite3.Connection, jti: str, expires_at: str) -> None:
+        now_iso = _utc_now_iso()
+        conn.execute("DELETE FROM revoked_tokens WHERE expires_at < ?", (now_iso,))
+        conn.execute(
+            "INSERT OR IGNORE INTO revoked_tokens (jti, expires_at) VALUES (?, ?)",
+            (jti, expires_at),
+        )
+
+    @staticmethod
+    def is_revoked(conn: sqlite3.Connection, jti: str) -> bool:
+        if not jti:
+            return False
+        row = conn.execute(
+            "SELECT 1 FROM revoked_tokens WHERE jti = ?",
+            (jti,),
+        ).fetchone()
+        return row is not None

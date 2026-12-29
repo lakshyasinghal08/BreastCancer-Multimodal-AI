@@ -7,6 +7,7 @@ from .entities import (
     Patient,
     PatientRepository,
     ReportRepository,
+    RevokedTokenRepository,
     User,
     UserRepository,
 )
@@ -20,4 +21,5 @@ __all__ = [
     "PatientRepository",
     "CaseRepository",
     "ReportRepository",
+    "RevokedTokenRepository",
 ]

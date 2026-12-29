@@ -4,10 +4,16 @@
 # ==============================================================================
 
 # --- 1. Clinical Datasets & HIPAA / Oversized Raw Data (Never Push to Git) ---
-datasets/
-data/
-raw_data/
-processed_data/
+# Anchored to root so src/data/ and src/datasets/ are NEVER hidden from Git / Render!
+/datasets/
+/data/
+/raw_data/
+/processed_data/
+!src/
+!src/data/
+!src/data/**
+!src/datasets/
+!src/datasets/**
 outputs/reports/dataset_inventory.csv
 outputs/tables/master_manifest.csv
 outputs/tables/global_sample_index.csv
@@ -79,6 +85,7 @@ backend/.env.*
 frontend/.env
 frontend/.env.*
 !frontend/.env.example
+!frontend/.env.production
 backend/data/
 *.db
 *.db-shm
@@ -92,9 +99,9 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
+/build/
 develop-eggs/
-dist/
+/dist/
 downloads/
 eggs/
 .eggs/
@@ -156,21 +163,28 @@ Thumbs.db
 [Dd]esktop.ini
 
 # --- 7. Logs, Experiments Telemetry & Temporary Folders ---
-logs/
+/logs/
+outputs/logs/*.log
 *.log
-runs/
-wandb/
-tensorboard/
+/runs/
+/wandb/
+/tensorboard/
+outputs/experiments/*/tensorboard/
 *.tfevents.*
-lightning_logs/
-mlruns/
-cache/
+/lightning_logs/
+/mlruns/
+/cache/
 .cache/
-scratch/
-archive/
-archive_legacy/
-mpl_config/
-tmp/
-temp/
+outputs/cache/*
+!outputs/cache/README.md
+outputs/tmp/
+uploads/
+generated_reports/
+/scratch/
+/archive/
+/archive_legacy/
+/mpl_config/
+/tmp/
+/temp/
 *.tmp
 *.bak

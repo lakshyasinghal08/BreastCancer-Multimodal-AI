@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict
+import uuid
 
 import jwt
 
@@ -24,6 +25,7 @@ def create_access_token(*, subject: str, email: str, role: str, name: str) -> tu
     expires_seconds = int(settings.jwt_expire_minutes) * 60
     now = datetime.now(timezone.utc)
     payload: Dict[str, Any] = {
+        "jti": uuid.uuid4().hex,
         "sub": subject,
         "email": email,
         "role": role,

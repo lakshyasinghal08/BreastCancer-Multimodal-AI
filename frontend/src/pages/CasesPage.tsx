@@ -270,7 +270,17 @@ export function CasesPage() {
       ) : cases.length === 0 ? (
         <div className="saas-card">
           <div className="empty-state-box">
-            No clinical cases found matching these filters. Click <strong>+ New Clinical Case</strong> to begin.
+            <p style={{ margin: "0 0 0.75rem 0" }}>
+              No clinical cases found matching these filters. Create a case to attach multimodal scans and run inference.
+            </p>
+            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "center", flexWrap: "wrap" }}>
+              <button type="button" className="btn btn-navy btn-xs" onClick={() => setShowNewForm(true)}>
+                + Create First Case
+              </button>
+              <Link to="/analyze?mode=sample" className="btn btn-xs">
+                Try Sample Case
+              </Link>
+            </div>
           </div>
         </div>
       ) : (

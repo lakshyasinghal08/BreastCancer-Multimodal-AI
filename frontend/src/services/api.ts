@@ -20,6 +20,7 @@ import type {
   PredictResponse,
   PresetCaseResponse,
   RegisterPayload,
+  SystemStatusResponse,
   TaskType,
   UpdateCasePayload,
   WorkspaceSummaryResponse,
@@ -289,6 +290,10 @@ export async function downloadReportPdf(reportId: string): Promise<void> {
 // ---------------- Public Demo Showcase Endpoints ----------------
 export function fetchDemoCases(): Promise<DemoCasesListResponse> {
   return requestJson<DemoCasesListResponse>("/demo/cases");
+}
+
+export function fetchSystemStatus(): Promise<SystemStatusResponse> {
+  return requestJson<SystemStatusResponse>("/system/status");
 }
 
 export function fetchDemoCase(demoCaseId: string): Promise<DemoCasePayloadResponse> {

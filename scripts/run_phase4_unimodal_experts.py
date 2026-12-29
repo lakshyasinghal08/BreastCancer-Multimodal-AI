@@ -3,15 +3,10 @@
 from __future__ import annotations
 
 import json
-import sys
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
-
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
 
 from src.data.splits import load_split_manifest  # noqa: E402 - triggers src OpenMP/mpmath guards
 import pandas as pd

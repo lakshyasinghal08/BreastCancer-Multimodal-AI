@@ -7,7 +7,7 @@ import { MissingModalityPanel } from "../components/MissingModalityPanel";
 import { useToast } from "../hooks/useToast";
 import { downloadDemoReportPdf, downloadReportPdf, getReportDetail, updateCase } from "../services/api";
 import type { DemoSessionState, DiagnosticReportDetail, PredictResponse } from "../types";
-import { loadDemoSession } from "../utils/demoSession";
+import { clearDemoSession, loadDemoSession } from "../utils/demoSession";
 import { formatModalityLabel } from "../utils/validators";
 
 export function ResultPage() {
@@ -15,6 +15,12 @@ export function ResultPage() {
   const { showToast } = useToast();
   const location = useLocation();
   const isDemoRoute = location.pathname === "/results/demo" || reportId === "demo";
+
+  const handleResetDemo = () => {
+    clearDemoSession();
+    setDemoSession(null);
+    showToast("Demo session cleared.", "info");
+  };
 
   const liveState =
     (location.state as {
@@ -224,9 +230,14 @@ export function ResultPage() {
             </button>
           )}
           {isDemoRoute ? (
-            <Link to="/analyze?mode=sample" className="btn">
-              Try Another Demo Case
-            </Link>
+            <>
+              <Link to="/analyze?mode=sample" className="btn">
+                Load Another Sample
+              </Link>
+              <button type="button" className="btn" onClick={handleResetDemo}>
+                Reset Demo
+              </button>
+            </>
           ) : (
             <>
               {caseId && (

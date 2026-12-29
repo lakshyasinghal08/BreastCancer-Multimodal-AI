@@ -116,7 +116,17 @@ export function ReportsPage() {
           <h2 className="card-h">Saved Reports ({reports.length})</h2>
           {reports.length === 0 ? (
             <div className="empty-state-box">
-              No diagnostic reports stored matching your filters. Run an analysis in <strong>Live Analysis</strong> to generate your first persisted report.
+              <p style={{ margin: "0 0 0.75rem 0" }}>
+                No diagnostic reports stored matching your filters. Run an analysis in <strong>AI Analysis</strong> to generate your first persisted clinical report, or explore the public Sample Dataset Library.
+              </p>
+              <div style={{ display: "flex", gap: "0.5rem", justifyContent: "center", flexWrap: "wrap" }}>
+                <Link to="/analyze?mode=upload" className="btn btn-navy btn-xs">
+                  + Run Clinical Analysis
+                </Link>
+                <Link to="/analyze?mode=sample" className="btn btn-xs">
+                  Open Sample Dataset Library
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="table-scroll">

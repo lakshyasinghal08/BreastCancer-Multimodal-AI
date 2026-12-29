@@ -18,17 +18,19 @@ SQLite Persistence (/var/data/mammosense.db on Persistent Disk) or Managed Postg
 
 ---
 
-## 2. Render Backend Deployment (`render.yaml`)
-- **Service Definition:** [render.yaml](../../render.yaml) (`mammosense-api`, `runtime: python`, `PYTHON_VERSION=3.11.11`).
+## 2. Render Backend Deployment (`render.yaml`, `runtime.txt`, `Procfile`, `Dockerfile`)
+- **Service Definition:** [render.yaml](../../render.yaml) (`mammosense-api`, `runtime: python`, `PYTHON_VERSION=3.11.11`, matching [runtime.txt](../../runtime.txt) and [Dockerfile](../../Dockerfile)).
+- **Root Directory & Packaging:** Keep Render Root Directory at repository root (`.`). `pyproject.toml` packages `src*`, `backend*`, and `scripts*` cleanly (`pip install --no-deps --no-build-isolation -e .`) so imports like `from src.data.splits import ...` work with zero manual `sys.path` hacks from any working directory (`uvicorn backend.app.main:app` or `cd backend && uvicorn app.main:app`).
 - **Build Command (CPU PyTorch optimization):**
   ```bash
-  pip install --upgrade pip && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && pip install --no-cache-dir -r backend/requirements.txt
+  pip install --upgrade pip && pip install --no-cache-dir setuptools wheel && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && pip install --no-cache-dir -r backend/requirements.txt && pip install --no-cache-dir --no-deps --no-build-isolation -e .
   ```
   Installing CPU-only PyTorch first avoids pulling 2.5+ GB CUDA packages inside Render memory/build limits.
-- **Start Command:**
+- **Start Command (`--proxy-headers` for HTTPS behind Render):**
   ```bash
-  uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+  uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
   ```
+  *(Also mirrored in [Procfile](../../Procfile) and [Dockerfile](../../Dockerfile).)*
 - **Health Check:** `GET /health` returns active core parameter count (`85,638`), `gse45827_excluded: true`, split verification summary, and `database_status: "connected"`.
 - **Required Cloud Environment Variables:**
   - `MAMMOSENSE_ENV=production`

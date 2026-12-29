@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -15,10 +14,6 @@ import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
 
 from scripts.run_phase3_fusion import _build_fold_tensors
 from src.calibration import TemperatureScaler, compute_calibration_metrics, reliability_curve_bins

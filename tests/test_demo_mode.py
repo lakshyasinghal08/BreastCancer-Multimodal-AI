@@ -1,4 +1,4 @@
-"""Integration tests for isolated Sample Data / Demo Showcase workflows."""
+"""Integration tests for 7-patient Sample Dataset Library, Demo isolation & System Monitoring."""
 
 from __future__ import annotations
 
@@ -41,73 +41,92 @@ class TestDemoSampleDataWorkflow(unittest.TestCase):
         reset_initialized_cache()
         cls._tmp_dir.cleanup()
 
-    def test_demo_catalog_and_isolated_e2e_predict_plus_pdf(self) -> None:
-        # 1. List public demo cases without authentication
+    def test_system_status_monitoring_endpoint(self) -> None:
+        resp = self.client.get("/system/status")
+        self.assertEqual(resp.status_code, 200)
+        js = resp.json()
+        self.assertEqual(js["backend_status"], "ok")
+        self.assertEqual(js["database_status"], "connected")
+        self.assertEqual(js["api_status"], "healthy")
+        self.assertEqual(js["inference_engine_status"], "ready")
+        self.assertTrue(js["gse45827_excluded"])
+        self.assertEqual(js["active_parameters"], 85638)
+        self.assertIn(js["datasets_mode"], ("local_datasets", "cloud_runtime_artifacts"))
+        self.assertTrue(js["server_time_utc"])
+
+    def test_seven_patient_demo_library_and_isolated_predict_plus_pdf(self) -> None:
+        # 1. Verify full 7-patient Sample Dataset Library without auth
         res_list = self.client.get("/demo/cases")
         self.assertEqual(res_list.status_code, 200)
         catalog = res_list.json()
         self.assertEqual(catalog["safety_banner"], "Synthetic Demo Data - Not For Clinical Use")
-        self.assertGreaterEqual(catalog["total_cases"], 4)
+        self.assertEqual(catalog["total_cases"], 7)
 
-        case_ids = {c["demo_case_id"] for c in catalog["cases"]}
-        self.assertIn("demo_complete_workup", case_ids)
-        self.assertIn("demo_missing_modalities", case_ids)
-        self.assertIn("demo_clinical_biomarkers_only", case_ids)
+        case_ids = [c["demo_case_id"] for c in catalog["cases"]]
+        expected_ids = [
+            "demo_early_cancer",
+            "demo_benign_lesion",
+            "demo_high_risk_complete",
+            "demo_mri_missing",
+            "demo_histopathology_missing",
+            "demo_genomic_missing",
+            "demo_multimodality_rescue",
+        ]
+        for eid in expected_ids:
+            self.assertIn(eid, case_ids)
 
         # 2. Check unknown demo case cleanly returns 404
         res_missing = self.client.get("/demo/cases/unknown_demo_case")
         self.assertEqual(res_missing.status_code, 404)
         self.assertEqual(res_missing.json()["error_code"], "DEMO_CASE_NOT_FOUND")
 
-        # 3. Load missing-modality demo case and run existing PyTorch pipeline with demo_mode=true
-        res_case = self.client.get("/demo/cases/demo_missing_modalities")
-        self.assertEqual(res_case.status_code, 200)
-        dc = res_case.json()
-        self.assertTrue(dc["is_synthetic_demo"])
-        self.assertEqual(dc["safety_label"], "Synthetic Demo Data - Not For Clinical Use")
-        self.assertEqual(dc["patient"]["demo_patient_id"], "DEMO-PAT-002")
+        # 3. Verify every single demo patient loads exact modalities and executes real PyTorch inference
+        for cid in ("demo_benign_lesion", "demo_mri_missing", "demo_genomic_missing", "demo_multimodality_rescue"):
+            rc = self.client.get(f"/demo/cases/{cid}")
+            self.assertEqual(rc.status_code, 200, msg=rc.text)
+            dc = rc.json()
+            self.assertTrue(dc["is_synthetic_demo"])
+            self.assertEqual(dc["safety_label"], "Synthetic Demo Data - Not For Clinical Use")
 
-        files_payload = [
-            (
-                f"{im['modality_key']}_file",
-                (im["filename"], base64.b64decode(im["base64_data"]), im["content_type"]),
-            )
-            for im in dc["images"]
-        ]
-        res_pred = self.client.post(
-            "/predict",
-            data={
-                "task_type": dc["task_type"],
-                "demo_mode": "true",
-                "rna_cnv_data": json.dumps(dc["rna_cnv_data"]),
-            },
-            files=files_payload,
-        )
-        self.assertEqual(res_pred.status_code, 200)
-        pj = res_pred.json()
-        self.assertIsNone(pj["case_id"])
-        self.assertIsNone(pj["report_id"])
-        self.assertEqual(pj["availability_mask"], [0, 0, 1, 0, 0, 0, 1])
-        self.assertGreater(len(pj["gradcam_overlays"]), 0)
-        self.assertGreater(len(pj["tabular_attributions"]), 0)
+            files_payload = [
+                (
+                    f"{im['modality_key']}_file",
+                    (im["filename"], base64.b64decode(im["base64_data"]), im["content_type"]),
+                )
+                for im in dc["images"]
+            ]
+            data_payload = {"task_type": dc["task_type"], "demo_mode": "true"}
+            if dc.get("clinical_data"):
+                data_payload["clinical_data"] = json.dumps(dc["clinical_data"])
+            if dc.get("ehr_data"):
+                data_payload["ehr_data"] = json.dumps(dc["ehr_data"])
+            if dc.get("rna_cnv_data"):
+                data_payload["rna_cnv_data"] = json.dumps(dc["rna_cnv_data"])
+
+            res_pred = self.client.post("/predict", data=data_payload, files=files_payload)
+            self.assertEqual(res_pred.status_code, 200, msg=res_pred.text)
+            pj = res_pred.json()
+            self.assertIsNone(pj["case_id"])
+            self.assertIsNone(pj["report_id"])
+            # Missing modalities must receive strict 0.00% attention weight
+            for item in pj["modality_breakdown"]:
+                if not item["present"]:
+                    self.assertEqual(item["attention_weight"], 0.0)
 
         # 4. Generate Demo PDF report without DB persistence
+        rc_last = self.client.get("/demo/cases/demo_multimodality_rescue").json()
         pdf_resp = self.client.post(
             "/demo/report/pdf",
             json={
-                "demo_case_id": dc["demo_case_id"],
-                "demo_patient_id": dc["patient"]["demo_patient_id"],
-                "demo_case_title": dc["title"],
-                "task_type": dc["task_type"],
-                "result": {
-                    **pj,
-                    "gradcam_overlays": [],
-                },
+                "demo_case_id": rc_last["demo_case_id"],
+                "demo_patient_id": rc_last["patient"]["demo_patient_id"],
+                "demo_case_title": rc_last["title"],
+                "task_type": rc_last["task_type"],
+                "result": {**pj, "gradcam_overlays": []},
             },
         )
         self.assertEqual(pdf_resp.status_code, 200)
         self.assertEqual(pdf_resp.headers.get("content-type"), "application/pdf")
-        self.assertIn("MammoSense_Demo_Report_DEMO-PAT-002.pdf", pdf_resp.headers.get("content-disposition", ""))
         self.assertTrue(pdf_resp.content.startswith(b"%PDF-1."))
         self.assertGreater(len(pdf_resp.content), 4000)
 

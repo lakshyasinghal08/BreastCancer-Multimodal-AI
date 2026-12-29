@@ -177,6 +177,7 @@ class DemoPatientSummary(BaseModel):
 
 class DemoCaseListItem(BaseModel):
     demo_case_id: str
+    patient_tag: str
     title: str
     subtitle: str
     description: str
@@ -185,6 +186,7 @@ class DemoCaseListItem(BaseModel):
     available_modalities: List[str] = Field(default_factory=list)
     missing_modalities: List[str] = Field(default_factory=list)
     expected_highlights: str
+    research_capability: str
     safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
 
 
@@ -196,6 +198,7 @@ class DemoCasesListResponse(BaseModel):
 
 class DemoCasePayloadResponse(BaseModel):
     demo_case_id: str
+    patient_tag: str
     title: str
     subtitle: str
     description: str
@@ -204,12 +207,34 @@ class DemoCasePayloadResponse(BaseModel):
     patient: DemoPatientSummary
     available_modalities: List[str] = Field(default_factory=list)
     missing_modalities: List[str] = Field(default_factory=list)
+    research_capability: str
     images: List[PresetFileDescriptor] = Field(default_factory=list)
     clinical_data: Optional[Dict[str, float]] = None
     ehr_data: Optional[Dict[str, Any]] = None
     rna_cnv_data: Optional[Dict[str, float]] = None
     safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
     is_synthetic_demo: bool = True
+
+
+class SystemStatusResponse(BaseModel):
+    deployment_version: str
+    environment: str
+    git_commit: Optional[str] = None
+    build_time: Optional[str] = None
+    server_started_at: str
+    server_time_utc: str
+    model_version: str
+    backend_status: str
+    database_status: str
+    database_backend: str
+    api_status: str
+    inference_engine_status: str
+    device: str
+    active_parameters: int
+    detached_pipeline_parameters: int
+    memory_rss_mb: Optional[float] = None
+    gse45827_excluded: bool
+    datasets_mode: str
 
 
 class DemoPdfExportRequest(BaseModel):

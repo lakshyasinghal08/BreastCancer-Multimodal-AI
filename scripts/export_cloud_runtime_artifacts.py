@@ -7,16 +7,11 @@ inference without bundling the multi-gigabyte ``datasets/`` folder.
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
 from backend.app.services.inference_service import CDSSInferenceService
 from backend.app.services.runtime_artifacts import save_cloud_presets, save_tabular_runtime_artifacts
-from src.utils.paths import resolve_project_path
+from src.utils.paths import get_project_root, resolve_project_path
+
+PROJECT_ROOT = get_project_root()
 
 
 def main() -> int:
@@ -42,6 +37,7 @@ def main() -> int:
         service.get_real_preset("tcga_complete"),
         service.get_real_preset("tcga_missing"),
         service.get_real_preset("screening_multimodal"),
+        service.get_real_preset("screening_benign"),
     ]
     save_cloud_presets(artifacts_dir, presets)
 

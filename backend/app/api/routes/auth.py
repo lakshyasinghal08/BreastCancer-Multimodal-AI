@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import re
 import sqlite3
+from typing import Optional
 
 from fastapi import APIRouter, Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from ...auth import (
     create_access_token,
+    decode_access_token,
     get_current_user,
     hash_password,
     verify_password,
@@ -17,7 +21,7 @@ from ...auth.jwt import AuthenticationError
 from ...core.config import get_settings
 from ...core.exceptions import MammoSenseAPIError, PayloadValidationError
 from ...core.logging import get_logger
-from ...database.models import User, UserRepository
+from ...database.models import RevokedTokenRepository, User, UserRepository
 from ...database.session import get_db
 from ...schemas import (
     AuthTokenResponse,
@@ -106,11 +110,29 @@ def login(payload: LoginRequest, db: sqlite3.Connection = Depends(get_db)) -> Au
     return AuthTokenResponse(access_token=token, expires_in=expires_in, user=_to_user_public(user))
 
 
+_bearer_for_logout = HTTPBearer(auto_error=False)
+
+
 @router.post("/logout", response_model=LogoutResponse)
-def logout(current_user: User = Depends(get_current_user)) -> LogoutResponse:
-    """Acknowledge authenticated sign-out (client discards bearer JWT)."""
-    logger.info("User signed out user_id=%s", current_user.id)
-    return LogoutResponse(detail="Signed out successfully. Discard client session token.")
+def logout(
+    current_user: User = Depends(get_current_user),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_for_logout),
+    db: sqlite3.Connection = Depends(get_db),
+) -> LogoutResponse:
+    """Revoke the active bearer JWT server-side and acknowledge clinical sign-out."""
+    if credentials is not None and credentials.credentials:
+        claims = decode_access_token(credentials.credentials)
+        jti = str(claims.get("jti") or "")
+        exp_ts = claims.get("exp")
+        if jti:
+            exp_iso = (
+                datetime.fromtimestamp(float(exp_ts), tz=timezone.utc).isoformat()
+                if exp_ts is not None
+                else datetime.now(timezone.utc).isoformat()
+            )
+            RevokedTokenRepository.revoke(db, jti, exp_iso)
+    logger.info("User signed out and token revoked user_id=%s", current_user.id)
+    return LogoutResponse(detail="Signed out successfully. Active token invalidated.")
 
 
 @router.get("/me", response_model=UserPublic)

@@ -24,12 +24,14 @@ export function Navbar({
         { to: "/analyze", label: "Analysis" },
         { to: "/reports", label: "Reports" },
         { to: "/research", label: "Research" },
+        { to: "/system-status", label: "System" },
       ]
     : [
         { to: "/", label: "Platform", end: true },
-        { to: "/analyze?mode=sample", label: "Try Sample Data" },
+        { to: "/analyze?mode=sample", label: "Sample Demo" },
         { to: "/research", label: "Research" },
         { to: "/architecture", label: "Architecture" },
+        { to: "/system-status", label: "Status" },
       ];
 
   const handleGoPrimary = () => {
@@ -76,10 +78,15 @@ export function Navbar({
 
         <div className="navbar-right">
           {health ? (
-            <span className="api-dot-pill is-online" title={`Model loaded on ${health.device.toUpperCase()}`}>
+            <Link
+              to="/system-status"
+              className="api-dot-pill is-online"
+              title={`Model loaded on ${health.device.toUpperCase()} — Click for System Status`}
+              style={{ textDecoration: "none" }}
+            >
               <span className="api-dot" />
               <span>Online</span>
-            </span>
+            </Link>
           ) : (
             <button
               type="button"
@@ -94,7 +101,7 @@ export function Navbar({
 
           {isAuthenticated && user ? (
             <div className="user-nav-menu desktop-only">
-              <Link to="/workspace" className="user-pill" title={`${user.email} (${user.role})`}>
+              <Link to="/profile" className="user-pill" title={`${user.email} (${user.role}) — View Profile`}>
                 <span className="user-role-dot">{user.role}</span>
                 <span>{user.name}</span>
               </Link>

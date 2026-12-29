@@ -71,6 +71,13 @@ SCHEMA_STATEMENTS: Tuple[str, ...] = (
     """,
     "CREATE INDEX IF NOT EXISTS idx_reports_case_created ON diagnostic_reports(case_id, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_reports_user_created ON diagnostic_reports(user_id, created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS revoked_tokens (
+        jti TEXT PRIMARY KEY,
+        expires_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_revoked_expires ON revoked_tokens(expires_at)",
 )
 
 _MIGRATIONS: Tuple[Tuple[str, str, str], ...] = (

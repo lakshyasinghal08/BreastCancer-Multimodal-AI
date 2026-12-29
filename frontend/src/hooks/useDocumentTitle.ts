@@ -1,0 +1,37 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+
+const ROUTE_TITLES: Record<string, string> = {
+  "/": "MammoSense — Missing-Modality Breast Cancer CDSS",
+  "/workspace": "Dashboard — MammoSense",
+  "/patients": "Patients — MammoSense",
+  "/cases": "Clinical Cases — MammoSense",
+  "/analyze": "AI Multimodal Analysis — MammoSense",
+  "/results/demo": "Demo Evaluation Result — MammoSense",
+  "/explainability/demo": "Demo Explainable AI — MammoSense",
+  "/reports": "Diagnostic Reports — MammoSense",
+  "/research": "Verified Research Benchmarks — MammoSense",
+  "/architecture": "System Architecture — MammoSense",
+  "/system-status": "Production System Status — MammoSense",
+  "/profile": "Operator Profile — MammoSense",
+  "/login": "Sign In — MammoSense",
+  "/register": "Register — MammoSense",
+};
+
+export function useDocumentTitle() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (ROUTE_TITLES[pathname]) {
+      document.title = ROUTE_TITLES[pathname];
+      return;
+    }
+    if (pathname.startsWith("/results/")) {
+      document.title = "Diagnostic Report Result — MammoSense";
+    } else if (pathname.startsWith("/explainability/")) {
+      document.title = "Explainable AI Reasoning — MammoSense";
+    } else {
+      document.title = "MammoSense — Multimodal Breast Cancer AI";
+    }
+  }, [pathname]);
+}

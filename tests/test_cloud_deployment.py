@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,7 +20,7 @@ from backend.app.database.session import reset_initialized_cache
 from backend.app.main import create_app
 from backend.app.services.inference_service import CDSSInferenceService
 from backend.app.services.runtime_artifacts import load_cloud_preset, load_tabular_runtime_artifacts
-from src.utils.paths import resolve_project_path
+from src.utils.paths import get_environment_mode, get_project_root, resolve_project_path
 
 
 class TestCloudDeploymentReadiness(unittest.TestCase):
@@ -48,6 +49,64 @@ class TestCloudDeploymentReadiness(unittest.TestCase):
         self.assertEqual(vercel_cfg["rewrites"][0]["destination"], "/index.html")
 
         self.assertTrue((root / "docs" / "deployment" / "DATABASE_DEPLOYMENT.md").is_file())
+        self.assertEqual((root / "runtime.txt").read_text(encoding="utf-8").strip(), "python-3.11.11")
+        self.assertIn("--proxy-headers", (root / "Procfile").read_text(encoding="utf-8"))
+        self.assertIn("--proxy-headers", svc["startCommand"])
+        self.assertIn("-e .", svc["buildCommand"])
+        self.assertTrue((root / "Dockerfile").is_file())
+        self.assertTrue((root / ".dockerignore").is_file())
+        prod_env = (root / "frontend" / ".env.production").read_text(encoding="utf-8")
+        self.assertIn("VITE_API_BASE_URL=", prod_env)
+        self.assertIn("VITE_API_URL=", prod_env)
+
+    def test_zero_sys_path_hacks_and_gitignore_source_safety(self) -> None:
+        root = get_project_root()
+        for folder in ("backend", "scripts"):
+            for py_file in (root / folder).rglob("*.py"):
+                txt = py_file.read_text(encoding="utf-8")
+                self.assertNotIn("sys.path.insert", txt, msg=f"Manual sys.path hack in {py_file}")
+                self.assertNotIn("sys.path.append", txt, msg=f"Manual sys.path hack in {py_file}")
+
+        # Ensure src/data/ and src/datasets/ are never ignored by .gitignore
+        proc = subprocess.run(
+            ["git", "check-ignore", "src/data/splits.py", "src/datasets/package.py", "frontend/.env.production"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(proc.returncode, 0, msg=f"Critical files ignored: {proc.stdout}")
+
+        # Verify get_project_root works identically even from external working directories
+        orig_cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as td:
+            try:
+                os.chdir(td)
+                self.assertEqual(get_project_root(), root)
+            finally:
+                os.chdir(orig_cwd)
+
+    def test_environment_mode_auto_detection(self) -> None:
+        os.environ.pop("PYTEST_CURRENT_TEST", None)
+        os.environ.pop("MAMMOSENSE_TESTING", None)
+        os.environ["MAMMOSENSE_ENV"] = "production"
+        os.environ["RENDER"] = "true"
+        os.environ["RENDER_EXTERNAL_URL"] = "https://mammosense-api.onrender.com"
+        get_settings.cache_clear()
+        s_prod = get_settings()
+        self.assertTrue(s_prod.is_production)
+        self.assertEqual(s_prod.host, "0.0.0.0")
+        self.assertIn("https://mammosense-api.onrender.com", s_prod.cors_origins)
+        self.assertIsNotNone(s_prod.cors_origin_regex)
+
+        os.environ["MAMMOSENSE_ENV"] = "development"
+        os.environ.pop("RENDER", None)
+        os.environ.pop("MAMMOSENSE_CORS_ORIGIN_REGEX", None)
+        get_settings.cache_clear()
+        s_dev = get_settings()
+        self.assertEqual(get_environment_mode(), "development")
+        self.assertFalse(s_dev.is_production)
+        self.assertEqual(s_dev.host, "127.0.0.1")
 
     def test_dynamic_port_and_vercel_cors_preflight(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -162,3 +221,35 @@ class TestCloudDeploymentReadiness(unittest.TestCase):
             self.assertLessEqual(res.calibrated_probability, 1.0)
             self.assertEqual(len(res.gradcam_overlays), 1)
             self.assertEqual(len(res.tabular_attributions), 1)
+
+    def test_rate_limiting_hsts_and_gzip_headers(self) -> None:
+        os.environ["MAMMOSENSE_ENV"] = "production"
+        os.environ["MAMMOSENSE_JWT_SECRET"] = "test-prod-jwt-secret-key-at-least-32-chars"
+        os.environ["MAMMOSENSE_RATE_LIMIT_PER_MIN"] = "2"
+        get_settings.cache_clear()
+        reset_initialized_cache()
+
+        with tempfile.TemporaryDirectory() as td:
+            os.environ["MAMMOSENSE_DATABASE_URL"] = f"sqlite:///{Path(td) / 'rate_test.db'}"
+            get_settings.cache_clear()
+            prod_app = create_app()
+            with TestClient(prod_app) as client:
+                r1 = client.get(
+                    "/benchmarks",
+                    headers={"X-Forwarded-Proto": "https", "Accept-Encoding": "gzip"},
+                )
+                self.assertEqual(r1.status_code, 200)
+                self.assertIn("max-age=31536000", r1.headers.get("strict-transport-security", ""))
+                self.assertEqual(r1.headers.get("x-content-type-options"), "nosniff")
+                self.assertEqual(r1.headers.get("x-frame-options"), "DENY")
+
+                r2 = client.get("/system/status")
+                self.assertEqual(r2.status_code, 200)
+
+                # 3rd non-health request within 60s must trigger 429 RATE_LIMIT_EXCEEDED
+                r3 = client.get("/models")
+                self.assertEqual(r3.status_code, 429)
+                self.assertEqual(r3.json()["error_code"], "RATE_LIMIT_EXCEEDED")
+
+                # /health remains exempt so Render probes are never throttled
+                self.assertEqual(client.get("/health").status_code, 200)

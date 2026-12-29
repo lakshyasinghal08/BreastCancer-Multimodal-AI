@@ -1,4 +1,5 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, useState, type ErrorInfo, type ReactNode } from "react";
+import { ENV_CONFIG } from "../utils/env";
 
 interface Props {
   children: ReactNode;
@@ -26,12 +27,22 @@ export class ErrorBoundary extends Component<Props, State> {
   public render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="card" style={{ maxWidth: 620, margin: "3rem auto" }} role="alert">
-          <h2 className="card-title">MammoSense Encountered an Unexpected View Error</h2>
-          <p className="card-desc">
-            The interface recovered safely without crashing. You can reset the view below or return to Home.
+        <div className="saas-card" style={{ maxWidth: 640, margin: "3rem auto" }} role="alert">
+          <h2 className="card-h">MammoSense Encountered an Unexpected View Error</h2>
+          <p className="card-sub">
+            The clinical interface recovered safely without crashing. You can reset this view or return to the platform home.
           </p>
-          <div style={{ fontSize: "0.82rem", color: "#991b1b", marginBottom: "1rem" }}>
+          <div
+            style={{
+              padding: "0.75rem",
+              background: "#fff1f2",
+              border: "1px solid #fecdd3",
+              borderRadius: "8px",
+              fontSize: "0.82rem",
+              color: "#991b1b",
+              marginBottom: "1rem",
+            }}
+          >
             {this.state.message}
           </div>
           <button
@@ -54,31 +65,75 @@ export class ErrorBoundary extends Component<Props, State> {
 export function RetryableError({
   message,
   onRetry,
+  technicalDetail,
 }: {
   message: string;
   onRetry: () => void;
+  technicalDetail?: string;
 }) {
+  const [showTech, setShowTech] = useState(false);
+
   return (
-    <div className="error-panel" role="alert">
-      <div>
-        <strong>Connection Issue:</strong> {message}. Verify the FastAPI server is running on{" "}
-        <code>http://127.0.0.1:8000</code>.
+    <div
+      className="error-panel"
+      role="alert"
+      style={{ flexDirection: "column", alignItems: "stretch", gap: "0.65rem" }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+        <div>
+          <strong>API Connection Alert:</strong> {message}
+        </div>
+        <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => setShowTech((prev) => !prev)}
+          >
+            {showTech ? "Hide Details" : "Technical Details"}
+          </button>
+          <button type="button" className="btn btn-xs btn-navy" onClick={onRetry}>
+            Retry
+          </button>
+        </div>
       </div>
-      <button type="button" className="btn btn-xs" onClick={onRetry}>
-        Retry Connection
-      </button>
+
+      {showTech && (
+        <div
+          style={{
+            padding: "0.65rem 0.75rem",
+            background: "rgba(255,255,255,0.75)",
+            border: "1px solid #fecdd3",
+            borderRadius: "8px",
+            fontSize: "0.77rem",
+            color: "#7f1d1d",
+          }}
+        >
+          <div>
+            <strong>Configured API Target:</strong>{" "}
+            <code>{ENV_CONFIG.apiBaseUrl || "Not configured (VITE_API_BASE_URL)"}</code>
+          </div>
+          <div>
+            <strong>Timeout Budget:</strong> <code>{ENV_CONFIG.apiTimeoutMs} ms</code>
+          </div>
+          {technicalDetail && (
+            <div style={{ marginTop: "0.25rem", wordBreak: "break-word" }}>
+              <strong>Detail:</strong> <code>{technicalDetail}</code>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 export function PageSkeleton({ cards = 2 }: { cards?: number }) {
   return (
-    <div>
+    <div aria-busy="true" aria-label="Loading content">
       {Array.from({ length: cards }).map((_, idx) => (
-        <div className="card" key={idx}>
+        <div className="saas-card" key={idx} style={{ marginBottom: "1rem" }}>
           <div className="skeleton" style={{ height: 22, width: "36%", marginBottom: "0.75rem" }} />
           <div className="skeleton" style={{ height: 14, width: "68%", marginBottom: "1rem" }} />
-          <div className="skeleton" style={{ height: 120, width: "100%" }} />
+          <div className="skeleton" style={{ height: 112, width: "100%" }} />
         </div>
       ))}
     </div>

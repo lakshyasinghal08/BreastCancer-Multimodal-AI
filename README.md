@@ -4,229 +4,338 @@
 
 # MammoSense
 
-### Missing-Modality-Resilient, Lightweight & Explainable Multimodal Breast Cancer CDSS
+### Missing-Modality-Resilient, Lightweight & Explainable Multimodal Breast Cancer Clinical Decision Support System
 
 <p>
-  <strong>Unified 7-Modality Adaptive Gated Fusion</strong> &bull;
-  <strong>Grad-CAM &amp; Permutation SHAP</strong> &bull;
-  <strong>Calibrated Triage &amp; Public Demo Mode</strong>
+  <strong>Unified 7-Modality Masked Adaptive Gated Attention Fusion</strong> &bull;
+  <strong>Grad-CAM / Grad-CAM++ &amp; Permutation SHAP</strong> &bull;
+  <strong>Temperature-Scaled Uncertainty Triage &amp; Cloud SaaS</strong>
 </p>
 
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-0f172a?style=for-the-badge&logo=python&logoColor=white)](#-quick-start)
-[![PyTorch 2.x](https://img.shields.io/badge/PyTorch-85%2C638%20Fusion%20Params-1e3a8a?style=for-the-badge&logo=pytorch&logoColor=white)](#-research-architecture--innovation)
-[![FastAPI](https://img.shields.io/badge/Backend-FastAPI%20%2B%20SQLite-059669?style=for-the-badge&logo=fastapi&logoColor=white)](#-system-architecture)
-[![React 19 + TypeScript](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite-0284c7?style=for-the-badge&logo=react&logoColor=white)](#-system-architecture)
-[![Deploy Render + Vercel](https://img.shields.io/badge/Deploy-Render%20%2B%20Vercel-4338ca?style=for-the-badge&logo=vercel&logoColor=white)](#-cloud-deployment-render--vercel)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11.11-0f172a?style=for-the-badge&logo=python&logoColor=white)](#-installation)
+[![PyTorch](https://img.shields.io/badge/PyTorch-85%2C638%20Fusion%20Params-1e3a8a?style=for-the-badge&logo=pytorch&logoColor=white)](#-research-results)
+[![FastAPI](https://img.shields.io/badge/Backend-FastAPI%20%2B%20SQLite-059669?style=for-the-badge&logo=fastapi&logoColor=white)](#-api-documentation)
+[![React 19 + TypeScript](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite-0284c7?style=for-the-badge&logo=react&logoColor=white)](#-technology-stack)
+[![Render + Vercel](https://img.shields.io/badge/Deployment-Render%20%2B%20Vercel%20%2B%20Docker-4338ca?style=for-the-badge&logo=vercel&logoColor=white)](#-deployment)
 [![License: MIT](https://img.shields.io/badge/License-MIT-334155?style=for-the-badge)](LICENSE)
 
 <br />
 
-[Architecture](#-system-architecture) &bull;
-[Research Innovation](#-research-architecture--innovation) &bull;
-[Verified Benchmarks](#-verified-benchmarks-outputsfinal_experiments) &bull;
-[Sample Data Demo Mode](#-dual-clinical-workflow--sample-data-mode) &bull;
-[Cloud Deploy](#-cloud-deployment-render--vercel) &bull;
-[Verification](#-testing--verification)
+[Overview](#overview) &bull;
+[Innovation](#innovation) &bull;
+[Architecture](#architecture) &bull;
+[AI Pipeline](#ai-pipeline) &bull;
+[Demo Mode](#demo-mode) &bull;
+[Deployment](#deployment) &bull;
+[API Docs](#api-documentation) &bull;
+[Research Results](#research-results)
 
 </div>
 
 ---
 
-> **Clinical Governance Notice:** MammoSense is an academic **Clinical Decision Support System (CDSS)** research platform and is **not** cleared for standalone medical diagnosis. Synthetic demo personas (`DEMO-PAT-*`) are strictly isolated from patient databases and explicitly stamped **`Synthetic Demo Data - Not For Clinical Use`**. All research figures below originate strictly from frozen local cohorts (`datasets/`) and verified experiment logs (`outputs/final_experiments/`).
+> **Clinical Safety Notice:** MammoSense is a research **Clinical Decision Support System (CDSS)** platform and is **not** cleared for standalone clinical diagnosis. Every model output, uncertainty metric, triage tier, and explanation must be reviewed by a certified clinician. All built-in demo cases (`Patient A`–`Patient G`) are strictly flagged **`Synthetic Demo Data - Not For Clinical Use`** and isolated from database records. Every research metric below originates solely from verified local cohorts (`datasets/`) and frozen outputs (`outputs/final_experiments/`).
 
 ---
 
-## ⚡ At a Glance
+## Overview
 
-<table>
-  <tr>
-    <td width="25%" valign="top">
-      <h3>85,638 Params</h3>
-      <sub><b>0.327 MB</b> fusion core (<code>final_proposed_7mod.pt</code>) &mdash; 14.11M microarray network cleanly detached.</sub>
-    </td>
-    <td width="25%" valign="top">
-      <h3>1.58 ms CPU</h3>
-      <sub>Real-time CPU inference (<code>2.60 ms</code> p95) with <b>0.4356 MFLOPs</b> per forward pass.</sub>
-    </td>
-    <td width="25%" valign="top">
-      <h3>0.00% Ghost Weight</h3>
-      <sub>Explicit 7-bit masking (<code>M<sub>i</sub></code>) forces unavailable modalities to <code>-&infin;</code> before softmax.</sub>
-    </td>
-    <td width="25%" valign="top">
-      <h3>0 Leakage Splits</h3>
-      <sub><b>2,685</b> unique namespaced patients (<code>1,890 / 404 / 405</code>) + 5-fold stratified TCGA CV.</sub>
-    </td>
-  </tr>
-</table>
+**MammoSense** combines reproducible multimodal oncology AI research with a production-ready **FastAPI + React/TypeScript** clinical SaaS platform. Designed for real-world hospital workflows where patients rarely arrive with all seven diagnostic workups completed simultaneously, MammoSense accepts **any subset of 1 to 7 breast cancer modalities** and produces calibrated predictions, 20-pass Monte Carlo Dropout uncertainty estimates, clinical triage recommendations, visual/feature explainability, and downloadable two-page PDF clinical reports.
+
+Supported modalities:
+1. **Mammography** (`CBIS-DDSM`)
+2. **Ultrasound** (`BUSI`)
+3. **Histopathology** (`IDC` patches & `TCGA` whole-slide tiles)
+4. **Breast MRI** (`TCGA-BRCA` DCE-MRI slices)
+5. **Clinical Biomarkers** (`WBCD` 30-feature FNA cytomorphometry)
+6. **Electronic Health Records** (`BRCA-33` / `TCGA-30`)
+7. **Genomic Profiling** (`TCGA RNA_CNV-331` compressed via fold-isolated `PCA-16`, with `GSE45827` 54,675-probe microarray isolated as a standalone unimodal benchmark)
 
 ---
 
-## 🎯 Why MammoSense?
+## Research Problem
 
-Real-world breast oncology clinics rarely possess all imaging scans, histopathology slides, EHR charts, and transcriptomic assays simultaneously. Naive fusion systems fail at inference time or ingest zero-padded vectors that silently distort risk probabilities.
-
-MammoSense solves this end-to-end inside a **calibrated, explainable SaaS CDSS**:
-
-1. **Zero-Crash Missing-Modality Resilience:** Accept any subset ($k = 1 \dots 7$) of radiology, pathology, clinical biomarkers, EHR, or genomic profiles without crashing or distorting attention weights.
-2. **Strict Coalition Explainability:** Live **Grad-CAM / Grad-CAM++** lesion overlays, **Permutation SHAP** tabular drivers, and quantitatively verified attention faithfulness.
-3. **Safety-First Triage Calibration:** Validation-fit **Temperature Scaling** (ECE `0.3408 → 0.1250`) paired with **20-pass MC Dropout** uncertainty routing uncertain cases to Tier 3 specialist escalation.
-4. **Immediate Try-Without-Files Showcase:** Public **Use Sample Data** workflow lets reviewers, mentors, and judges run live PyTorch inference and download a watermarked 2-page PDF report without uploading private medical scans.
+Multimodal clinical AI models commonly fail in practical oncology workflows for four reasons:
+1. **Incomplete Patient Intake:** Conventional concatenation networks expect fixed-size vectors for every modality, failing when imaging or sequencing is missing or distorting logits via naive zero-padding.
+2. **Cross-Cohort Pairing Leakage:** Pairing unrelated single-modality cohorts artificially inflates benchmark scores through dataset-origin shortcuts rather than biological synergy.
+3. **Overweight Microarray Encoders:** High-dimensional genomic towers (e.g., `54,675`-probe `GSE45827` at `14.11M` params / `53.84 MB`) bloat fusion deployment footprints when left coupled inside runtime graphs.
+4. **Opaque Uncalibrated Outputs:** Raw softmax scores without temperature scaling or epistemic uncertainty hide borderline high-risk cases that require clinician escalation.
 
 ---
 
-## 🏗 System Architecture
+## Innovation
+
+MammoSense addresses all four gaps inside one unified, leak-free framework:
+
+- **Zero-Crash Modality Masking ($M_i \in \{0,1\}^7$):** Unavailable modalities are masked with `-inf` prior to softmax in `MaskedAdaptiveGatedAttention`, mathematically guaranteeing `max_weight_when_absent == 0.0` so absent modalities exert strictly zero influence.
+- **Stochastic Modality Dropout:** During 5-fold training, random active modality subsets are dropped while keeping $\ge 1$ modality active per patient, teaching graceful single-modality and multi-missing fallback.
+- **Decoupled Task Heads & Cohort Integrity:** Unpaired screening benchmarks (`2,563` single-modality patients) are kept isolated from paired `TCGA-BRCA` (`N = 122`, $k \in [2, 4]$ modalities) via dedicated linear heads (`head_diagnosis`, `head_t_stage`, `head_survival`), plus namespaced patient IDs preventing raw numeric ID collision (`8913`).
+- **Lightweight Detached Footprint:** Detaching `GSE45827` and compressing `TCGA RNA_CNV-331` via fold-isolated `PCA(16)` yields a core fusion module with **`85,638` parameters (`0.327 MB`)** running in **`1.579 ms` mean CPU latency**.
+- **Faithful Multi-Level XAI & 3-Tier Triage:** Combines `Grad-CAM` / `Grad-CAM++`, permutation `SHAP`, modality attention weights verified by ablation faithfulness (`|ΔP| = 0.305` on `w_max` vs `0.011` on `w_min`), Temperature Scaling calibration, and MC Dropout (`T = 20`) 3-tier clinical triage.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    UI["Vercel Edge SPA<br/>React 19 + TypeScript + Vite"] -->|HTTPS JSON + Bearer JWT| API["Render FastAPI Service<br/>Auth · Cases · DemoService · PDF"]
-    API -->|Upload or Sample Data| EXT["Detached Modality Extractors<br/>CNN Vision (~0.15M) + Clinical/EHR/PCA-16 MLPs"]
-    EXT -->|"128-D Tokens + 7-Bit Mask Mᵢ"| FUSE["Unified7ModalityFusionNet<br/>Masked Adaptive Gated Attention (85,638 params)"]
-    FUSE --> HEAD["Decoupled Task Heads<br/>Diagnosis · T-Stage · Survival"]
-    HEAD --> XAI["Temp Scaling + 20-Pass MC Dropout<br/>Grad-CAM / ++ · SHAP · 2-Page PDF"]
-    API <--> DB[("SQLite WAL / PostgreSQL<br/>(Demo Mode Strictly Excluded)")]
+    UI["Vercel Frontend<br/>React 19 + TypeScript + Vite SPA"] -->|HTTPS REST + Bearer JWT + GZip| API["Render Backend API<br/>FastAPI · Auth/Revocation · Rate Limit · Cases · PDF"]
+    API -->|Local Upload or 7 Demo Presets| ENC["Detached Modality Encoders<br/>4 Compact CNNs (~0.15M) + Clinical/EHR/PCA-16 MLPs"]
+    ENC -->|"128-D Tokens + 7-Bit Mask Mᵢ"| CORE["Unified7ModalityFusionNet<br/>Masked Adaptive Gated Attention (85,638 params)"]
+    CORE --> HEADS["Decoupled Linear Heads<br/>Diagnosis · T-Stage · Survival"]
+    API --> DB[("SQLite / PostgreSQL Ready<br/>Users · Patients · Cases · Reports · Revoked Tokens")]
 ```
 
-### Clean Modular Repository
-
-| Directory | Responsibility |
-| :--- | :--- |
-| [`backend/`](backend/) | Production FastAPI service: JWT auth (`PBKDF2-HMAC-SHA256`), RBAC, SQLite persistence, live PyTorch inference, isolated `DemoService`, cloud `runtime_artifacts`, and 2-page PDF generation |
-| [`frontend/`](frontend/) | Code-split React 19 + TypeScript + Vite SaaS client (`72` transformed modules, Vercel SPA routing, interactive Upload & Sample Data flows, Result & Explainability views) |
-| [`src/`](src/) | Core PyTorch modality encoders, `Unified7ModalityFusionNet`, Temperature Scaler, Grad-CAM/Grad-CAM++/SHAP explainers, profiler, and leakage-free data pipeline |
-| [`outputs/final_experiments/`](outputs/final_experiments/) | Frozen trained checkpoints (`7` detached runtime `.pt` files tracked for cloud deploy), ablations, calibration audits, noise curves, and DeLong/McNemar statistics |
-| [`docs/`](docs/) | [API Documentation](docs/API_DOCUMENTATION.md), [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md), [Cloud Deployment Guide](docs/deployment/DEPLOYMENT_ARCHITECTURE.md), and [Database Deployment](docs/deployment/DATABASE_DEPLOYMENT.md) |
-| [`tests/`](tests/) | Automated `unittest` suite (`57` tests covering splits, checkpoints, Auth/RBAC, DB persistence, cloud artifact equivalence, CORS preflight, and isolated Demo workflows) |
+Repository layout:
+- `src/` — Reproducible PyTorch architectures, preprocessing, training, calibration, XAI, and path utilities (`pyproject.toml` installs `src*`, `backend*`, `scripts*`).
+- `backend/` — FastAPI SaaS API (`auth`, `patients`, `cases`, `inference`, `demo`, `presets`, `registry`, `system`), SQLite WAL persistence with token revocation, sliding-window rate limiter, GZip compression, PDF generator, and cloud scaler artifacts (`backend/artifacts/`).
+- `frontend/` — React 19 + TypeScript + Vite SPA with code-split lazy routes, interactive 7-patient Sample Demo Library, explainability viewer, benchmark showcase, and system status monitor.
+- `configs/` — YAML experiment, expert, and fusion configuration contracts.
+- `outputs/splits/` & `outputs/final_experiments/` — Locked zero-leakage patient splits, trained checkpoints, OOF predictions, and verified CSV metrics.
+- `docs/` — Deployment architecture, PostgreSQL migration & backup plan, model cards, and phase engineering reports.
 
 ---
 
-## 🔬 Research Architecture & Innovation
+## AI Pipeline
 
-<table>
-  <thead>
-    <tr>
-      <th>Pillar</th>
-      <th>Mechanism Implemented</th>
-      <th>Verified Quantitative Outcome</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><b>Missing-Modality Masking (<code>M<sub>i</sub></code>)</b></td>
-      <td><code>e<sub>k</sub></code> masked to <code>-&infin;</code> whenever <code>M<sub>i,k</sub> == 0</code>, paired with stochastic Modality Dropout (<code>p = 0.25</code>)</td>
-      <td><code>0.00%</code> weight verified programmatically on absent slots; retains <b>99.68%</b> AUC dropping SVS &amp; <b>117.24%</b> dropping RNA_CNV</td>
-    </tr>
-    <tr>
-      <td><b>Shortcut-Free Multi-Task Heads</b></td>
-      <td>Decoupled linear heads (<code>head_diagnosis</code>, <code>head_t_stage</code>, <code>head_survival</code>) atop regularized <code>R<sup>128</sup></code> gated tokens</td>
-      <td>Prevents cross-cohort benign-vs-malignant leakage; fold-isolated <code>StandardScaler + PCA(16)</code> prevents 331-gene overfitting</td>
-    </tr>
-    <tr>
-      <td><b>Causal XAI Faithfulness</b></td>
-      <td>Live <code>Grad-CAM</code>, <code>Grad-CAM++</code>, permutation <code>SHAP</code>, and attention perturbation ablation checks</td>
-      <td>Masking <code>w<sub>max</sub></code> shifts prediction by <code>0.3049 &plusmn; 0.2949</code> (<code>36.07%</code> flips) vs. <code>0.0115 &plusmn; 0.0236</code> for <code>w<sub>min</sub></code></td>
-    </tr>
-    <tr>
-      <td><b>Calibration &amp; Clinical Triage</b></td>
-      <td>Validation-fit Temperature Scaling + 20-pass MC Dropout epistemic agreement</td>
-      <td>ECE reduced <code>0.3408 &rarr; 0.1250</code>; Brier <code>0.3723 &rarr; 0.2615</code>; Triage splits <code>21.31% / 31.97% / 46.72%</code></td>
-    </tr>
-  </tbody>
-</table>
+1. **Patient Intake & Validation:** Accepts 1–7 uploaded modalities (`PNG`/`JPG`/`TIFF` images `<= 25 MB`; `JSON`/`CSV` clinical/EHR/RNA tables `<= 2 MB`), verifies file signatures via Pillow, and generates a 7-bit binary availability mask `M_i`.
+2. **Modality-Specific Feature Extraction:** Active images run through compact GAP-pooled 4-stage CNNs (`~0.15M` params each); active tabular/genomic vectors pass through pre-fitted Z-score/PCA(16) preprocessors (`datasets/` locally or `backend/artifacts/` in cloud containers) into Residual MLPs.
+3. **Shared Latent Projection & Masking:** Active `128`-D representations receive modality identity embeddings and pass through `MaskedAdaptiveGatedAttention`, setting attention logits for `m_k = 0` to `-inf` prior to softmax.
+4. **Calibrated Inference & Epistemic Uncertainty:** Outputs `head_diagnosis`, `head_t_stage`, or `head_survival` logits, applies validation-fitted `TemperatureScaler` (`T`), and performs `20`-pass MC Dropout to quantify predictive std, entropy, mutual information, and 3-tier clinical triage (`Tier 1 Auto-Report`, `Tier 2 Standard Review`, `Tier 3 Escalate Uncertain`).
+5. **Explainability Generation:** Computes live `Grad-CAM` and `Grad-CAM++` overlays on supplied imaging slices, permutation `SHAP` feature attributions on active tabular vectors, and normalized modality attention breakdown.
 
 ---
 
-## 📊 Verified Benchmarks (`outputs/final_experiments/`)
+## Features
 
-Evaluated under strict two-track patient separation across **2,685** clean patients (`CBIS_P_*`, `BUSI_*`, `HISTO_*`, `CLIN_*`, `GSE_*`, `TCGA-*`):
-
-<details open>
-<summary><b>Track A &amp; Track B Performance Summary (Click to collapse)</b></summary>
-
-| Track / Model | Evaluation Protocol (`n`) | Accuracy | F1-Score | ROC-AUC (or Mean ± SD) | PR-AUC | Parameters (`MB`) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `Clinical WBCD` | Patient Test (`85`) | `0.9412` | `0.9254` | `0.9882` | `0.9872` | `43,490` (`0.166`) |
-| `Genomic GSE45827` (Isolated) | Patient Test (`22`) | `0.8636` | `0.9231` | `1.0000` | `1.0000` | `14,114,568` (`53.843`) |
-| `Histopathology IDC` | Patient Test (`544`) | `0.8070` | `0.8094` | `0.8838` | `0.8799` | `153,650` (`0.586`) |
-| `BUSI Ultrasound` | Patient Test (`116`) | `0.7845` | `0.5283` | `0.7689` | `0.5093` | `153,362` (`0.585`) |
-| `EHR BRCA (Survival)` | Patient Test (`48`) | `0.7500` | `0.5000` | `0.6125` | `0.2950` | `63,618` (`0.243`) |
-| `CBIS-DDSM Mammography` | Patient Test (`135`) | `0.5852` | `0.2000` | `0.5700` | `0.5491` | `153,362` (`0.585`) |
-| `TCGA EHR-33 (T-Stage)` | 5-Fold CV (`47`) | `0.7021` | `0.7407` | `0.7331` (`0.7194±0.1719`) | `0.7516` | `23,170` (`0.088`) |
-| `TCGA MRI (T-Stage)` | 5-Fold CV (`122`) | `0.6557` | `0.7000` | `0.6522` (`0.6361±0.1017`) | `0.7347` | `8,514` (`0.032`) |
-| `Exp 2: ConcatFusionNet (pca_16)` | 5-Fold CV (`122`) | `0.5082` | `0.5833` | `0.4461` (`0.5007±0.1731`) | `0.5619` | `157,442` (`0.601`) |
-| `Exp 3: LateFusionEnsemble (pca_16)` | 5-Fold CV (`122`) | `0.4836` | `0.5655` | `0.5031` (`0.5235±0.1091`) | `0.5872` | `93,454` (`0.356`) |
-| **`Exp 4: Proposed Unified 7-Mod (pca_16)`** | **5-Fold CV (`122`)** | **`0.5656`** | **`0.6443`** | **`0.5286` (`0.5701±0.1027`)** | **`0.6426`** | **`85,638` (`0.327`)** |
-
-- **Unified Multi-Task Verification:** `Head A (diagnosis)` test (`n=342`): **`ROC-AUC = 0.8822`**, `PR-AUC = 0.8873`; `Head B (t_stage)` CV (`n=122`): `0.5701 ± 0.1027`; `Head C (survival)` test (`n=48`): `0.5798`.
-- **Honest Scientific Scope:** Paired multi-modality overlap is bounded to `N = 122` TCGA-BRCA cases (`k = 2..4`), yielding underpowered DeLong comparisons (`p = 0.0958` vs Concat, `p = 0.5476` vs LateFusion).
-
-</details>
+- **Clinical SaaS Workspace:** Role-based registration/sign-in (`doctor`, `researcher`, `admin`), PBKDF2-HMAC-SHA256 password hashing (310,000 iterations), HS256 JWT authentication with server-side token revocation on `POST /auth/logout`.
+- **Patient, Case & Report Longitudinal History:** Full CRUD workflow linking `Patients -> Clinical Cases -> AI Inference -> Diagnostic Reports -> Two-Page Clinical PDF Export`.
+- **Privacy-Safe Persistence:** Raw uploaded images and full genomic blobs are never written to disk or persisted inside database rows—only de-identified summaries, attention scores, and calibration metadata are stored.
+- **Zero-Auth Public Demo & Research Showcase:** Visitors can run real PyTorch predictions on curated sample patients without uploading files, inspect research benchmarks (`/research`), explore interactive model flow (`/architecture`), and verify live cloud health (`/system-status`).
+- **Hardened Cloud Security:** Strict CORS policies, `GZipMiddleware`, configurable sliding-window rate limiting (`429 RATE_LIMIT_EXCEEDED`), security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HTTPS `Strict-Transport-Security`, `Cache-Control: no-store`), and `X-Request-ID` request tracing.
 
 ---
 
-## 🧪 Dual Clinical Workflow & Sample Data Mode
+## Demo Mode
 
-MammoSense offers two cleanly separated evaluation experiences on `/analyze`:
+MammoSense includes an isolated **Sample Dataset Library** (`DemoService` + `backend/artifacts/*.json`) featuring **seven realistic scenarios** built from verified cohort structures and clearly marked **`Synthetic Demo Data - Not For Clinical Use`**:
 
-| Mode | Access | Data Source | Persistence & PDF Watermark |
+| Sample ID | Profile | Active Modalities (`M_i`) | Purpose |
 | :--- | :--- | :--- | :--- |
-| **Option 1: Upload Your Own Data** | Authenticated Workspace (`/workspace`, `/patients`, `/cases`, `/analyze`) or Anonymous Upload | User-uploaded imaging scans (`.png/.jpg/.tif`) & tabular CSV/JSON | Saved to SQLite/PostgreSQL when signed in (`MammoSense_Report_*.pdf`, raw scans excluded) |
-| **Option 2: Use Sample Data** | **Public — No Login Required** (`Home → Analyze → Use Sample Data → /results/demo`) | Controlled synthetic demo personas (`DEMO-PAT-001`..`004`) paired with real model-compatible modalities | **0 DB writes guaranteed**; Demo Result, Explainability (`/explainability/demo`), and Demo PDF stamped **`Synthetic Demo Data - Not For Clinical Use`** |
+| `demo_early_cancer` | **Patient A — Early Breast Cancer** | Ultrasound, Clinical (`WBCD-30`) | Demonstrates multimodal screening concordant detection |
+| `demo_benign_lesion` | **Patient B — Benign Lesion** | Mammography, Clinical (`WBCD-30`) | Demonstrates low-risk calibrated benign triage |
+| `demo_high_risk_complete` | **Patient C — High-Risk Staging** | Histopathology, MRI, EHR, RNA_CNV | Full 4-modality TCGA paired baseline (`T1 vs T2+`) |
+| `demo_mri_missing` | **Patient D — Missing MRI** | Histopathology, EHR, RNA_CNV | Verifies `w_mri = 0.00%` graceful masking |
+| `demo_histopathology_missing` | **Patient E — Missing SVS** | MRI, EHR, RNA_CNV | Verifies resilience without pathology slide |
+| `demo_genomic_missing` | **Patient F — Missing Genomic** | Histopathology, MRI, EHR | Verifies staging inference without RNA_CNV sequencing |
+| `demo_multimodality_rescue` | **Patient G — Conflicting Imaging** | Mammography, Ultrasound, Clinical | Demonstrates ultrasound + biomarker dense-breast rescue |
 
 ---
 
-## 🚀 Quick Start
+## Screenshots
 
-### Local Development (Two Terminals)
+The repository stores verified publication and XAI visualizations directly under `outputs/final_experiments/`:
 
-```powershell
-# 1. Start FastAPI Backend (from repository root)
-cp backend/.env.example backend/.env
-pip install -r backend/requirements.txt
-uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
-```
+- **Multimodal Missing-Modality Retention Curve:** [`outputs/final_experiments/evaluation/missing_modality_retention.png`](outputs/final_experiments/evaluation/missing_modality_retention.png)
+- **Temperature-Scaled Reliability Diagram:** [`outputs/final_experiments/evaluation/reliability_diagram.png`](outputs/final_experiments/evaluation/reliability_diagram.png)
+- **Modality Attention Distribution:** [`outputs/final_experiments/evaluation/xai/modality_attention_weights.png`](outputs/final_experiments/evaluation/xai/modality_attention_weights.png)
+- **BUSI Ultrasound Noise Robustness Curve:** [`outputs/final_experiments/evaluation/busi_ultrasound_noise.png`](outputs/final_experiments/evaluation/busi_ultrasound_noise.png)
+- **Grad-CAM Visual Explanations:** [`gradcam_mammography.png`](outputs/final_experiments/evaluation/xai/gradcam_mammography.png), [`gradcam_ultrasound.png`](outputs/final_experiments/evaluation/xai/gradcam_ultrasound.png), [`gradcam_histopathology_idc.png`](outputs/final_experiments/evaluation/xai/gradcam_histopathology_idc.png), [`gradcam_mri.png`](outputs/final_experiments/evaluation/xai/gradcam_mri.png)
+- **Permutation SHAP Explanations:** [`shap_clinical_wbcd.png`](outputs/final_experiments/evaluation/xai/shap_clinical_wbcd.png), [`shap_tcga_ehr.png`](outputs/final_experiments/evaluation/xai/shap_tcga_ehr.png), [`shap_tcga_rna_cnv.png`](outputs/final_experiments/evaluation/xai/shap_tcga_rna_cnv.png)
 
-```powershell
-# 2. Start React + TypeScript Frontend
-cd frontend
-cp .env.example .env.local
-npm install
-npm run dev -- --host 127.0.0.1 --port 5173
-```
-
-- **Web Platform:** `http://127.0.0.1:5173`
-- **Sample Data Demo:** `http://127.0.0.1:5173/analyze?mode=sample`
-- **Swagger / OpenAPI Docs:** `http://127.0.0.1:8000/docs`
+Live UI views served by `frontend/src/pages/`:
+- `/` (`HomePage`), `/analyze` (`AnalyzePage` with 7-patient Demo Mode + Custom Upload), `/results/demo` & `/results/:reportId` (`ResultPage`), `/explainability/demo` & `/explainability/:reportId` (`ExplainabilityPage`), `/workspace` (`WorkspacePage`), `/patients` (`PatientsPage`), `/cases` (`CasesPage`), `/reports` (`ReportsPage`), `/research` (`ResearchPage`), `/architecture` (`ArchitecturePage`), `/system-status` (`SystemStatusPage`), `/profile` (`ProfilePage`).
 
 ---
 
-## ☁️ Cloud Deployment (Render + Vercel)
+## Live Demo
 
-MammoSense deploys cleanly from GitHub without pushing multi-gigabyte `datasets/`:
-
-1. **Backend on Render ([`render.yaml`](render.yaml)):**
-   - Uses CPU-only PyTorch wheels (`--index-url https://download.pytorch.org/whl/cpu`) and `uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`.
-   - Boots cleanly using the `7` git-whitelisted runtime checkpoints (`~9.4 MB`) + pre-fitted scalers/presets in `backend/artifacts/` (`~4.9 MB`).
-   - Set `MAMMOSENSE_CORS_ORIGINS=https://<your-app>.vercel.app` and override `MAMMOSENSE_JWT_SECRET` (auto-generated by Blueprint).
-2. **Frontend on Vercel ([`frontend/vercel.json`](frontend/vercel.json)):**
-   - Set **Root Directory = `frontend`**, Framework = `Vite`, Build Command = `npm run build`, Output Directory = `dist`.
-   - Set Environment Variables: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` and `VITE_API_TIMEOUT_MS=90000`.
-3. **Database Persistence:** See [`docs/deployment/DATABASE_DEPLOYMENT.md`](docs/deployment/DATABASE_DEPLOYMENT.md) for Render Persistent Disk SQLite setup (`/var/data/mammosense.db`) and PostgreSQL migration instructions.
+- **Cloud Blueprints Included:** Pre-configured [`render.yaml`](render.yaml) (FastAPI + CPU PyTorch API) and [`frontend/vercel.json`](frontend/vercel.json) (React SPA).
+- **Important Note:** No hosted public URL is hardcoded here until you link the GitHub repository to your Render and Vercel accounts and set `VITE_API_BASE_URL` on Vercel to your live Render `.onrender.com` origin. Once deployed, anonymous users can open `/analyze` and evaluate any of the 7 synthetic sample patients immediately or inspect `/system-status` for live model health.
 
 ---
 
-## ✅ Testing & Verification
+## Technology Stack
+
+- **AI & Scientific Compute:** Python `3.11.11`, PyTorch `>=2.1`, NumPy, Pandas, SciPy, PyArrow, Matplotlib, Pillow
+- **Backend API & Security:** FastAPI, Uvicorn (`--proxy-headers`), Pydantic v2, PyJWT (`HS256` + `jti` revocation table), SQLite WAL (PostgreSQL migration documented)
+- **Frontend SaaS:** React `19`, TypeScript, React Router, Vite (`manualChunks` code splitting), Tailwind / custom clinical CSS
+- **Cloud & Containers:** Render (`render.yaml`, `runtime.txt`, `Procfile`), Vercel (`frontend/vercel.json`), Docker (`Dockerfile`, `.dockerignore`)
+
+---
+
+## Installation
 
 ```bash
-# Run complete 57-test backend, ML pipeline, cloud artifact & demo isolation suite
+# 1. Clone repository
+git clone https://github.com/lakshyasinghal08/BreastCancer-Multimodal-AI.git
+cd BreastCancer-Multimodal-AI
+
+# 2. Install CPU PyTorch + backend dependencies + editable local package (src + backend + scripts)
+python -m pip install --upgrade pip
+pip install --index-url https://download.pytorch.org/whl/cpu torch
+pip install -r backend/requirements.txt
+pip install --no-deps --no-build-isolation -e .
+
+# 3. Install frontend dependencies
+cd frontend
+npm ci
+cd ..
+```
+
+---
+
+## Environment Setup
+
+Copy example files and configure secrets cleanly (never commit real `.env` files or secrets):
+
+- **Backend ([`backend/.env.example`](backend/.env.example)):**
+  - `MAMMOSENSE_ENV`: `development` or `production`
+  - `MAMMOSENSE_JWT_SECRET`: Strong `32+` char random signing secret (auto-generated by `render.yaml` on Render)
+  - `MAMMOSENSE_CORS_ORIGINS`: Comma-separated allowed origins (e.g., `https://your-app.vercel.app`)
+  - `MAMMOSENSE_CORS_ORIGIN_REGEX`: Regex for Vercel preview URLs (`^https://.*\.vercel\.app$`)
+  - `MAMMOSENSE_DATABASE_URL`: `sqlite:///backend/data/mammosense.db` locally or `sqlite:////var/data/mammosense.db` on Render Persistent Disk
+  - `MAMMOSENSE_DEVICE`: `cpu` or `auto`
+  - `MAMMOSENSE_RATE_LIMIT_PER_MIN`: Requests per IP per 60s (`120` default in dev/prod)
+- **Frontend ([`frontend/.env.example`](frontend/.env.example) & [`frontend/.env.production`](frontend/.env.production)):**
+  - `VITE_API_BASE_URL`: Backend URL (`http://127.0.0.1:8000` locally, `https://<service>.onrender.com` on Vercel)
+  - `VITE_API_TIMEOUT_MS`: `90000` (covers Render cold starts)
+
+---
+
+## Local Development
+
+Run backend and frontend concurrently in two terminals:
+
+```bash
+# Terminal 1 — FastAPI Backend (works from root OR inside backend/)
+uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
+# Alternative inside backend/:
+# cd backend && uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+# Terminal 2 — React Vite Dev Server (proxies /api -> 127.0.0.1:8000)
+cd frontend
+npm run dev
+```
+
+Verify locally with automated suites:
+
+```bash
 python -m unittest discover -s tests -v
-
-# Verify live HTTP Uvicorn server startup & multimodal endpoints
 python -m backend.live_server_smoke
-
-# Verify strict TypeScript compilation & code-split Vite production bundle
+python -m scripts.validate_repository
 cd frontend && npm run build
 ```
 
-<div align="center">
-  <sub>Built with PyTorch &bull; FastAPI &bull; React 19 &bull; Zero-Fabrication Research Architecture</sub>
-</div>
+---
+
+## Deployment
+
+### Backend on Render ([`render.yaml`](render.yaml))
+1. Connect this repository in **Render -> Blueprints** (or Web Service using repository root `.`).
+2. Render builds CPU-only PyTorch and installs `-e .` so `from src...` and `uvicorn app.main:app` / `uvicorn backend.app.main:app` resolve identically without `sys.path` hacks.
+3. Start command:
+   ```bash
+   uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+   ```
+4. Set `MAMMOSENSE_CORS_ORIGINS` to your deployed Vercel domain and verify `GET /health` & `GET /system/status`.
+5. For persistent user/report storage across Render deploys, attach a Persistent Disk at `/var/data` (`MAMMOSENSE_DATABASE_URL=sqlite:////var/data/mammosense.db`) or follow the PostgreSQL & backup plan in [`docs/deployment/DATABASE_DEPLOYMENT.md`](docs/deployment/DATABASE_DEPLOYMENT.md).
+
+### Frontend on Vercel ([`frontend/vercel.json`](frontend/vercel.json))
+1. Import this repository in **Vercel** with Root Directory set to `frontend` and Framework Preset `Vite`.
+2. Set environment variable `VITE_API_BASE_URL` to your live Render URL (`https://<your-render-service>.onrender.com`) and `VITE_API_TIMEOUT_MS=90000`.
+3. `frontend/vercel.json` handles SPA client rewrites (`/(.*) -> /index.html`) across all routes (`/`, `/login`, `/register`, `/workspace`, `/patients`, `/cases`, `/analyze`, `/results`, `/explainability`, `/research`, `/architecture`, `/system-status`, `/profile`) plus security headers.
+
+See [`docs/deployment/DEPLOYMENT_ARCHITECTURE.md`](docs/deployment/DEPLOYMENT_ARCHITECTURE.md) for Docker and offline CLI (`src.deployment`) instructions.
+
+---
+
+## API Documentation
+
+Interactive Swagger UI is exposed at `/docs` and OpenAPI schema at `/openapi.json`. Key endpoints:
+
+| Domain | Method & Path | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| **System** | `GET /health` | Public | Model heartbeat, active parameter count, DB check |
+| **System** | `GET /system/status` | Public | Full deployment health, RSS memory, artifact status |
+| **Auth** | `POST /auth/register`, `POST /auth/login` | Public | Create account / sign in returning HS256 JWT |
+| **Auth** | `POST /auth/logout`, `GET /auth/me` | Bearer | Revoke JWT server-side (`jti`) / inspect current user |
+| **Patients** | `POST /patients`, `GET /patients`, `GET/DELETE /patients/{id}` | Bearer | Longitudinal patient CRUD scoped by owner/admin |
+| **Cases** | `POST /cases`, `GET /cases`, `GET/PATCH/DELETE /cases/{id}` | Bearer | Case lifecycle & workspace stats (`GET /workspace/summary`) |
+| **Reports** | `GET /reports`, `GET /reports/{id}`, `GET /reports/{id}/pdf` | Bearer | Persisted diagnostic reports & 2-page PDF export |
+| **Explainability** | `GET /explainability/{report_id}` | Bearer | Stored Grad-CAM / SHAP / modality weights summary |
+| **Inference** | `POST /predict` | Optional | Live 1–7 modality inference (saves report if `case_id` supplied) |
+| **Demo Showcase** | `GET /demo/cases`, `GET /demo/cases/{id}`, `POST /demo/report/pdf` | Public | Controlled 7-patient synthetic demo library & watermarked PDF |
+| **Presets & Research** | `GET /presets/{id}`, `GET /models`, `GET /benchmarks` | Public | Real test presets, checkpoint metadata, verified CSV tables |
+
+---
+
+## Dataset Information
+
+- **Clean Verified Total:** `2,685` unique de-identified patients partitioned patient-disjointly into **`1,890` train / `404` validation / `405` test** with **`0` cross-split overlaps** ([`outputs/final_experiments/phase1_audit_report.json`](outputs/final_experiments/phase1_audit_report.json)).
+- **Cohort Breakdown ([`outputs/final_experiments/phase1_manifest_summary.csv`](outputs/final_experiments/phase1_manifest_summary.csv)):**
+  - `CBIS-DDSM` Mammography: `561` patients (`881` clean images) — Benign vs Malignant
+  - `BUSI` Ultrasound: `780` patients (`780` images) — Benign vs Malignant
+  - `IDC` + `TCGA SVS` Histopathology: `344` patients (`301,627` patches/tiles)
+  - `TCGA-BRCA` MRI: `122` patients (`173,487` slices) — Pathologic T-Stage (`T1` vs `T2+`)
+  - `WBCD` Clinical: `569` patients (`30` FNA features) — Benign vs Malignant
+  - `BRCA` / `TCGA` EHR: `334` patients (`47` paired with `TCGA-BRCA`)
+  - `GSE45827` + `TCGA RNA_CNV-331` Genomic: `259` patients (`122` paired `TCGA RNA_CNV-331` compressed via fold-isolated `PCA-16`)
+- **Real Paired Cardinality:** `k=1`: `2,563`, `k=2`: `1`, `k=3`: `80`, `k=4`: `41`, `k=5..7`: `0`. Raw datasets remain untouched on disk and excluded from git via `.gitignore`.
+
+---
+
+## Research Results
+
+All metrics below are directly reproduced from [`outputs/final_experiments/master_results_table.csv`](outputs/final_experiments/master_results_table.csv) and [`outputs/final_experiments/evaluation/`](outputs/final_experiments/evaluation):
+
+### Track B — Paired `TCGA-BRCA` 5-Fold Patient-Disjoint CV (`n = 122`, T1 vs T2+, PCA-16)
+
+| Model | Params | Size (MB) | CPU Latency (ms) | CV ROC-AUC (Mean±SD) | CV F1 (Mean±SD) | OOF ROC-AUC | Temp-Scaled ECE |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **ConcatFusionNet (Zero-Pad)** | 157,442 | 0.601 | 1.242 | 0.5007 ± 0.1731 | 0.5803 ± 0.1607 | 0.4461 | 0.1734 |
+| **LateFusionEnsemble** | 93,454 | 0.356 | 2.534 | 0.5235 ± 0.1091 | 0.5608 ± 0.1190 | 0.5031 | 0.1209 |
+| **MammoSense Proposed (Masked Attn + Dropout)** | **85,638** | **0.327** | **1.579** | **0.5701 ± 0.1027** | **0.6454 ± 0.0863** | **0.5286** | **0.1250** |
+
+### Calibration, XAI Faithfulness & Missing-Modality Verification
+- **Strict Zero Weight on Absent Modalities:** `max_weight_when_absent == 0.0` across all `75` patients missing EHR and `7` patients missing Histopathology (`modality_attention_weights.csv`).
+- **Quantitative XAI Faithfulness (`faithfulness_ablation.csv`):** Masking the highest-weighted active modality (`w_max`) shifts predictions by mean `|ΔP| = 0.3049` (`36.07%` decision flips) vs `|ΔP| = 0.0115` (`0.82%` flips) when masking `w_min` (`faithful_gating_verified = True`).
+- **Temperature Scaling Calibration:** Reduced ECE from `0.3408` to `0.1250` and Brier Score from `0.3723` to `0.2615` (`20` MC Dropout passes, mean MC std `0.1194`).
+- **Clinical Triage Stratification (`n = 122`):** `Tier 1 Auto-Report`: `26` (`21.31%`, mean MC std `0.0224`); `Tier 2 Standard Review`: `39` (`31.97%`, mean MC std `0.0600`); `Tier 3 Escalate Uncertain`: `57` (`46.72%`, mean MC std `0.2044`).
+
+---
+
+## Limitations
+
+1. **Paired Sample Size Constraint:** Only `122` `TCGA-BRCA` patients on disk possess multi-modality pairings ($k \in [2,4]$), limiting statistical power for pairwise DeLong comparisons on smaller subgroups (`n = 41..47` when EHR overlaps).
+2. **Noise Sensitivity on Unpaired Ultrasound (`BUSI`, `n = 116`):** While clean BUSI achieves `0.7689` ROC-AUC, strong Gaussian (`0.2–0.3`), Salt & Pepper (`0.05–0.1`), and Speckle (`0.35`) corruptions degrade sensitivity, reflecting single-modality CNN vulnerability under synthetic sensor artifacts.
+3. **Research Validation Scope:** Predictions have not undergone prospective multi-center clinical trials or regulatory review and require clinician oversight.
+
+---
+
+## Future Work
+
+- Multi-institutional prospective federated evaluation with larger paired (`k >= 4`) multimodal oncology cohorts and survival endpoints.
+- Managed PostgreSQL + S3/object-storage integration for multi-worker hospital cluster horizontal scaling (blueprinted in [`docs/deployment/DATABASE_DEPLOYMENT.md`](docs/deployment/DATABASE_DEPLOYMENT.md)).
+- DICOM PACS / HL7 FHIR adapter integration and ultrasound speckling/adversarial noise augmentation training.
+
+---
+
+## Citation
+
+If you use MammoSense or its reproducible evaluation suite in academic research, please cite [`CITATION.cff`](CITATION.cff):
+
+```bibtex
+@article{mammosense2026,
+  title   = {Multimodal Deep Learning for Breast Cancer Diagnosis, Staging, and Risk Stratification Across Seven Clinical Modalities},
+  author  = {Multimodal Breast Cancer AI Collaborative Research Consortium},
+  year    = {2026},
+  note    = {MammoSense Clinical Decision Support System Framework}
+}
+```
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see [`LICENSE`](LICENSE) for full details.
