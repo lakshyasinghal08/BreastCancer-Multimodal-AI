@@ -113,11 +113,10 @@ export function HomePage() {
       .then(([h, b]) => {
         setHealth(h);
         setBench(b);
-        void loadLivePreviewCase();
       })
       .catch((e) => setErr(e instanceof Error ? e.message : "Backend offline"))
       .finally(() => setLoading(false));
-  }, [loadLivePreviewCase]);
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -200,8 +199,31 @@ export function HomePage() {
             <div className="browser-body">
               {err ? (
                 <ErrorState message={err} onRetry={loadData} />
-              ) : previewLoading || loading || !livePreview ? (
+              ) : previewLoading || loading ? (
                 <LoadingSkeleton cards={1} />
+              ) : !livePreview ? (
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                    <StatusBadge tone={health?.status === "ok" ? "success" : "warning"}>
+                      {health?.status === "ok" ? "API Online & Ready" : "API Degraded"}
+                    </StatusBadge>
+                    <StatusBadge tone="info">7-Modality Core ({health?.active_parameters?.toLocaleString() ?? "85,638"} params)</StatusBadge>
+                  </div>
+                  <h3 className="card-h" style={{ marginTop: "0.85rem", marginBottom: "0.3rem" }}>
+                    Test Incomplete-Modality Inference Live
+                  </h3>
+                  <p className="card-sub" style={{ marginBottom: "0.95rem" }}>
+                    Click below to run real PyTorch inference on the held-out TCGA preset (Histopathology + RNA_CNV active; MRI &amp; EHR safely masked to 0%).
+                  </p>
+                  <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap" }}>
+                    <button type="button" className="btn btn-navy btn-xs" onClick={() => void loadLivePreviewCase()}>
+                      Run Live Held-Out Preview →
+                    </button>
+                    <Link to="/analyze?mode=sample" className="btn btn-xs">
+                      Open 7-Patient Demo Library
+                    </Link>
+                  </div>
+                </div>
               ) : (
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>

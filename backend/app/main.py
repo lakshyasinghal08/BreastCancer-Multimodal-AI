@@ -7,27 +7,24 @@ Run cleanly from EITHER location:
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
-from contextlib import asynccontextmanager
 import threading
 import time
-from typing import Deque, Dict
 import uuid
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from typing import Deque, Dict
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
+from .api import api_router
+from .api.deps import get_cdss_service
 from .core.config import get_settings
 from .core.exceptions import register_exception_handlers
 from .core.logging import get_logger, setup_logging
-from .core.startup import ensure_ephemeral_runtime_dirs, run_startup_validation
-
-ensure_ephemeral_runtime_dirs()
-
-from .api import api_router
-from .api.deps import get_cdss_service
+from .core.startup import run_startup_validation
 from .database import init_database
 
 

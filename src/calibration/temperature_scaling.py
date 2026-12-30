@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Dict, Tuple
 
 import numpy as np
-from scipy import optimize
 
 from src.utils.exceptions import ValidationError
 
@@ -113,6 +112,8 @@ class TemperatureScaler:
         def nll_objective(temp: float) -> float:
             probs = np.clip(self._sigmoid(z / temp), 1e-12, 1.0 - 1e-12)
             return float(-np.mean(yt * np.log(probs) + (1.0 - yt) * np.log(1.0 - probs)))
+
+        from scipy import optimize
 
         res = optimize.minimize_scalar(
             nll_objective,

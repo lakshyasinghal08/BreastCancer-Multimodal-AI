@@ -40,11 +40,9 @@ def _parse_cors_origins(
     extra_urls: Tuple[str | None, ...],
     default: Tuple[str, ...],
 ) -> Tuple[str, ...]:
-    items = []
+    items = list(default)
     if raw_csv and raw_csv.strip():
         items.extend(part.strip().rstrip("/") for part in raw_csv.split(",") if part.strip())
-    else:
-        items.extend(default)
     for url in extra_urls:
         if url and url.strip():
             norm = url.strip().rstrip("/")

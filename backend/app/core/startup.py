@@ -46,7 +46,11 @@ _REQUIRED_ARTIFACTS = (
 
 
 def ensure_ephemeral_runtime_dirs() -> None:
-    """Guarantee writable matplotlib and torch cache directories on ephemeral cloud containers."""
+    """Guarantee writable runtime dirs and single-thread BLAS/OMP caps for 512MB cloud hosts."""
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("MKL_NUM_THREADS", "1")
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
     tmp_root = Path(tempfile.gettempdir())
     mpl_dir = Path(os.environ.get("MPLCONFIGDIR") or (tmp_root / "mammosense_mpl"))
     torch_dir = Path(os.environ.get("TORCH_HOME") or (tmp_root / "mammosense_torch"))

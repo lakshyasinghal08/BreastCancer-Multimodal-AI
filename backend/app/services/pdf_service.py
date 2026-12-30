@@ -2,23 +2,27 @@
 
 from __future__ import annotations
 
+import gc
 import io
 import textwrap
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 from ..core.startup import ensure_ephemeral_runtime_dirs
-
-ensure_ephemeral_runtime_dirs()
-
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.transforms import Bbox
-
 from ..database.models import DiagnosticReport
+
+
+def _load_matplotlib():
+    ensure_ephemeral_runtime_dirs()
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+    from matplotlib.patches import Rectangle
+    from matplotlib.transforms import Bbox
+
+    return plt, PdfPages, Bbox, Rectangle
 
 _MODALITY_LABELS: Dict[str, str] = {
     "mammography": "Mammography (CBIS-DDSM)",
@@ -36,7 +40,7 @@ def _wrap(text: str, width: int = 92) -> str:
 
 
 def _draw_header_footer(
-    fig: plt.Figure,
+    fig: Any,
     *,
     patient_identifier: str,
     report: DiagnosticReport,
@@ -44,9 +48,10 @@ def _draw_header_footer(
     total_pages: int,
     is_demo: bool = False,
 ) -> None:
+    plt, _, _, Rectangle = _load_matplotlib()
     ax_top = fig.add_axes((0.05, 0.905, 0.90, 0.072))
     ax_top.axis("off")
-    ax_top.add_patch(plt.Rectangle((0, 0), 1, 1, facecolor="#0f172a", edgecolor="none"))
+    ax_top.add_patch(Rectangle((0, 0), 1, 1, facecolor="#0f172a", edgecolor="none"))
     title_txt = (
         "MammoSense — Synthetic Demo Evaluation Report"
         if is_demo
@@ -65,7 +70,7 @@ def _draw_header_footer(
     if is_demo:
         ax_demo = fig.add_axes((0.05, 0.882, 0.90, 0.020))
         ax_demo.axis("off")
-        ax_demo.add_patch(plt.Rectangle((0, 0), 1, 1, facecolor="#fef3c7", edgecolor="#f59e0b", linewidth=0.8))
+        ax_demo.add_patch(Rectangle((0, 0), 1, 1, facecolor="#fef3c7", edgecolor="#f59e0b", linewidth=0.8))
         ax_demo.text(
             0.50,
             0.50,
@@ -98,6 +103,7 @@ def generate_clinical_report_pdf(
     is_demo: bool = False,
 ) -> bytes:
     """Render a publication-grade 2-page A4 clinical PDF report in memory (never embeds raw scans)."""
+    plt, PdfPages, Bbox, Rectangle = _load_matplotlib()
     summary: Dict[str, Any] = report.result_summary or {}
     risk_band = str(summary.get("triage_risk_band") or report.prediction)
     rationale = str(summary.get("triage_rationale") or "")
@@ -136,7 +142,7 @@ def generate_clinical_report_pdf(
         tbl1 = ax_meta.table(cellText=meta_rows, cellLoc="left", loc="lower center", bbox=Bbox.from_bounds(0.0, 0.0, 1.0, 0.76))
         tbl1.auto_set_font_size(False)
         tbl1.set_fontsize(7.8)
-        for (r, c), cell in tbl1.get_celld().items():
+        for (_r, c), cell in tbl1.get_celld().items():
             cell.set_edgecolor("#e2e8f0")
             if c in (0, 2):
                 cell.set_facecolor("#f8fafc")
@@ -192,7 +198,7 @@ def generate_clinical_report_pdf(
             present_flags = [bool(item.get("present")) for item in breakdown][::-1]
             colors = ["#0f172a" if p else "#e2e8f0" for p in present_flags]
             ax_bar.barh(names, pcts, color=colors, height=0.6)
-            for idx, (val, pres) in enumerate(zip(pcts, present_flags)):
+            for idx, (val, pres) in enumerate(zip(pcts, present_flags, strict=True)):
                 lbl = f"{val:.1f}%" if pres else "0.0% (Missing / Masked)"
                 ax_bar.text(min(val + 1.5, 92.0), idx, lbl, va="center", fontsize=7.6, color="#334155")
         ax_bar.set_xlim(0, 110)
@@ -266,7 +272,7 @@ def generate_clinical_report_pdf(
         # Governance & Clinical / Research Disclaimers Box
         ax_safe = fig2.add_axes((0.05, 0.07, 0.90, 0.25))
         ax_safe.axis("off")
-        ax_safe.add_patch(plt.Rectangle((0, 0), 1, 1, facecolor="#fff1f2", edgecolor="#fecdd3", linewidth=1.0))
+        ax_safe.add_patch(Rectangle((0, 0), 1, 1, facecolor="#fff1f2", edgecolor="#fecdd3", linewidth=1.0))
         ax_safe.text(0.025, 0.90, "6. Clinical Safety Governance & Research Limitations Disclaimer", fontsize=10, fontweight="bold", color="#9f1239", va="top")
         gov_lines = [
             f"Clinical Disclaimer: {disclaimer}",
@@ -279,5 +285,7 @@ def generate_clinical_report_pdf(
         pdf.savefig(fig2)
         plt.close(fig2)
 
+    plt.close("all")
+    gc.collect()
     buf.seek(0)
     return buf.read()

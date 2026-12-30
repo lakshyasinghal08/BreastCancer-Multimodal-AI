@@ -65,52 +65,78 @@ export class MammoSenseApiError extends Error {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const controller = new AbortController();
-  const timeoutHandle = window.setTimeout(() => controller.abort(), ENV_CONFIG.apiTimeoutMs);
+  const method = (init?.method ?? "GET").toUpperCase();
+  const canRetryTransient = method === "GET" && !init?.signal;
+  const maxAttempts = canRetryTransient ? 2 : 1;
 
-  const headers = new Headers(init?.headers ?? {});
-  const token = getStoredToken();
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutHandle = window.setTimeout(() => controller.abort(), ENV_CONFIG.apiTimeoutMs);
 
-  try {
-    const resp = await fetch(`${ENV_CONFIG.apiBaseUrl}${path}`, {
-      ...init,
-      headers,
-      signal: init?.signal ?? controller.signal,
-    });
+    const headers = new Headers(init?.headers ?? {});
+    const token = getStoredToken();
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
 
-    if (!resp.ok) {
-      let msg = `HTTP ${resp.status}`;
-      let errorCode = "HTTP_ERROR";
-      let requestId: string | null = resp.headers.get("X-Request-ID");
-      try {
-        const errBody = (await resp.json()) as Partial<ApiErrorDetail>;
-        if (errBody.detail) {
-          msg = typeof errBody.detail === "string" ? errBody.detail : JSON.stringify(errBody.detail);
+    try {
+      const resp = await fetch(`${ENV_CONFIG.apiBaseUrl}${path}`, {
+        ...init,
+        headers,
+        signal: init?.signal ?? controller.signal,
+      });
+
+      if (!resp.ok) {
+        if ((resp.status === 502 || resp.status === 503 || resp.status === 504) && attempt < maxAttempts) {
+          window.clearTimeout(timeoutHandle);
+          await new Promise((resolve) => window.setTimeout(resolve, 1500));
+          continue;
         }
-        if (errBody.error_code) errorCode = errBody.error_code;
-        if (errBody.request_id) requestId = errBody.request_id;
-      } catch {
-        const txt = await resp.text();
-        if (txt) msg = txt;
+        let msg =
+          resp.status === 502 || resp.status === 503
+            ? `Backend temporarily unavailable (HTTP ${resp.status}). If running on Render free tier, wait a few seconds and retry.`
+            : `HTTP ${resp.status}`;
+        let errorCode = "HTTP_ERROR";
+        let requestId: string | null = resp.headers.get("X-Request-ID");
+        try {
+          const errBody = (await resp.json()) as Partial<ApiErrorDetail>;
+          if (errBody.detail) {
+            msg = typeof errBody.detail === "string" ? errBody.detail : JSON.stringify(errBody.detail);
+          }
+          if (errBody.error_code) errorCode = errBody.error_code;
+          if (errBody.request_id) requestId = errBody.request_id;
+        } catch {
+          const txt = await resp.text();
+          if (txt && !txt.trimStart().startsWith("<")) {
+            msg = txt;
+          }
+        }
+        throw new MammoSenseApiError(msg, resp.status, errorCode, requestId);
       }
-      throw new MammoSenseApiError(msg, resp.status, errorCode, requestId);
-    }
 
-    return (await resp.json()) as T;
-  } catch (err) {
-    if (err instanceof MammoSenseApiError) {
-      throw err;
+      return (await resp.json()) as T;
+    } catch (err) {
+      if (err instanceof MammoSenseApiError) {
+        throw err;
+      }
+      if (err instanceof DOMException && err.name === "AbortError") {
+        throw new MammoSenseApiError("Request timed out waiting for MammoSense API.", 408, "TIMEOUT");
+      }
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1500));
+        continue;
+      }
+      const rawMsg = err instanceof Error ? err.message : "Network connection failed";
+      throw new MammoSenseApiError(
+        `${rawMsg}. Check backend connectivity at ${ENV_CONFIG.apiBaseUrl || "API server"} (Render free instances may need 15–30s on cold wake-up).`,
+        0,
+        "NETWORK_ERROR"
+      );
+    } finally {
+      window.clearTimeout(timeoutHandle);
     }
-    if (err instanceof DOMException && err.name === "AbortError") {
-      throw new MammoSenseApiError("Request timed out waiting for MammoSense API.", 408, "TIMEOUT");
-    }
-    throw err;
-  } finally {
-    window.clearTimeout(timeoutHandle);
   }
+  throw new MammoSenseApiError("Unable to reach MammoSense API.", 0, "NETWORK_ERROR");
 }
 
 function toQueryString(params: Record<string, string | undefined | null>): string {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import gc
 import io
 import json
 import tempfile
@@ -10,25 +11,17 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
-from ..core.startup import ensure_ephemeral_runtime_dirs
-
-ensure_ephemeral_runtime_dirs()
-
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from PIL import Image
 
 from src.calibration import TemperatureScaler
 from src.data.splits import verify_zero_patient_leakage
-from src.evaluation.profiler import ModelProfiler
 from src.explainability import (
     GradCAM,
     GradCAMPlusPlus,
@@ -40,8 +33,8 @@ from src.models import (
     ClinicalDiagnosticMLP,
     EHRExpertMLP,
     HistopathologyClassifier,
-    MRIClassifier,
     MammographyClassifier,
+    MRIClassifier,
     UltrasoundClassifier,
     Unified7ModalityFusionNet,
 )
@@ -55,7 +48,6 @@ from src.utils.config import load_config
 from src.utils.paths import resolve_project_path
 from src.utils.reproducibility import get_device
 
-from .runtime_artifacts import load_cloud_preset, load_tabular_runtime_artifacts
 from ..core.config import get_settings
 from ..core.exceptions import (
     MammoSenseAPIError,
@@ -64,6 +56,7 @@ from ..core.exceptions import (
     ResourceNotFoundError,
 )
 from ..core.logging import get_logger
+from ..core.startup import ensure_ephemeral_runtime_dirs
 from ..schemas import (
     BenchmarksResponse,
     FeatureAttribution,
@@ -87,6 +80,7 @@ from ..utils.validators import (
     validate_image_upload,
     validate_task_type,
 )
+from .runtime_artifacts import load_cloud_preset, load_tabular_runtime_artifacts
 
 logger = get_logger("mammosense.inference")
 
@@ -117,19 +111,74 @@ EHR_CAT_COLS: Tuple[str, ...] = (
 )
 
 
+_JET_STOPS = np.array([0.0, 0.125, 0.375, 0.625, 0.875, 1.0], dtype=np.float32)
+_JET_RGB = np.array(
+    [
+        [0.0, 0.0, 128.0],
+        [0.0, 0.0, 255.0],
+        [0.0, 255.0, 255.0],
+        [255.0, 255.0, 0.0],
+        [255.0, 0.0, 0.0],
+        [128.0, 0.0, 0.0],
+    ],
+    dtype=np.float32,
+)
+_IDX_256 = np.linspace(0.0, 1.0, 256, dtype=np.float32)
+_JET_LUT = np.stack([np.interp(_IDX_256, _JET_STOPS, _JET_RGB[:, ch]) for ch in range(3)], axis=-1).astype(np.uint8)
+
+
+_VisionExpertType = Union[
+    MammographyClassifier,
+    UltrasoundClassifier,
+    HistopathologyClassifier,
+    MRIClassifier,
+]
+
+
+def _count_model_params(model: nn.Module) -> int:
+    return sum(int(p.numel()) for p in model.parameters())
+
+
+def _coerce_numeric_row(df_slice: pd.DataFrame) -> np.ndarray:
+    cols_arr = [
+        np.nan_to_num(
+            np.asarray(pd.to_numeric(df_slice.iloc[:1, idx], errors="coerce"), dtype=np.float32),
+            nan=0.0,
+            posinf=0.0,
+            neginf=0.0,
+        )
+        for idx in range(df_slice.shape[1])
+    ]
+    return np.stack(cols_arr, axis=1).astype(np.float32)
+
+
 def _render_png_base64(arr_rgb_or_gray: np.ndarray, heatmap: Optional[np.ndarray] = None) -> str:
-    fig, ax = plt.subplots(figsize=(3.2, 3.2), dpi=120)
-    cmap = None if arr_rgb_or_gray.ndim == 3 else "gray"
-    ax.imshow(arr_rgb_or_gray, cmap=cmap)
+    base = np.asarray(arr_rgb_or_gray, dtype=np.float32)
+    if base.ndim == 2:
+        rgb = np.stack([base, base, base], axis=-1)
+    else:
+        rgb = base[..., :3]
+    rgb = np.clip(rgb, 0.0, 1.0) * 255.0
     if heatmap is not None:
-        ax.imshow(heatmap, cmap="jet", alpha=0.45)
-    ax.axis("off")
-    fig.tight_layout(pad=0.05)
+        hm = np.clip(np.asarray(heatmap, dtype=np.float32), 0.0, 1.0)
+        if hm.shape[:2] != rgb.shape[:2]:
+            hm_u8 = np.asarray((hm * 255.0), dtype=np.uint8)
+            hm_img = Image.fromarray(hm_u8, mode="L").resize(
+                (int(rgb.shape[1]), int(rgb.shape[0])),
+                Image.Resampling.BILINEAR,
+            )
+            hm = np.asarray(hm_img, dtype=np.float32) / 255.0
+        idx = np.clip(np.round(hm * 255.0).astype(np.int32), 0, 255)
+        jet_rgb = _JET_LUT[idx].astype(np.float32)
+        rgb = 0.55 * rgb + 0.45 * jet_rgb
+    rgb_u8 = np.asarray(np.clip(rgb, 0.0, 255.0), dtype=np.uint8)
+    pil_out = Image.fromarray(rgb_u8, mode="RGB").resize(
+        (360, 360),
+        Image.Resampling.BILINEAR,
+    )
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", bbox_inches="tight", pad_inches=0.02)
-    plt.close(fig)
-    buf.seek(0)
-    return base64.b64encode(buf.read()).decode("ascii")
+    pil_out.save(buf, format="PNG", optimize=True)
+    return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 class CDSSInferenceService:
@@ -170,6 +219,12 @@ class CDSSInferenceService:
             logger.error("Inference service initialized in degraded mode (model_ready=False): %s", self.startup_error)
 
     def _initialize_runtime(self) -> None:
+        ensure_ephemeral_runtime_dirs()
+        if self.device.type == "cpu":
+            try:
+                torch.set_num_threads(1)
+            except Exception:
+                pass
         if not self.ckpt_path.is_file() or self.ckpt_path.stat().st_size == 0:
             raise FileNotFoundError(f"Final multimodal checkpoint not found or empty: {self.ckpt_path}")
 
@@ -200,8 +255,8 @@ class CDSSInferenceService:
 
         # Detached vision extractors (best_model.pt in outputs/final_experiments/unimodal/)
         uni_dir = self.exp_root / "unimodal"
-        self.vision_experts: Dict[str, nn.Module] = {}
-        vision_specs = (
+        self.vision_experts: Dict[str, _VisionExpertType] = {}
+        vision_specs: Tuple[Tuple[str, str, _VisionExpertType], ...] = (
             ("mammography", "mammography", MammographyClassifier(in_channels=1, d_embed=128)),
             ("ultrasound", "ultrasound", UltrasoundClassifier(in_channels=1, d_embed=128)),
             ("histopathology", "histopathology_idc", HistopathologyClassifier(in_channels=3, d_embed=128)),
@@ -237,29 +292,31 @@ class CDSSInferenceService:
         self.ehr_expert.eval()
 
         # Parameter inventory (0.0856M core, 0.7429M with detached extractors; never 14.11M GSE45827)
-        self.core_params = int(ModelProfiler.count_parameters(self.fusion_model)["total_parameters"])
+        self.core_params = _count_model_params(self.fusion_model)
         self.detached_total_params = self.core_params + sum(
-            int(ModelProfiler.count_parameters(m)["total_parameters"])
+            _count_model_params(m)
             for m in (*self.vision_experts.values(), self.clinical_expert)
         )
 
         # Fit train-only tabular scalers strictly matching Phase 2/3 feature engineering
         self._init_tabular_preprocessors()
+        gc.collect()
 
     def _init_tabular_preprocessors(self) -> None:
         self.artifacts_dir = resolve_project_path(self.settings.artifacts_dir)
-        self.tcga_splits = (
-            pd.read_parquet(resolve_project_path("outputs/splits/tcga_paired_multimodal_splits.parquet"))
-            .sort_values("patient_id")
-            .reset_index(drop=True)
-        )
-
         clin_csv = resolve_project_path("datasets/Clinical/data.csv")
         ehr_csv = resolve_project_path("datasets/EHR/BRCA.csv")
         rna_csv = resolve_project_path("datasets/Vision_Genomic_Fusion/RNA_CNV_ModelReady.csv")
         manifest_pq = resolve_project_path("outputs/tables/curated_master_manifest.parquet")
 
         if clin_csv.is_file() and ehr_csv.is_file() and rna_csv.is_file() and manifest_pq.is_file():
+            self.tcga_splits = (
+                pd.read_parquet(resolve_project_path("outputs/splits/tcga_paired_multimodal_splits.parquet"))
+                .sort_values("patient_id")
+                .reset_index(drop=True)
+            )
+            self._tcga_paired_count = int(len(self.tcga_splits))
+            self._tcga_cv_folds = int(self.tcga_splits["fold"].nunique())
             self.manifest_df = pd.read_parquet(manifest_pq)
 
             # 1. Clinical WBCD (30 numeric features)
@@ -272,11 +329,10 @@ class CDSSInferenceService:
             )
             self.clin_df = clin_df
             self.clin_cols = clin_cols
-            self.clin_encoder = TabularFeatureEncoder("wbcd_api", numeric_cols=clin_cols).fit(
-                clin_df.loc[clin_df["patient_id"].isin(clin_tr_pids), clin_cols]
-            )
+            clin_train_sub = pd.DataFrame(clin_df.loc[clin_df["patient_id"].isin(clin_tr_pids), clin_cols])
+            self.clin_encoder = TabularFeatureEncoder("wbcd_api", numeric_cols=clin_cols).fit(clin_train_sub)
             self.clin_bg = torch.from_numpy(
-                self.clin_encoder.transform(clin_df.loc[clin_df["patient_id"].isin(clin_tr_pids), clin_cols].head(64))
+                self.clin_encoder.transform(clin_train_sub.head(64))
             ).to(self.device)
 
             # 2. EHR BRCA (33-dim screening/survival)
@@ -290,16 +346,15 @@ class CDSSInferenceService:
                 ]["patient_id"]
             )
             self.ehr_full = ehr_full
+            ehr_brca_train_sub = pd.DataFrame(ehr_valid.loc[ehr_valid["Patient_ID"].isin(ehr_tr_pids), self.ehr_cols])
             self.ehr_brca_encoder = TabularFeatureEncoder(
                 "ehr_brca_api",
                 numeric_cols=[c for c in EHR_NUM_COLS if c in self.ehr_cols],
                 categorical_cols=[c for c in EHR_CAT_COLS if c in self.ehr_cols],
                 add_missing_indicators=True,
-            ).fit(ehr_valid.loc[ehr_valid["Patient_ID"].isin(ehr_tr_pids), self.ehr_cols])
+            ).fit(ehr_brca_train_sub)
             self.ehr_brca_bg = torch.from_numpy(
-                self.ehr_brca_encoder.transform(
-                    ehr_valid.loc[ehr_valid["Patient_ID"].isin(ehr_tr_pids), self.ehr_cols].head(64)
-                )
+                self.ehr_brca_encoder.transform(ehr_brca_train_sub.head(64))
             ).to(self.device)
 
             # 3. TCGA Fold-4 encoders matching final_proposed_7mod.pt (ehr_in_features=30, rna_pca=16)
@@ -314,16 +369,17 @@ class CDSSInferenceService:
                 on="Patient_ID",
                 how="left",
             )
-            ehr_tr_sub = ehr_aligned.iloc[train_idx]
-            ehr_tr_valid = ehr_tr_sub[ehr_tr_sub["Age"].notna()]
+            ehr_tr_sub = pd.DataFrame(ehr_aligned.iloc[train_idx])
+            ehr_tr_valid = pd.DataFrame(ehr_tr_sub[ehr_tr_sub["Age"].notna()])
+            ehr_tcga_train_sub = pd.DataFrame(ehr_tr_valid.loc[:, self.ehr_cols])
             self.ehr_tcga_encoder = TabularFeatureEncoder(
                 "tcga_ehr_f4_api",
                 numeric_cols=[c for c in EHR_NUM_COLS if c in self.ehr_cols],
                 categorical_cols=[c for c in EHR_CAT_COLS if c in self.ehr_cols],
                 add_missing_indicators=True,
-            ).fit(ehr_tr_valid.loc[:, self.ehr_cols])
+            ).fit(ehr_tcga_train_sub)
             self.ehr_tcga_bg = torch.from_numpy(
-                self.ehr_tcga_encoder.transform(ehr_tr_valid.loc[:, self.ehr_cols])
+                self.ehr_tcga_encoder.transform(ehr_tcga_train_sub)
             ).to(self.device)
 
             rna_df = pd.read_csv(rna_csv)
@@ -331,17 +387,25 @@ class CDSSInferenceService:
             self.rna_df = rna_df
             self.rna_cols = [c for c in rna_df.columns if c != "Patient_ID"]
             rna_aligned = pd.DataFrame({"Patient_ID": tcga_pids}).merge(rna_df, on="Patient_ID", how="left")
-            self.rna_scaler = TabularFeatureEncoder("tcga_rna_f4_api", numeric_cols=self.rna_cols).fit(
-                rna_aligned.iloc[train_idx].loc[:, self.rna_cols]
-            )
-            tr_rna_scaled = self.rna_scaler.transform(rna_aligned.iloc[train_idx].loc[:, self.rna_cols]).astype(np.float64)
+            rna_train_sub = pd.DataFrame(rna_aligned.iloc[train_idx].loc[:, self.rna_cols])
+            self.rna_scaler = TabularFeatureEncoder("tcga_rna_f4_api", numeric_cols=self.rna_cols).fit(rna_train_sub)
+            tr_rna_scaled = self.rna_scaler.transform(rna_train_sub).astype(np.float64)
             tr_pca16 = ((tr_rna_scaled - self.pca_mean[None, :]) @ self.pca_components.T).astype(np.float32)
             self.rna_pca_bg = torch.from_numpy(tr_pca16).to(self.device)
             self._datasets_available = True
             return
 
-        # Cloud / slim mode: load pre-fitted scaler parameters & SHAP backgrounds from backend/artifacts/
+        # Cloud / slim mode: load pre-fitted scaler parameters & SHAP backgrounds without pyarrow RAM overhead
         bundle = load_tabular_runtime_artifacts(self.artifacts_dir, self.device)
+        audit_p = self.exp_root / "phase1_audit_report.json"
+        if audit_p.is_file():
+            audit = json.loads(audit_p.read_text(encoding="utf-8"))
+            tcga_folds_map = audit.get("tcga_5fold_patients") or {}
+            self._tcga_paired_count = int(sum(int(v) for v in tcga_folds_map.values()) or 122)
+            self._tcga_cv_folds = int(len(tcga_folds_map) or 5)
+        else:
+            self._tcga_paired_count = 122
+            self._tcga_cv_folds = 5
         self.manifest_df = pd.DataFrame()
         self.clin_df = pd.DataFrame()
         self.ehr_full = pd.DataFrame()
@@ -387,7 +451,7 @@ class CDSSInferenceService:
             prof_df = pd.read_csv(prof_path)
             sub = prof_df[prof_df["component"].astype(str).str.contains("final_proposed_7mod.pt", na=False)]
             if not sub.empty:
-                core_prof = sub.iloc[0].to_dict()
+                core_prof = {str(k): sanitize_value(v) for k, v in sub.iloc[0].to_dict().items()}
 
         splits_dir = resolve_project_path("outputs/splits")
         split_summary: Optional[SplitVerificationSummary] = None
@@ -403,8 +467,8 @@ class CDSSInferenceService:
                 train_patients=len(tr_ids),
                 val_patients=len(va_ids),
                 test_patients=len(te_ids),
-                tcga_paired_patients=int(len(self.tcga_splits)),
-                tcga_cv_folds=int(self.tcga_splits["fold"].nunique()),
+                tcga_paired_patients=int(getattr(self, "_tcga_paired_count", 122)),
+                tcga_cv_folds=int(getattr(self, "_tcga_cv_folds", 5)),
                 zero_leakage_verified=True,
             )
 
@@ -554,10 +618,11 @@ class CDSSInferenceService:
         matched_cols = 0
         for col in self.clin_cols:
             if col in df_in.columns:
-                aligned.loc[0, col] = float(pd.to_numeric(df_in[col].iloc[0], errors="coerce"))
+                val_num = float(np.asarray(pd.to_numeric(df_in[col].iloc[:1], errors="coerce"), dtype=np.float32)[0])
+                aligned.loc[0, col] = val_num
                 matched_cols += 1
         if matched_cols == 0:
-            arr_raw = pd.to_numeric(df_in.iloc[0], errors="coerce").to_numpy(dtype=np.float32)
+            arr_raw = np.asarray(pd.to_numeric(df_in.iloc[0], errors="coerce"), dtype=np.float32)
             valid_count = int(np.isfinite(arr_raw[:30]).sum()) if arr_raw.shape[0] >= 30 else 0
             if arr_raw.shape[0] < 30 or valid_count < 10:
                 raise PayloadValidationError(
@@ -608,7 +673,7 @@ class CDSSInferenceService:
 
     def _encode_rna_cnv(self, df_in: pd.DataFrame) -> Tuple[torch.Tensor, List[str], np.ndarray]:
         if df_in.shape[1] == 16 and not set(self.rna_cols[:5]).issubset(df_in.columns):
-            pca_np = df_in.iloc[:1].apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
+            pca_np = _coerce_numeric_row(df_in.iloc[:1])
             names = [f"PCA_Component_{i + 1}" for i in range(16)]
             return torch.from_numpy(pca_np).to(self.device), names, pca_np[0]
 
@@ -616,11 +681,17 @@ class CDSSInferenceService:
         matched = 0
         for col in self.rna_cols:
             if col in df_in.columns:
-                aligned[col] = pd.to_numeric(df_in[col].iloc[:1], errors="coerce").fillna(0.0).to_numpy()
+                col_arr = np.nan_to_num(
+                    np.asarray(pd.to_numeric(df_in[col].iloc[:1], errors="coerce"), dtype=np.float32),
+                    nan=0.0,
+                    posinf=0.0,
+                    neginf=0.0,
+                )
+                aligned[col] = col_arr
                 matched += 1
         if matched == 0:
             if df_in.shape[1] >= 331:
-                vals = df_in.iloc[:1, :331].apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
+                vals = _coerce_numeric_row(df_in.iloc[:1, :331])
                 aligned = pd.DataFrame(vals, columns=pd.Index(self.rna_cols))
             else:
                 raise PayloadValidationError(
@@ -744,11 +815,10 @@ class CDSSInferenceService:
 
                 net = self.vision_experts[mod_key]
                 net.eval()
-                extract_fn = getattr(net, "extract_features")
                 with torch.no_grad():
                     logits_m = net(img_t)[0]
                     prob_m = float(F.softmax(logits_m, dim=-1)[0, 1].item())
-                    emb_m = extract_fn(img_t)
+                    emb_m = net.extract_features(img_t)
                 tokens_7[0, slot_idx] = emb_m[0]
                 mask_flags[slot_idx] = True
 
@@ -756,14 +826,14 @@ class CDSSInferenceService:
                 tl = find_target_vision_layer(net)
                 if tl is None:
                     raise ModelInferenceError(f"Could not locate Conv2d target layer for vision modality {mod_key!r}.")
-                gc = GradCAM(net, tl)
+                cam_gc = GradCAM(net, tl)
                 gcpp = GradCAMPlusPlus(net, tl)
                 try:
                     with torch.enable_grad():
-                        hm_gc = gc.generate(img_t, target_index=target_idx)
+                        hm_gc = cam_gc.generate(img_t, target_index=target_idx)
                         hm_gcpp = gcpp.generate(img_t, target_index=target_idx)
                 finally:
-                    gc.close()
+                    cam_gc.close()
                     gcpp.close()
 
                 arr = img_t[0].detach().cpu().numpy()
@@ -783,6 +853,8 @@ class CDSSInferenceService:
                         gradcam_pp_overlay_base64=_render_png_base64(disp, hm_gcpp),
                     )
                 )
+                del img_t, emb_m, logits_m, hm_gc, hm_gcpp, arr, disp, cam_gc, gcpp
+                gc.collect()
 
             # 2. Encode ALL provided tabular modalities FIRST so SHAP evaluates the complete coalition
             raw_ehr_arg: Optional[torch.Tensor] = None
@@ -1049,25 +1121,27 @@ class CDSSInferenceService:
             chosen_pid = eligible[0]
 
             svs_row = self._first_valid_image_row(
-                self.manifest_df.loc[
-                    (self.manifest_df["patient_id"] == chosen_pid)
-                    & (self.manifest_df["modality"] == "histopathology")
-                    & (~self.manifest_df["is_corrupted"].astype(bool))
-                ]
+                pd.DataFrame(
+                    self.manifest_df.loc[
+                        (self.manifest_df["patient_id"] == chosen_pid)
+                        & (self.manifest_df["modality"] == "histopathology")
+                        & (~self.manifest_df["is_corrupted"].astype(bool))
+                    ]
+                )
             )
             mri_row = self._first_valid_image_row(
-                self.manifest_df.loc[
-                    (self.manifest_df["patient_id"] == chosen_pid)
-                    & (self.manifest_df["modality"] == "mri")
-                    & (~self.manifest_df["is_corrupted"].astype(bool))
-                ]
+                pd.DataFrame(
+                    self.manifest_df.loc[
+                        (self.manifest_df["patient_id"] == chosen_pid)
+                        & (self.manifest_df["modality"] == "mri")
+                        & (~self.manifest_df["is_corrupted"].astype(bool))
+                    ]
+                )
             )
 
-            ehr_series = (
+            ehr_series = pd.DataFrame(
                 self.ehr_full.loc[self.ehr_full["Patient_ID"] == chosen_pid, self.ehr_cols]
-                .iloc[0]
-                .where(pd.notna, None)
-            )
+            ).iloc[0]
             ehr_rec: Dict[str, Any] = {str(k): sanitize_value(v) for k, v in ehr_series.to_dict().items()}
             rna_series = self.rna_df.loc[self.rna_df["Patient_ID"] == chosen_pid, self.rna_cols].iloc[0].astype(float)
             rna_rec: Dict[str, Any] = {str(k): float(v) for k, v in rna_series.to_dict().items()}
@@ -1131,20 +1205,24 @@ class CDSSInferenceService:
         if pid_key in ("screening_multimodal", "screening_benign"):
             target_lbl = 0 if pid_key == "screening_benign" else 1
             us_row = self._first_valid_image_row(
-                self.manifest_df.loc[
-                    (self.manifest_df["modality"] == "ultrasound")
-                    & (self.manifest_df["split"] == "test")
-                    & (self.manifest_df["label"] == target_lbl)
-                    & (~self.manifest_df["is_corrupted"].astype(bool))
-                ].sort_values("sample_id")
+                pd.DataFrame(
+                    self.manifest_df.loc[
+                        (self.manifest_df["modality"] == "ultrasound")
+                        & (self.manifest_df["split"] == "test")
+                        & (self.manifest_df["label"] == target_lbl)
+                        & (~self.manifest_df["is_corrupted"].astype(bool))
+                    ]
+                ).sort_values("sample_id")
             )
             mam_row = self._first_valid_image_row(
-                self.manifest_df.loc[
-                    (self.manifest_df["modality"] == "mammography")
-                    & (self.manifest_df["split"] == "test")
-                    & (self.manifest_df["label"] == target_lbl)
-                    & (~self.manifest_df["is_corrupted"].astype(bool))
-                ].sort_values("sample_id")
+                pd.DataFrame(
+                    self.manifest_df.loc[
+                        (self.manifest_df["modality"] == "mammography")
+                        & (self.manifest_df["split"] == "test")
+                        & (self.manifest_df["label"] == target_lbl)
+                        & (~self.manifest_df["is_corrupted"].astype(bool))
+                    ]
+                ).sort_values("sample_id")
             )
             clin_te_pid = (
                 self.manifest_df.loc[
@@ -1157,7 +1235,9 @@ class CDSSInferenceService:
                 .sort_values()
                 .iloc[0]
             )
-            clin_series = self.clin_df.loc[self.clin_df["patient_id"] == clin_te_pid, self.clin_cols].iloc[0].astype(float)
+            clin_series = pd.DataFrame(
+                self.clin_df.loc[self.clin_df["patient_id"] == clin_te_pid, self.clin_cols]
+            ).iloc[0].astype(float)
             clin_rec: Dict[str, Any] = {str(k): float(v) for k, v in clin_series.to_dict().items()}
             lbl_text = "Benign (0)" if target_lbl == 0 else "Malignant (1)"
             title_txt = (
