@@ -29,6 +29,7 @@ export function ExplainabilityPage() {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeCamTab, setActiveCamTab] = useState<"gradcam" | "gradcampp">("gradcam");
+  const [audienceView, setAudienceView] = useState<"clinician" | "researcher">("clinician");
 
   const loadData = useCallback(async () => {
     if (isDemoRoute) {
@@ -218,7 +219,31 @@ export function ExplainabilityPage() {
       {errorMsg && <RetryableError message={errorMsg} onRetry={() => void loadData()} />}
 
       <div className="saas-card" style={{ marginBottom: "1.2rem" }}>
-        <h2 className="card-h">Human-Readable AI Reasoning</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.75rem" }}>
+          <h2 className="card-h" style={{ margin: 0 }}>
+            {audienceView === "clinician" ? "Clinical AI Reasoning Summary" : "Researcher Attention & Telemetry Summary"}
+          </h2>
+          <div className="ds-segmented-control" role="tablist" aria-label="Explainability Perspective">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={audienceView === "clinician"}
+              className={`ds-segment-btn ${audienceView === "clinician" ? "is-active" : ""}`}
+              onClick={() => setAudienceView("clinician")}
+            >
+              For Clinicians
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={audienceView === "researcher"}
+              className={`ds-segment-btn ${audienceView === "researcher" ? "is-active" : ""}`}
+              onClick={() => setAudienceView("researcher")}
+            >
+              For Researchers
+            </button>
+          </div>
+        </div>
         <div className="takeaway-callout" style={{ marginBottom: "0.95rem" }}>
           {humanExplanation}
         </div>
@@ -249,6 +274,31 @@ export function ExplainabilityPage() {
             <div style={{ fontSize: "0.76rem", color: "#64748b" }}>{modelVersion}</div>
           </div>
         </div>
+
+        {audienceView === "researcher" && (
+          <div
+            style={{
+              marginTop: "1rem",
+              padding: "0.9rem 1rem",
+              borderRadius: "10px",
+              background: "#f8fafc",
+              border: "1px solid #cbd5e1",
+              fontSize: "0.81rem",
+            }}
+          >
+            <div style={{ fontWeight: 700, color: "#0f172a", marginBottom: "0.45rem" }}>
+              Mathematical Gating, Temperature Scaling &amp; Epistemic Metrics
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.55rem" }}>
+              <div>7-Bit Mask Mᵢ: <code>[{breakdown.map((b) => (b.present ? 1 : 0)).join(", ")}]</code></div>
+              <div>Raw Logit Prob: <strong className="tabular-nums">{predRes?.raw_probability != null ? predRes.raw_probability.toFixed(4) : "—"}</strong></div>
+              <div>Temp T: <strong className="tabular-nums">{predRes?.temperature_used ?? summary?.temperature_used ?? "1.0"}</strong></div>
+              <div>MC Std (σ): <strong className="tabular-nums">{uncertainty.toFixed(4)}</strong></div>
+              <div>Entropy H: <strong className="tabular-nums">{(predRes?.predictive_entropy ?? summary?.predictive_entropy)?.toFixed(4) ?? "—"}</strong></div>
+              <div>Mutual Info I: <strong className="tabular-nums">{(predRes?.mutual_information ?? summary?.mutual_information)?.toFixed(4) ?? "—"}</strong></div>
+            </div>
+          </div>
+        )}
       </div>
 
       <MissingModalityPanel

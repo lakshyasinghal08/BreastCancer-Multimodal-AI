@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
+import {
+  DataVizCard,
+  EmptyState,
+  ErrorState,
+  LoadingSkeleton,
+  MetricCard,
+  SaasCard,
+  SectionHeader,
+  StatusBadge,
+  WorkflowTimeline,
+  type TimelineItem,
+} from "../components/ui";
 import { useAuth } from "../hooks/useAuth";
 import { fetchBenchmarks, fetchHealth, fetchWorkspaceSummary } from "../services/api";
 import type { BenchmarksResponse, HealthResponse, WorkspaceSummaryResponse } from "../types";
@@ -39,7 +50,7 @@ export function WorkspacePage() {
   }, [loadDashboard]);
 
   if (loading && !summary) {
-    return <PageSkeleton cards={4} />;
+    return <LoadingSkeleton cards={4} />;
   }
 
   const triageEntries = summary ? Object.entries(summary.triage_counts) : [];
@@ -49,123 +60,251 @@ export function WorkspacePage() {
   const scaledCal = bench?.calibration_uncertainty_summary.find((r) =>
     String(r.state).toLowerCase().includes("temperature")
   );
+  const busiClean = bench?.busi_ultrasound_noise.find(
+    (r) => r.noise_type === "gaussian" && Number(r.severity) === 0
+  );
+
+  // Merge recent patients, cases, and diagnostic reports into one chronological timeline
+  const timelineEvents: Array<TimelineItem & { sortTs: number }> = [];
+  if (summary) {
+    for (const r of summary.recent_reports) {
+      timelineEvents.push({
+        id: `rep-${r.id}`,
+        sortTs: Date.parse(r.created_at) || 0,
+        title: `Report Generated: ${r.patient_identifier ?? r.case_id.slice(0, 8)} — ${r.prediction}`,
+        subtitle: `Confidence ${formatPercent(r.confidence)} • ${r.triage_tier} • ${r.modalities_used.map(formatModalityLabel).join(", ")}`,
+        timestamp: new Date(r.created_at).toLocaleString(),
+        badge: r.triage_tier.split(" — ")[0],
+        tone: r.triage_tier.includes("Tier 1") ? "success" : r.triage_tier.includes("Tier 3") ? "danger" : "warning",
+        action: (
+          <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+            <Link to={`/results/${encodeURIComponent(r.id)}`} className="btn btn-xs">
+              View Result
+            </Link>
+            <Link to={`/explainability/${encodeURIComponent(r.id)}`} className="btn btn-xs">
+              Explainability
+            </Link>
+          </div>
+        ),
+      });
+    }
+    for (const c of summary.recent_cases) {
+      timelineEvents.push({
+        id: `case-${c.id}`,
+        sortTs: Date.parse(c.created_at) || 0,
+        title: `Clinical Case: ${c.patient_identifier} (${c.task_type})`,
+        subtitle: `Status: ${c.status} • ${c.report_count} report(s)`,
+        timestamp: new Date(c.created_at).toLocaleString(),
+        badge: c.status,
+        tone: c.status === "reviewed" || c.status === "analyzed" ? "success" : "info",
+        action: (
+          <Link to={`/analyze?caseId=${encodeURIComponent(c.id)}`} className="btn btn-xs">
+            Open in Analyze →
+          </Link>
+        ),
+      });
+    }
+    for (const p of summary.recent_patients) {
+      timelineEvents.push({
+        id: `pt-${p.id}`,
+        sortTs: Date.parse(p.created_at) || 0,
+        title: `Registered Patient: ${p.patient_identifier}`,
+        subtitle: `${p.case_count} linked clinical case(s)`,
+        timestamp: new Date(p.created_at).toLocaleString(),
+        badge: "Patient",
+        tone: "neutral",
+      });
+    }
+  }
+  const sortedTimeline = timelineEvents
+    .sort((a, b) => b.sortTs - a.sortTs)
+    .slice(0, 8)
+    .map(({ sortTs: _unused, ...item }) => item);
+
+  const modelReady = health?.status === "ok";
 
   return (
     <div>
-      <div className="workspace-header">
-        <div>
-          <div className="hero-pill" style={{ marginBottom: "0.45rem" }}>
-            Role: {user?.role?.toUpperCase()} &bull; {summary?.today_utc ?? "UTC Today"}
-          </div>
-          <h1 style={{ margin: 0, fontSize: "1.75rem", fontWeight: 800, letterSpacing: "-0.025em" }}>
-            Clinical SaaS Dashboard
-          </h1>
-          <p className="card-sub" style={{ marginTop: "0.25rem", marginBottom: 0 }}>
+      <SectionHeader
+        eyebrow={`Role: ${user?.role?.toUpperCase() ?? "OPERATOR"} • ${summary?.today_utc ?? "UTC Today"}`}
+        title="Clinical Operations Dashboard"
+        subtitle={
+          <>
             Signed in as <strong>{user?.name}</strong>. Every statistic below reflects live database records and verified PyTorch telemetry.
-          </p>
-        </div>
+          </>
+        }
+        actions={
+          <>
+            <Link to="/patients" className="btn">Patients</Link>
+            <Link to="/reports" className="btn">Reports</Link>
+            <Link to="/research" className="btn">Research</Link>
+            <Link to="/analyze" className="btn-primary-nav">+ New Analysis →</Link>
+          </>
+        }
+      />
 
-        <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap" }}>
-          <Link to="/patients" className="btn">
-            + Register Patient
+      {errorMsg && <ErrorState message={errorMsg} onRetry={() => void loadDashboard()} />}
+
+      {/* 1. System Overview */}
+      <SaasCard className="" highlight={false}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.75rem" }}>
+          <h2 className="card-h" style={{ margin: 0 }}>1. System Overview</h2>
+          <Link to="/system-status" className="text-link-strong" style={{ fontSize: "0.82rem" }}>
+            Full System Monitor →
           </Link>
-          <Link to="/cases" className="btn">
-            + New Case
-          </Link>
-          <Link to="/analyze" className="btn-primary-nav">
-            + Run AI Analysis →
-          </Link>
         </div>
-      </div>
+        <div className="workspace-stats-grid" style={{ marginBottom: 0 }}>
+          <div className="highlight-row">
+            <span>AI Model Status</span>
+            <StatusBadge tone={modelReady ? "success" : "danger"}>
+              {modelReady ? "Ready (CPU)" : "Degraded"}
+            </StatusBadge>
+          </div>
+          <div className="highlight-row">
+            <span>Backend Status</span>
+            <StatusBadge tone={health ? "success" : "danger"}>
+              {health ? "API Online" : "Offline"}
+            </StatusBadge>
+          </div>
+          <div className="highlight-row">
+            <span>Database Status</span>
+            <StatusBadge tone={summary?.database_status === "connected" ? "success" : "danger"}>
+              {summary?.database_status === "connected" ? "Connected" : "Degraded"}
+            </StatusBadge>
+          </div>
+          <div className="highlight-row">
+            <span>Model Version</span>
+            <strong className="tabular-nums" style={{ fontSize: "0.78rem" }}>
+              {health?.active_params_m?.toFixed(4) ?? "0.0856"}M &bull; {health?.cpu_mean_ms?.toFixed(2) ?? "1.58"} ms
+            </strong>
+          </div>
+        </div>
+      </SaasCard>
 
-      {errorMsg && <RetryableError message={errorMsg} onRetry={() => void loadDashboard()} />}
+      {/* 2. Clinical Activity */}
+      <section style={{ marginTop: "1.25rem" }} aria-label="Clinical Activity">
+        <div className="workspace-stats-grid">
+          <MetricCard
+            label="Patients (Today / Total)"
+            value={
+              <>
+                {summary?.today_patients ?? 0}{" "}
+                <span style={{ fontSize: "0.95rem", color: "#64748b", fontWeight: 600 }}>
+                  / {summary?.total_patients ?? 0}
+                </span>
+              </>
+            }
+            subtext="De-identified longitudinal patient records"
+            tone="info"
+          />
+          <MetricCard
+            label="Clinical Cases (Today / Total)"
+            value={
+              <>
+                {summary?.today_cases ?? 0}{" "}
+                <span style={{ fontSize: "0.95rem", color: "#64748b", fontWeight: 600 }}>
+                  / {summary?.total_cases ?? 0}
+                </span>
+              </>
+            }
+            subtext={`${(summary?.analyzed_cases ?? 0) + (summary?.reviewed_cases ?? 0)} analyzed (${summary?.reviewed_cases ?? 0} reviewed)`}
+            tone="neutral"
+          />
+          <MetricCard
+            label="Diagnostic Reports"
+            value={
+              <>
+                {summary?.today_reports ?? 0}{" "}
+                <span style={{ fontSize: "0.95rem", color: "#64748b", fontWeight: 600 }}>
+                  / {summary?.total_reports ?? 0}
+                </span>
+              </>
+            }
+            subtext="Stored explainable predictions & PDF summaries"
+            tone="success"
+          />
+          <MetricCard
+            label="Active Modalities Policy"
+            value="1–7 Flexible"
+            subtext="Missing inputs masked to 0.00% weight"
+            tone="info"
+          />
+        </div>
+      </section>
 
-      {/* 1. System Status & Model Runtime Bar */}
-      <div className="system-status-strip">
-        <div className="sys-chip">
-          <span className="api-dot" style={{ background: health ? "#10b981" : "#ef4444" }} />
-          <span>API Health: <strong>{health ? "Online" : "Offline"}</strong></span>
-        </div>
-        <div className="sys-chip">
-          <span className="api-dot" style={{ background: summary?.database_status === "connected" ? "#10b981" : "#ef4444" }} />
-          <span>Database: <strong>{summary?.database_status === "connected" ? "SQLite Connected" : "Degraded"}</strong></span>
-        </div>
-        <div className="sys-chip">
-          <span>Model: <strong>{summary?.model_version ?? health?.loaded_model}</strong></span>
-        </div>
-        <div className="sys-chip tabular-nums">
-          <span>Core: <strong>{health?.active_params_m?.toFixed(4) ?? "0.0856"}M</strong> &bull; CPU Mean: <strong>{health?.cpu_mean_ms?.toFixed(2) ?? "1.58"} ms</strong></span>
-        </div>
-      </div>
-
-      {/* 2. Today's Summary & Total Persisted Counts (Zero Fabricated Numbers) */}
-      <div className="workspace-stats-grid">
-        <div className="saas-card stat-mini-card">
-          <div className="stat-mini-label">Patients (Today / Total)</div>
-          <div className="stat-mini-value tabular-nums">
-            {summary?.today_patients ?? 0} <span style={{ fontSize: "0.9rem", color: "#64748b", fontWeight: 600 }}>/ {summary?.total_patients ?? 0}</span>
-          </div>
-        </div>
-        <div className="saas-card stat-mini-card">
-          <div className="stat-mini-label">Cases (Today / Total)</div>
-          <div className="stat-mini-value tabular-nums">
-            {summary?.today_cases ?? 0} <span style={{ fontSize: "0.9rem", color: "#64748b", fontWeight: 600 }}>/ {summary?.total_cases ?? 0}</span>
-          </div>
-        </div>
-        <div className="saas-card stat-mini-card">
-          <div className="stat-mini-label">Analyzed / Reviewed</div>
-          <div className="stat-mini-value tabular-nums">
-            {(summary?.analyzed_cases ?? 0) + (summary?.reviewed_cases ?? 0)}
-            <span style={{ fontSize: "0.85rem", color: "#64748b", fontWeight: 600 }}>
-              {" "}({summary?.reviewed_cases ?? 0} reviewed)
-            </span>
-          </div>
-        </div>
-        <div className="saas-card stat-mini-card">
-          <div className="stat-mini-label">Reports (Today / Total)</div>
-          <div className="stat-mini-value tabular-nums">
-            {summary?.today_reports ?? 0} <span style={{ fontSize: "0.9rem", color: "#64748b", fontWeight: 600 }}>/ {summary?.total_reports ?? 0}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Quick Actions Workflow Strip */}
-      <div className="workspace-stats-grid" style={{ marginBottom: "1.35rem" }}>
-        <Link to="/patients" className="saas-card quick-action-card">
-          <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>1. Patients Registry</div>
-          <div style={{ fontSize: "0.81rem", color: "#64748b", marginTop: "0.25rem" }}>
-            Add de-identified patient records and browse clinical timelines.
-          </div>
-        </Link>
-        <Link to="/cases" className="saas-card quick-action-card">
-          <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>2. Cases Dashboard</div>
-          <div style={{ fontSize: "0.81rem", color: "#64748b", marginTop: "0.25rem" }}>
-            Open a staging or screening workup and track review status.
-          </div>
-        </Link>
+      {/* 3. Quick Actions */}
+      <div className="workspace-stats-grid" style={{ marginBottom: "1.25rem" }}>
         <Link to="/analyze" className="saas-card quick-action-card">
-          <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>3. Upload &amp; Run AI</div>
-          <div style={{ fontSize: "0.81rem", color: "#64748b", marginTop: "0.25rem" }}>
-            Analyze any 1–7 scans or CSVs with masked fusion &amp; Grad-CAM.
+          <StatusBadge tone="info">AI Pipeline</StatusBadge>
+          <div style={{ fontWeight: 700, fontSize: "0.95rem", marginTop: "0.45rem" }}>New Analysis →</div>
+          <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.2rem" }}>
+            Run real multimodal inference or load any synthetic demo case.
+          </div>
+        </Link>
+        <Link to="/patients" className="saas-card quick-action-card">
+          <StatusBadge tone="neutral">Registry</StatusBadge>
+          <div style={{ fontWeight: 700, fontSize: "0.95rem", marginTop: "0.45rem" }}>Patients →</div>
+          <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.2rem" }}>
+            Register de-identified patients and browse longitudinal history.
           </div>
         </Link>
         <Link to="/reports" className="saas-card quick-action-card">
-          <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>4. Reports &amp; PDF Export</div>
-          <div style={{ fontSize: "0.81rem", color: "#64748b", marginTop: "0.25rem" }}>
-            Inspect XAI reasoning and download privacy-safe PDF clinical reports.
+          <StatusBadge tone="success">Audit &amp; PDF</StatusBadge>
+          <div style={{ fontWeight: 700, fontSize: "0.95rem", marginTop: "0.45rem" }}>Reports →</div>
+          <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.2rem" }}>
+            Inspect Explainability views and download 2-page PDF reports.
+          </div>
+        </Link>
+        <Link to="/research" className="saas-card quick-action-card">
+          <StatusBadge tone="info">Benchmarks</StatusBadge>
+          <div style={{ fontWeight: 700, fontSize: "0.95rem", marginTop: "0.45rem" }}>Research →</div>
+          <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.2rem" }}>
+            Review frozen 5-fold CV ablations, calibration &amp; DeLong stats.
           </div>
         </Link>
       </div>
 
-      {/* 4. Real Prediction Statistics & Verified Research Highlights */}
+      {/* 4. Stored Analytics & Verified AI Performance Snapshot */}
       <div className="patients-split-grid" style={{ marginBottom: "1.25rem" }}>
-        <div className="saas-card">
-          <h2 className="card-h">Stored Prediction &amp; Triage Statistics</h2>
-          <p className="card-sub">Computed strictly from your persisted diagnostic reports.</p>
-          {(!summary || summary.total_reports === 0) ? (
-            <div className="empty-state-box">
-              No diagnostic reports stored yet. Run a live analysis to populate real prediction statistics.
+        <DataVizCard
+          title="3. AI Performance Snapshot"
+          subtitle="Verified figures directly loaded from frozen research CSVs."
+          badge={<Link to="/research" className="btn btn-xs">Explore Research →</Link>}
+        >
+          <div style={{ display: "grid", gap: "0.65rem", fontSize: "0.84rem" }}>
+            <div className="highlight-row">
+              <span>5-Fold TCGA T-Stage CV AUC (PCA-16)</span>
+              <strong className="tabular-nums">{proposedCv ? String(proposedCv.cv_roc_auc_mean_sd) : "—"}</strong>
             </div>
+            <div className="highlight-row">
+              <span>Clean BUSI Ultrasound Expert AUC (n=116)</span>
+              <strong className="tabular-nums">{busiClean ? Number(busiClean.roc_auc).toFixed(4) : "—"}</strong>
+            </div>
+            <div className="highlight-row">
+              <span>Val-Fit Temperature Scaled ECE</span>
+              <strong className="tabular-nums">
+                {scaledCal ? `${Number(scaledCal.ece).toFixed(4)} (Brier ${Number(scaledCal.brier_score).toFixed(4)})` : "—"}
+              </strong>
+            </div>
+            <div className="highlight-row">
+              <span>Faithful XAI Top-Cue Probability Shift</span>
+              <strong className="tabular-nums">
+                {faithMax ? `${Number(faithMax.mean_abs_delta_p).toFixed(4)} (${faithMax.decision_flip_rate_pct}% flips)` : "—"}
+              </strong>
+            </div>
+          </div>
+        </DataVizCard>
+
+        <DataVizCard
+          title="4. Clinical Outcome Distribution"
+          subtitle="Aggregated strictly from your stored diagnostic reports."
+        >
+          {(!summary || summary.total_reports === 0) ? (
+            <EmptyState
+              title="No Diagnostic Reports Stored"
+              description="Create a case and run AI analysis to populate real class and triage breakdown charts."
+              action={<Link to="/analyze" className="btn btn-navy btn-xs">Run First Analysis →</Link>}
+            />
           ) : (
             <div style={{ display: "grid", gap: "0.85rem" }}>
               <div>
@@ -204,155 +343,33 @@ export function WorkspacePage() {
               </div>
             </div>
           )}
-        </div>
-
-        <div className="saas-card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-            <h2 className="card-h" style={{ margin: 0 }}>Verified Research Highlights</h2>
-            <Link to="/research" className="text-link-strong" style={{ fontSize: "0.82rem" }}>
-              Explore Research →
-            </Link>
-          </div>
-          <p className="card-sub">Live telemetry loaded from verified frozen experiments.</p>
-          <div style={{ display: "grid", gap: "0.65rem", fontSize: "0.84rem" }}>
-            <div className="highlight-row">
-              <span>5-Fold TCGA T-Stage CV AUC (PCA-16)</span>
-              <strong className="tabular-nums">{proposedCv ? String(proposedCv.cv_roc_auc_mean_sd) : "0.5701 ± 0.1027"}</strong>
-            </div>
-            <div className="highlight-row">
-              <span>Screening Diagnosis Head Test AUC (n=342)</span>
-              <strong className="tabular-nums">0.8822 (PR-AUC 0.8873)</strong>
-            </div>
-            <div className="highlight-row">
-              <span>Val-Fit Temperature Scaled ECE</span>
-              <strong className="tabular-nums">{scaledCal ? `${Number(scaledCal.ece).toFixed(4)} (Brier ${Number(scaledCal.brier_score).toFixed(4)})` : "0.1250"}</strong>
-            </div>
-            <div className="highlight-row">
-              <span>Faithful XAI Top-Cue Probability Shift</span>
-              <strong className="tabular-nums">{faithMax ? `${Number(faithMax.mean_abs_delta_p).toFixed(4)} (${faithMax.decision_flip_rate_pct}% flips)` : "0.3049"}</strong>
-            </div>
-          </div>
-        </div>
+        </DataVizCard>
       </div>
 
-      {/* 5. Recent Patients, Recent Cases, Recent Reports */}
-      <div className="three-col-dashboard">
-        <div className="saas-card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.65rem" }}>
-            <h2 className="card-h" style={{ margin: 0 }}>Recent Patients</h2>
-            <Link to="/patients" className="text-link-strong" style={{ fontSize: "0.8rem" }}>All →</Link>
-          </div>
-          {!summary || summary.recent_patients.length === 0 ? (
-            <div className="empty-state-box">No patients registered yet.</div>
-          ) : (
-            <div className="table-scroll">
-              <table className="saas-table">
-                <thead>
-                  <tr>
-                    <th>Identifier</th>
-                    <th>Cases</th>
-                    <th>Added</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.recent_patients.map((p) => (
-                    <tr key={p.id}>
-                      <td><strong>{p.patient_identifier}</strong></td>
-                      <td className="tabular-nums">{p.case_count}</td>
-                      <td>{new Date(p.created_at).toLocaleDateString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="saas-card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.65rem" }}>
-            <h2 className="card-h" style={{ margin: 0 }}>Recent Cases</h2>
-            <Link to="/cases" className="text-link-strong" style={{ fontSize: "0.8rem" }}>All →</Link>
-          </div>
-          {!summary || summary.recent_cases.length === 0 ? (
-            <div className="empty-state-box">No clinical cases yet.</div>
-          ) : (
-            <div className="table-scroll">
-              <table className="saas-table">
-                <thead>
-                  <tr>
-                    <th>Patient</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.recent_cases.map((c) => (
-                    <tr key={c.id}>
-                      <td><strong>{c.patient_identifier}</strong></td>
-                      <td>
-                        <span className={`status-badge ${c.status === "analyzed" || c.status === "reviewed" ? "is-done" : "is-created"}`}>
-                          {c.status}
-                        </span>
-                      </td>
-                      <td>
-                        <Link to={`/analyze?caseId=${encodeURIComponent(c.id)}`} className="btn btn-xs">
-                          Analyze
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="saas-card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.65rem" }}>
-            <h2 className="card-h" style={{ margin: 0 }}>Recent Reports</h2>
-            <Link to="/reports" className="text-link-strong" style={{ fontSize: "0.8rem" }}>All →</Link>
-          </div>
-          {!summary || summary.recent_reports.length === 0 ? (
-            <div className="empty-state-box">No reports saved yet.</div>
-          ) : (
-            <div className="table-scroll">
-              <table className="saas-table">
-                <thead>
-                  <tr>
-                    <th>Patient</th>
-                    <th>Prediction</th>
-                    <th>Conf.</th>
-                    <th>Open</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.recent_reports.map((r) => (
-                    <tr key={r.id}>
-                      <td><strong>{r.patient_identifier ?? r.case_id.slice(0, 8)}</strong></td>
-                      <td>{r.prediction} ({r.modalities_used.map(formatModalityLabel).length})</td>
-                      <td className="tabular-nums">{formatPercent(r.confidence)}</td>
-                      <td>
-                        <Link to={`/results/${encodeURIComponent(r.id)}`} className="btn btn-xs">
-                          Result
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
+      {/* 5. Recent Activity Timeline */}
+      <DataVizCard
+        title="5. Recent Activity Timeline"
+        subtitle="Chronological stream of newly registered patients, opened cases, and AI diagnostic reports."
+        badge={<Link to="/cases" className="btn btn-xs">Manage Cases →</Link>}
+      >
+        <WorkflowTimeline
+          items={sortedTimeline}
+          emptyTitle="Workspace Timeline Empty"
+          emptyDescription="Register a patient or open a clinical case to start tracking diagnostic evaluations."
+        />
+      </DataVizCard>
 
       {user && (
         <div className="saas-card" style={{ marginTop: "1.25rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
           <div style={{ fontSize: "0.85rem", color: "#334155" }}>
             Operator: <strong>{user.name}</strong> ({user.email}) &bull; Role: <strong style={{ textTransform: "capitalize" }}>{user.role}</strong>
           </div>
-          <button type="button" className="btn btn-xs" onClick={() => void logout()}>
-            Sign Out
-          </button>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <Link to="/profile" className="btn btn-xs">Profile Settings</Link>
+            <button type="button" className="btn btn-xs" onClick={() => void logout()}>
+              Sign Out
+            </button>
+          </div>
         </div>
       )}
     </div>

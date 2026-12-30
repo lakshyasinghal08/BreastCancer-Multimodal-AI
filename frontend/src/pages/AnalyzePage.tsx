@@ -916,11 +916,11 @@ export function AnalyzePage() {
         <div>
           <nav aria-label="Clinical analysis steps" className="workflow-stepper">
             {[
-              { step: "1. Patient", done: Boolean(linkedCase || patientIdentifierInput.trim()) },
-              { step: "2. Case", done: Boolean(linkedCase || selectedExistingCaseId) },
-              { step: "3. Modality Upload", done: Object.values(imageFiles).some(Boolean) || Object.values(tabular).some((v) => v.trim().length > 0) },
-              { step: "4. Live Inference", done: submitting || Boolean(result) },
-              { step: "5. Report & XAI", done: Boolean(result?.report_id) },
+              { step: "1. Select Patient", done: Boolean(linkedCase || patientIdentifierInput.trim() || selectedExistingCaseId) },
+              { step: "2. Choose Task", done: Boolean(taskType) },
+              { step: "3. Upload Modalities", done: Object.values(imageFiles).some(Boolean) || Object.values(tabular).some((v) => v.trim().length > 0) },
+              { step: "4. Review Input", done: Object.values(imageFiles).some(Boolean) || Object.values(tabular).some((v) => v.trim().length > 0) },
+              { step: "5. Run AI Analysis", done: Boolean(result) },
             ].map((item) => (
               <div key={item.step} className={`stepper-chip ${item.done ? "is-done" : ""}`}>
                 <span className="stepper-dot">{item.done ? "✓" : "•"}</span>
@@ -1091,10 +1091,37 @@ export function AnalyzePage() {
                   onChange={(val) => setTabular((prev) => ({ ...prev, rna_cnv: val }))}
                 />
 
+                <div
+                  style={{
+                    marginTop: "0.85rem",
+                    marginBottom: "0.65rem",
+                    padding: "0.75rem 0.9rem",
+                    borderRadius: "10px",
+                    border: "1px solid #e2e8f0",
+                    background: "#f8fafc",
+                    fontSize: "0.79rem",
+                    color: "#334155",
+                  }}
+                >
+                  <div style={{ fontWeight: 700, color: "#0f172a", marginBottom: "0.25rem" }}>
+                    Step 4 — Review Submission Summary
+                  </div>
+                  <div>
+                    Patient/Case: <strong>{linkedCase ? linkedCase.patient_identifier : selectedExistingCaseId ? "Linked Case" : patientIdentifierInput.trim() || "Auto / Guest Session"}</strong> &bull; Task: <strong>{taskType}</strong>
+                  </div>
+                  <div style={{ marginTop: "0.18rem" }}>
+                    Active Inputs:{" "}
+                    <strong>
+                      {Object.values(imageFiles).filter(Boolean).length + Object.values(tabular).filter((v) => v.trim().length > 0).length} / 7
+                    </strong>{" "}
+                    (remaining missing inputs masked safely to 0%)
+                  </div>
+                </div>
+
                 <button
                   type="submit"
                   className="btn btn-navy"
-                  style={{ width: "100%", padding: "0.78rem 1rem", marginTop: "0.5rem" }}
+                  style={{ width: "100%", padding: "0.78rem 1rem", marginTop: "0.2rem" }}
                   disabled={submitting}
                 >
                   {submitting && <span className="spinner" aria-hidden="true" />}

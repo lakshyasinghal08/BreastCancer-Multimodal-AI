@@ -502,18 +502,29 @@ export function ResearchPage() {
             </div>
           </section>
 
-          {/* Dedicated Honest Limitations Card */}
+          {/* Limitations & Future Work Side-by-Side */}
           <section className="saas-section" style={{ paddingTop: 0 }}>
-            <div className="caveat-box">
-              <strong>Honest Limitations &amp; Small-Sample Transparency</strong>
-              <p style={{ margin: "0.45rem 0 0 0", lineHeight: 1.6 }}>
-                Multi-modality pairing exists strictly on the <code>N = 122</code> real paired <strong>TCGA-BRCA</strong> cohort (where <code>2–4</code> modalities overlap per patient), while screening cohorts (CBIS-DDSM, BUSI, IDC, WBCD, GSE45827) remain unpaired and decoupled. On a cohort of 122 patients, raw 331-gene <code>RNA_CNV</code> arrays tend to overfit; MammoSense isolates <code>PCA(16)</code> compression strictly inside training folds and escalates uncertain predictions to clinicians rather than reporting inflated scores.{" "}
-                <span className="tech-pill tabular-nums">
-                  {proposedCv && concatCv
-                    ? `5-Fold CV AUC ${String(proposedCv.cv_roc_auc_mean_sd)} vs. Concat ${String(concatCv.cv_roc_auc_mean_sd)}`
-                    : ""}
-                </span>
-              </p>
+            <div className="grid-2">
+              <div className="caveat-box" style={{ margin: 0 }}>
+                <strong>Honest Limitations &amp; Small-Sample Transparency</strong>
+                <p style={{ margin: "0.45rem 0 0 0", lineHeight: 1.6 }}>
+                  Multi-modality pairing exists strictly on the <code>N = 122</code> real paired <strong>TCGA-BRCA</strong> cohort (where <code>2–4</code> modalities overlap per patient), while screening cohorts (CBIS-DDSM, BUSI, IDC, WBCD, GSE45827) remain unpaired and decoupled. On 122 patients, raw 331-gene <code>RNA_CNV</code> arrays tend to overfit; MammoSense isolates <code>PCA(16)</code> compression inside training folds and escalates uncertain predictions cleanly rather than inflating scores.{" "}
+                  <span className="tech-pill tabular-nums">
+                    {proposedCv && concatCv
+                      ? `5-Fold CV AUC ${String(proposedCv.cv_roc_auc_mean_sd)} vs. Concat ${String(concatCv.cv_roc_auc_mean_sd)}`
+                      : ""}
+                  </span>
+                </p>
+              </div>
+
+              <div className="saas-card" style={{ borderColor: "#bfdbfe", background: "#f8fafc" }}>
+                <h3 className="card-h" style={{ marginTop: 0 }}>Future Work &amp; Clinical Roadmap</h3>
+                <ul style={{ margin: "0.45rem 0 0 0", paddingLeft: "1.15rem", fontSize: "0.84rem", color: "#334155", lineHeight: 1.6, display: "grid", gap: "0.35rem" }}>
+                  <li>Prospective multi-center validation across larger paired cohorts (<code>N &gt; 500</code>, all 7 overlapping exams).</li>
+                  <li>Speckle/adversarial robustness training to harden B-mode ultrasound performance under severe scanner noise.</li>
+                  <li>DICOM PACS / HL7 FHIR hospital connectors and managed PostgreSQL cluster persistence for multi-site deployment.</li>
+                </ul>
+              </div>
             </div>
           </section>
 

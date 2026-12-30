@@ -255,21 +255,24 @@ export function ResultPage() {
 
       {errorMsg && <RetryableError message={errorMsg} onRetry={() => void loadReport()} />}
 
-      {/* 1. Primary Clinical Decision Hero */}
+      {/* 1. Clinical Summary Section */}
       <div className="saas-card" style={{ marginBottom: "1.2rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.7rem" }}>
+          <h2 className="card-h" style={{ margin: 0 }}>1. Clinical Summary</h2>
+          <span className={`triage-badge ${triageCode}`}>{triageTier}</span>
+        </div>
         <div className="decision-hero">
           <div className="hero-top-row">
             <div>
               <div style={{ fontSize: "0.78rem", color: "#64748b", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.04em" }}>
-                {isDemoRoute ? "Demo Prediction & Demo Confidence" : "Calibrated Prediction & Risk Level"}
+                {isDemoRoute ? "Demo Prediction & Calibrated Confidence" : "Calibrated Prediction & Risk Level"}
               </div>
               <div className="hero-prob">{(confidence * 100).toFixed(1)}%</div>
               <div style={{ fontSize: "1.02rem", fontWeight: 700, marginTop: "0.2rem" }}>{prediction}</div>
               <div style={{ fontSize: "0.86rem", color: "#334155", marginTop: "0.18rem" }}>{riskBand}</div>
             </div>
             <div>
-              <span className={`triage-badge ${triageCode}`}>{triageTier}</span>
-              <div style={{ fontSize: "0.82rem", color: "#334155", fontWeight: 600, marginTop: "0.45rem", textAlign: "right" }}>
+              <div style={{ fontSize: "0.82rem", color: "#334155", fontWeight: 600, marginTop: "0.15rem", textAlign: "right" }}>
                 {actionHeadline}
               </div>
             </div>
@@ -306,7 +309,12 @@ export function ResultPage() {
         </div>
       </div>
 
-      {/* 2. Missing Modality Intelligence Component */}
+      {/* 2. AI Explanation Section — Important & Missing Modalities */}
+      <div style={{ marginBottom: "0.45rem" }}>
+        <h2 className="card-h" style={{ margin: "0 0 0.55rem 0", fontSize: "1.12rem" }}>
+          2. AI Explanation — Modality Gating &amp; Visual/Biomarker Evidence
+        </h2>
+      </div>
       <MissingModalityPanel
         breakdown={breakdown}
         availableModalities={availableModalities}
