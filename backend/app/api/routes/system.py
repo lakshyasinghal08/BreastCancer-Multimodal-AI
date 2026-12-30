@@ -104,6 +104,12 @@ def system_status(
         or os.environ.get("BUILD_TIME")
         or _SERVER_STARTED_AT
     )
+    model_ready = bool(getattr(service, "model_ready", h.status == "ok"))
+    engine_status = "ready" if model_ready else "unavailable"
+    if db_status != "connected" or not model_ready:
+        api_state = "degraded"
+    else:
+        api_state = "healthy"
 
     return SystemStatusResponse(
         deployment_version=settings.app_version,
@@ -113,11 +119,11 @@ def system_status(
         server_started_at=_SERVER_STARTED_AT,
         server_time_utc=datetime.now(timezone.utc).isoformat(),
         model_version=h.loaded_model,
-        backend_status="ok",
+        backend_status="ok" if model_ready else "degraded",
         database_status=db_status,
         database_backend=db_backend,
-        api_status="healthy" if db_status == "connected" else "degraded",
-        inference_engine_status="ready",
+        api_status=api_state,
+        inference_engine_status=engine_status,
         device=h.device,
         active_parameters=h.active_parameters,
         detached_pipeline_parameters=h.detached_pipeline_parameters,

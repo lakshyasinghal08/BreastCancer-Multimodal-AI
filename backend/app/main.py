@@ -19,11 +19,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import api_router
-from .api.deps import get_cdss_service
 from .core.config import get_settings
 from .core.exceptions import register_exception_handlers
 from .core.logging import get_logger, setup_logging
+from .core.startup import ensure_ephemeral_runtime_dirs, run_startup_validation
+
+ensure_ephemeral_runtime_dirs()
+
+from .api import api_router
+from .api.deps import get_cdss_service
 from .database import init_database
 
 
@@ -38,11 +42,7 @@ async def lifespan(_app: FastAPI):
     setup_logging(settings.log_level)
     log = get_logger("mammosense.main")
     log.info("Initializing MammoSense backend (%s, env=%s).", settings.app_version, settings.env)
-    if settings.env.lower() == "production" and settings.uses_default_jwt_secret:
-        log.warning(
-            "MAMMOSENSE_JWT_SECRET is using the fallback dev key while MAMMOSENSE_ENV=production; "
-            "set a dedicated 32+ char secret in cloud environments."
-        )
+    run_startup_validation()
     init_database(settings.database_url)
     get_cdss_service()
     yield

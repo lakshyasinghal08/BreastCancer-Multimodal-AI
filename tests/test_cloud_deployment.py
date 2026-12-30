@@ -15,7 +15,9 @@ import pandas as pd
 import yaml
 from fastapi.testclient import TestClient
 
+from backend.app.api import deps as api_deps
 from backend.app.core.config import get_settings
+from backend.app.core.startup import run_startup_validation
 from backend.app.database.session import reset_initialized_cache
 from backend.app.main import create_app
 from backend.app.services.inference_service import CDSSInferenceService
@@ -253,3 +255,48 @@ class TestCloudDeploymentReadiness(unittest.TestCase):
 
                 # /health remains exempt so Render probes are never throttled
                 self.assertEqual(client.get("/health").status_code, 200)
+
+    def test_startup_validation_and_missing_checkpoint_resilience(self) -> None:
+        diag = run_startup_validation()
+        self.assertTrue(diag.ready, msg=f"Unexpected startup failure: {diag}")
+        self.assertEqual(diag.missing_checkpoints, [])
+        self.assertEqual(diag.missing_benchmarks, [])
+
+        # Simulate missing checkpoints folder without crashing FastAPI server startup
+        with tempfile.TemporaryDirectory() as td:
+            os.environ["MAMMOSENSE_EXPERIMENTS_DIR"] = str(Path(td) / "missing_experiments")
+            os.environ["MAMMOSENSE_DATABASE_URL"] = f"sqlite:///{Path(td) / 'degraded.db'}"
+            get_settings.cache_clear()
+            reset_initialized_cache()
+
+            missing_diag = run_startup_validation()
+            self.assertFalse(missing_diag.ready)
+            self.assertGreater(len(missing_diag.missing_checkpoints), 0)
+
+            prev_service = api_deps._service
+            try:
+                api_deps._service = CDSSInferenceService()
+                self.assertFalse(api_deps._service.model_ready)
+                degraded_app = create_app()
+                with TestClient(degraded_app) as client:
+                    h = client.get("/health")
+                    self.assertEqual(h.status_code, 200)
+                    self.assertEqual(h.json()["status"], "degraded")
+
+                    st = client.get("/system/status")
+                    self.assertEqual(st.status_code, 200)
+                    self.assertEqual(st.json()["inference_engine_status"], "unavailable")
+                    self.assertEqual(st.json()["api_status"], "degraded")
+
+                    bench = client.get("/benchmarks")
+                    self.assertEqual(bench.status_code, 404)
+                    self.assertEqual(bench.json()["error_code"], "BENCHMARK_CSV_MISSING")
+
+                    pred = client.post(
+                        "/predict",
+                        data={"task_type": "diagnosis", "clinical_data": "{}"},
+                    )
+                    self.assertEqual(pred.status_code, 503)
+                    self.assertEqual(pred.json()["error_code"], "MODEL_UNAVAILABLE")
+            finally:
+                api_deps._service = prev_service

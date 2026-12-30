@@ -66,3 +66,36 @@ See [DATABASE_DEPLOYMENT.md](DATABASE_DEPLOYMENT.md) for SQLite limitations on e
 For headless batch inference without HTTP:
 - `src.deployment.MultimodalInferencePipeline` supports `torchscript`, `pytorch`, and `onnx` configured via `configs/evaluation.yaml`.
 - CLI entrypoint: `scripts/run_inference.py --input-json <latents.json> --backend torchscript --device cpu`.
+
+---
+
+## 6. Render Deployment Troubleshooting, Recovery & Production Checklist
+
+### Supported Start Commands (Both Guaranteed Working)
+Because `pyproject.toml` installs `src*`, `backend*`, and `scripts*` via `-e .` (or `.` in Docker), either command starts identically:
+1. Repository Root (`.`) — recommended by `render.yaml`:
+   ```bash
+   uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+   ```
+2. Inside `backend/`:
+   ```bash
+   cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+   ```
+*(Keep Render **Root Directory** blank or `.` so `src/`, `backend/artifacts/`, `configs/`, `outputs/splits/`, and `outputs/final_experiments/` remain inside the build container.)*
+
+### Common Render Deployment Issues & Solutions
+| Symptom | Root Cause | Fix |
+| :--- | :--- | :--- |
+| `ModuleNotFoundError: No module named 'src'` | Root Directory set to `backend/` instead of `.` OR `-e .` omitted from Build Command | Set Render Root Directory to `.` and keep `pip install --no-deps --no-build-isolation -e .` in Build Command |
+| Build OOM or >2.5 GB image size | Installing CUDA PyTorch wheels from default PyPI | Install CPU PyTorch first (`--index-url https://download.pytorch.org/whl/cpu torch`) before `backend/requirements.txt` |
+| Matplotlib permission / font cache error | Read-only `$HOME` on container | Automatically mitigated by `backend/app/core/startup.py` (`MPLCONFIGDIR` / `TORCH_HOME` in temp dir) |
+| Browser CORS / 502 on Vercel calls | Missing Vercel origin in `MAMMOSENSE_CORS_ORIGINS` or sleeping free Render dyno | Set `MAMMOSENSE_CORS_ORIGINS=https://<app>.vercel.app`, `MAMMOSENSE_CORS_ORIGIN_REGEX=^https://.*\.vercel\.app$`, `VITE_API_TIMEOUT_MS=90000` |
+| `GET /health` returns `"status": "degraded"` / `503 MODEL_UNAVAILABLE` | Checkpoint file excluded or path overridden incorrectly | Verify `MAMMOSENSE_EXPERIMENTS_DIR=outputs/final_experiments` and `MAMMOSENSE_CHECKPOINT_REL=multimodal/final_proposed_7mod.pt` |
+
+### Production Launch Checklist
+- [ ] `MAMMOSENSE_ENV=production` & `MAMMOSENSE_DEVICE=cpu` set in Render
+- [ ] `MAMMOSENSE_JWT_SECRET` set to a dedicated 32+ character cryptographic secret (never the dev fallback)
+- [ ] `MAMMOSENSE_CORS_ORIGINS` configured with exact Vercel production domain
+- [ ] `VITE_API_BASE_URL` configured on Vercel pointing to the HTTPS `.onrender.com` URL
+- [ ] `GET /health` returns `"status": "ok"`, `"active_parameters": 85638`, `"database_status": "connected"`
+- [ ] `GET /system/status` returns `"api_status": "healthy"`, `"inference_engine_status": "ready"`, `"datasets_mode": "cloud_runtime_artifacts"`

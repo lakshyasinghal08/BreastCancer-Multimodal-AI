@@ -12,6 +12,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from ..core.startup import ensure_ephemeral_runtime_dirs
+
+ensure_ephemeral_runtime_dirs()
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -53,7 +57,12 @@ from src.utils.reproducibility import get_device
 
 from .runtime_artifacts import load_cloud_preset, load_tabular_runtime_artifacts
 from ..core.config import get_settings
-from ..core.exceptions import ModelInferenceError, PayloadValidationError, ResourceNotFoundError
+from ..core.exceptions import (
+    MammoSenseAPIError,
+    ModelInferenceError,
+    PayloadValidationError,
+    ResourceNotFoundError,
+)
 from ..core.logging import get_logger
 from ..schemas import (
     BenchmarksResponse,
@@ -132,9 +141,37 @@ class CDSSInferenceService:
         self.config = load_config()
         self.device = get_device(self.settings.device)
         self.exp_root = resolve_project_path(self.settings.experiments_dir)
+        self.artifacts_dir = resolve_project_path(self.settings.artifacts_dir)
         self.ckpt_path = self.exp_root / self.settings.checkpoint_rel
-        if not self.ckpt_path.exists():
-            raise FileNotFoundError(f"Final multimodal checkpoint not found: {self.ckpt_path}")
+        self._cached_health: Optional[HealthResponse] = None
+        self._cached_models: Optional[ModelsResponse] = None
+        self._cached_benchmarks: Optional[BenchmarksResponse] = None
+        self.model_ready: bool = False
+        self.startup_error: Optional[str] = None
+        self.core_params: int = 0
+        self.detached_total_params: int = 0
+        self.ckpt_timestamp: str = datetime.now(timezone.utc).isoformat()
+        self.payload: Dict[str, Any] = {}
+        self.tcga_splits = pd.DataFrame()
+        self._datasets_available: bool = False
+
+        try:
+            self._initialize_runtime()
+            self.model_ready = True
+            logger.info(
+                "MammoSense inference service ready on device=%s (core_params=%d, detached_total=%d).",
+                self.device,
+                self.core_params,
+                self.detached_total_params,
+            )
+        except Exception as exc:
+            self.model_ready = False
+            self.startup_error = f"{type(exc).__name__}: {exc}"
+            logger.error("Inference service initialized in degraded mode (model_ready=False): %s", self.startup_error)
+
+    def _initialize_runtime(self) -> None:
+        if not self.ckpt_path.is_file() or self.ckpt_path.stat().st_size == 0:
+            raise FileNotFoundError(f"Final multimodal checkpoint not found or empty: {self.ckpt_path}")
 
         self.ckpt_stat = self.ckpt_path.stat()
         self.ckpt_timestamp = datetime.fromtimestamp(self.ckpt_stat.st_mtime, tz=timezone.utc).isoformat()
@@ -171,21 +208,30 @@ class CDSSInferenceService:
             ("mri", "mri", MRIClassifier(in_channels=1, d_embed=128)),
         )
         for mod_key, folder, net in vision_specs:
-            sd = torch.load(uni_dir / folder / "best_model.pt", map_location="cpu", weights_only=False)
+            ckpt_file = uni_dir / folder / "best_model.pt"
+            if not ckpt_file.is_file():
+                raise FileNotFoundError(f"Unimodal vision checkpoint missing for {mod_key}: {ckpt_file}")
+            sd = torch.load(ckpt_file, map_location="cpu", weights_only=False)
             net.load_state_dict(sd.get("model_state_dict", sd), strict=True)
             net.to(self.device)
             net.eval()
             self.vision_experts[mod_key] = net
 
         # Detached Clinical (30) and EHR (33) experts for diagnosis / survival / live SHAP
+        clin_ckpt = uni_dir / "clinical_wbcd" / "best_model.pt"
+        if not clin_ckpt.is_file():
+            raise FileNotFoundError(f"Clinical checkpoint missing: {clin_ckpt}")
         self.clinical_expert = ClinicalDiagnosticMLP(in_features=30, d_embed=128)
-        sd_c = torch.load(uni_dir / "clinical_wbcd" / "best_model.pt", map_location="cpu", weights_only=False)
+        sd_c = torch.load(clin_ckpt, map_location="cpu", weights_only=False)
         self.clinical_expert.load_state_dict(sd_c.get("model_state_dict", sd_c), strict=True)
         self.clinical_expert.to(self.device)
         self.clinical_expert.eval()
 
+        ehr_ckpt = uni_dir / "ehr_brca" / "best_model.pt"
+        if not ehr_ckpt.is_file():
+            raise FileNotFoundError(f"EHR checkpoint missing: {ehr_ckpt}")
         self.ehr_expert = EHRExpertMLP(in_features=33, d_embed=128)
-        sd_e = torch.load(uni_dir / "ehr_brca" / "best_model.pt", map_location="cpu", weights_only=False)
+        sd_e = torch.load(ehr_ckpt, map_location="cpu", weights_only=False)
         self.ehr_expert.load_state_dict(sd_e.get("model_state_dict", sd_e), strict=True)
         self.ehr_expert.to(self.device)
         self.ehr_expert.eval()
@@ -199,15 +245,6 @@ class CDSSInferenceService:
 
         # Fit train-only tabular scalers strictly matching Phase 2/3 feature engineering
         self._init_tabular_preprocessors()
-        self._cached_health: Optional[HealthResponse] = None
-        self._cached_models: Optional[ModelsResponse] = None
-        self._cached_benchmarks: Optional[BenchmarksResponse] = None
-        logger.info(
-            "MammoSense inference service ready on device=%s (core_params=%d, detached_total=%d).",
-            self.device,
-            self.core_params,
-            self.detached_total_params,
-        )
 
     def _init_tabular_preprocessors(self) -> None:
         self.artifacts_dir = resolve_project_path(self.settings.artifacts_dir)
@@ -327,6 +364,22 @@ class CDSSInferenceService:
         if self._cached_health is not None:
             return self._cached_health
 
+        if not self.model_ready:
+            return HealthResponse(
+                status="degraded",
+                loaded_model=f"UNAVAILABLE ({self.startup_error or 'Model initialization failed'})",
+                checkpoint_path=f"{self.settings.experiments_dir}/{self.settings.checkpoint_rel}",
+                checkpoint_timestamp=self.ckpt_timestamp,
+                device=str(self.device),
+                active_parameters=0,
+                active_params_m=0.0,
+                detached_pipeline_parameters=0,
+                detached_pipeline_params_m=0.0,
+                gse45827_excluded=True,
+                split_verification=None,
+                supported_tasks=list(self.settings.allowed_tasks),
+            )
+
         eval_dir = self.exp_root / "evaluation"
         prof_path = eval_dir / "efficiency_profiling.csv"
         core_prof: Dict[str, Any] = {}
@@ -381,7 +434,13 @@ class CDSSInferenceService:
         if self._cached_models is not None:
             return self._cached_models
 
-        master_df = pd.read_csv(self.exp_root / "master_results_table.csv")
+        master_csv = self.exp_root / "master_results_table.csv"
+        if not master_csv.is_file():
+            raise ResourceNotFoundError(
+                f"Verified benchmark table not found: {master_csv}",
+                error_code="BENCHMARK_CSV_MISSING",
+            )
+        master_df = pd.read_csv(master_csv)
         master_by_ckpt: Dict[str, Dict[str, Any]] = {}
         for rec in sanitize_records(master_df):
             ckpt_norm = str(rec.get("checkpoint_path") or "").replace("\\", "/")
@@ -462,16 +521,31 @@ class CDSSInferenceService:
             return self._cached_benchmarks
 
         eval_dir = self.exp_root / "evaluation"
+        required_tables = {
+            "master_results_table": self.exp_root / "master_results_table.csv",
+            "missing_modality_ablations": eval_dir / "missing_modality_ablations.csv",
+            "busi_ultrasound_noise": eval_dir / "busi_ultrasound_noise.csv",
+            "efficiency_profiling": eval_dir / "efficiency_profiling.csv",
+            "calibration_uncertainty_summary": eval_dir / "calibration_uncertainty_summary.csv",
+            "faithfulness_ablation": eval_dir / "xai" / "faithfulness_ablation.csv",
+            "statistical_validation": eval_dir / "statistical_validation.csv",
+        }
+        missing = [str(p.name) for p in required_tables.values() if not p.is_file()]
+        if missing:
+            raise ResourceNotFoundError(
+                f"Missing benchmark CSV file(s): {', '.join(missing)}",
+                error_code="BENCHMARK_CSV_MISSING",
+            )
         self._cached_benchmarks = BenchmarksResponse(
-            master_results_table=sanitize_records(pd.read_csv(self.exp_root / "master_results_table.csv")),
-            missing_modality_ablations=sanitize_records(pd.read_csv(eval_dir / "missing_modality_ablations.csv")),
-            busi_ultrasound_noise=sanitize_records(pd.read_csv(eval_dir / "busi_ultrasound_noise.csv")),
-            efficiency_profiling=sanitize_records(pd.read_csv(eval_dir / "efficiency_profiling.csv")),
+            master_results_table=sanitize_records(pd.read_csv(required_tables["master_results_table"])),
+            missing_modality_ablations=sanitize_records(pd.read_csv(required_tables["missing_modality_ablations"])),
+            busi_ultrasound_noise=sanitize_records(pd.read_csv(required_tables["busi_ultrasound_noise"])),
+            efficiency_profiling=sanitize_records(pd.read_csv(required_tables["efficiency_profiling"])),
             calibration_uncertainty_summary=sanitize_records(
-                pd.read_csv(eval_dir / "calibration_uncertainty_summary.csv")
+                pd.read_csv(required_tables["calibration_uncertainty_summary"])
             ),
-            faithfulness_ablation=sanitize_records(pd.read_csv(eval_dir / "xai" / "faithfulness_ablation.csv")),
-            statistical_validation=sanitize_records(pd.read_csv(eval_dir / "statistical_validation.csv")),
+            faithfulness_ablation=sanitize_records(pd.read_csv(required_tables["faithfulness_ablation"])),
+            statistical_validation=sanitize_records(pd.read_csv(required_tables["statistical_validation"])),
         )
         return self._cached_benchmarks
 
@@ -620,6 +694,12 @@ class CDSSInferenceService:
         tabular_texts: Dict[str, Optional[str]],
         task_type: str = "t_stage",
     ) -> PredictResponse:
+        if not self.model_ready:
+            raise MammoSenseAPIError(
+                detail=f"Inference engine unavailable: {self.startup_error or 'Checkpoints missing.'}",
+                status_code=503,
+                error_code="MODEL_UNAVAILABLE",
+            )
         t0 = time.perf_counter()
         t_clean = validate_task_type(task_type, allowed=self.settings.allowed_tasks)
 

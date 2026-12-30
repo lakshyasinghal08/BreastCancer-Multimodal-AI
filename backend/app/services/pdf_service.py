@@ -7,6 +7,10 @@ import textwrap
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
+from ..core.startup import ensure_ephemeral_runtime_dirs
+
+ensure_ephemeral_runtime_dirs()
+
 import matplotlib
 
 matplotlib.use("Agg")
