@@ -1,5 +1,6 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from "react";
 import { ENV_CONFIG } from "../utils/env";
+import { clearChunkReloadGuard, isChunkLoadError } from "../utils/lazyWithRetry";
 
 interface Props {
   children: ReactNode;
@@ -26,11 +27,18 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render(): ReactNode {
     if (this.state.hasError) {
+      const chunkFailed = isChunkLoadError(this.state.message);
       return (
         <div className="saas-card" style={{ maxWidth: 640, margin: "3rem auto" }} role="alert">
-          <h2 className="card-h">MammoSense Encountered an Unexpected View Error</h2>
+          <h2 className="card-h">
+            {chunkFailed
+              ? "Application Update Available — Refresh Required"
+              : "MammoSense Encountered an Unexpected View Error"}
+          </h2>
           <p className="card-sub">
-            The clinical interface recovered safely without crashing. You can reset this view or return to the platform home.
+            {chunkFailed
+              ? "A newly deployed version of MammoSense updated the page bundle, or a view module failed to load over the network. Reload to fetch the latest interface assets."
+              : "The clinical interface recovered safely without crashing. You can reset this view or return to the platform home."}
           </p>
           <div
             style={{
@@ -41,20 +49,35 @@ export class ErrorBoundary extends Component<Props, State> {
               fontSize: "0.82rem",
               color: "#991b1b",
               marginBottom: "1rem",
+              wordBreak: "break-word",
             }}
           >
             {this.state.message}
           </div>
-          <button
-            type="button"
-            className="btn btn-navy"
-            onClick={() => {
-              this.setState({ hasError: false, message: "" });
-              window.location.assign("/");
-            }}
-          >
-            Return to MammoSense Home
-          </button>
+          <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-navy"
+              onClick={() => {
+                clearChunkReloadGuard();
+                this.setState({ hasError: false, message: "" });
+                window.location.reload();
+              }}
+            >
+              Reload Latest Version
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                clearChunkReloadGuard();
+                this.setState({ hasError: false, message: "" });
+                window.location.assign("/");
+              }}
+            >
+              Return to MammoSense Home
+            </button>
+          </div>
         </div>
       );
     }

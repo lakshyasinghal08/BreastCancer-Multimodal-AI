@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ErrorBoundary, PageSkeleton } from "./components/ErrorBoundary";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -6,27 +6,28 @@ import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import { useHealthStatus } from "./hooks/useHealthStatus";
 import { MainLayout } from "./layouts/MainLayout";
+import { lazyWithRetry } from "./utils/lazyWithRetry";
 
-const HomePage = lazy(() => import("./pages/HomePage").then((m) => ({ default: m.HomePage })));
-const LoginPage = lazy(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
-const RegisterPage = lazy(() => import("./pages/RegisterPage").then((m) => ({ default: m.RegisterPage })));
-const WorkspacePage = lazy(() => import("./pages/WorkspacePage").then((m) => ({ default: m.WorkspacePage })));
-const PatientsPage = lazy(() => import("./pages/PatientsPage").then((m) => ({ default: m.PatientsPage })));
-const CasesPage = lazy(() => import("./pages/CasesPage").then((m) => ({ default: m.CasesPage })));
-const AnalyzePage = lazy(() => import("./pages/AnalyzePage").then((m) => ({ default: m.AnalyzePage })));
-const ReportsPage = lazy(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
-const ResultPage = lazy(() => import("./pages/ResultPage").then((m) => ({ default: m.ResultPage })));
-const ExplainabilityPage = lazy(() =>
+const HomePage = lazyWithRetry(() => import("./pages/HomePage").then((m) => ({ default: m.HomePage })));
+const LoginPage = lazyWithRetry(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazyWithRetry(() => import("./pages/RegisterPage").then((m) => ({ default: m.RegisterPage })));
+const WorkspacePage = lazyWithRetry(() => import("./pages/WorkspacePage").then((m) => ({ default: m.WorkspacePage })));
+const PatientsPage = lazyWithRetry(() => import("./pages/PatientsPage").then((m) => ({ default: m.PatientsPage })));
+const CasesPage = lazyWithRetry(() => import("./pages/CasesPage").then((m) => ({ default: m.CasesPage })));
+const AnalyzePage = lazyWithRetry(() => import("./pages/AnalyzePage").then((m) => ({ default: m.AnalyzePage })));
+const ReportsPage = lazyWithRetry(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
+const ResultPage = lazyWithRetry(() => import("./pages/ResultPage").then((m) => ({ default: m.ResultPage })));
+const ExplainabilityPage = lazyWithRetry(() =>
   import("./pages/ExplainabilityPage").then((m) => ({ default: m.ExplainabilityPage }))
 );
-const ResearchPage = lazy(() => import("./pages/ResearchPage").then((m) => ({ default: m.ResearchPage })));
-const ArchitecturePage = lazy(() =>
+const ResearchPage = lazyWithRetry(() => import("./pages/ResearchPage").then((m) => ({ default: m.ResearchPage })));
+const ArchitecturePage = lazyWithRetry(() =>
   import("./pages/ArchitecturePage").then((m) => ({ default: m.ArchitecturePage }))
 );
-const SystemStatusPage = lazy(() =>
+const SystemStatusPage = lazyWithRetry(() =>
   import("./pages/SystemStatusPage").then((m) => ({ default: m.SystemStatusPage }))
 );
-const ProfilePage = lazy(() =>
+const ProfilePage = lazyWithRetry(() =>
   import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
 );
 
