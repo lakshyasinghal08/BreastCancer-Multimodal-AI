@@ -14,6 +14,8 @@ _DEFAULT_DEV_CORS_ORIGINS: Tuple[str, ...] = (
     "http://localhost:5173",
     "http://127.0.0.1:4173",
     "http://localhost:4173",
+    "http://127.0.0.1:3000",
+    "http://localhost:3000",
 )
 _DEFAULT_DEV_JWT_SECRET = "mammosense-local-dev-jwt-secret-override-in-prod-32bytes"
 

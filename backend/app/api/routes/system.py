@@ -11,12 +11,14 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 
 from src.utils.paths import get_project_root
 
 from ...core.config import get_settings
+from ...core.startup import run_startup_validation
 from ...database.session import get_db
-from ...schemas import HealthResponse, SystemStatusResponse
+from ...schemas import HealthResponse, ReadinessResponse, RootResponse, SystemStatusResponse
 from ...services.inference_service import CDSSInferenceService
 from ..deps import get_cdss_service
 
@@ -69,19 +71,104 @@ def _read_process_memory_mb() -> Optional[float]:
     return None
 
 
+@router.get("/", response_model=RootResponse)
+def root() -> RootResponse:
+    """Return service discovery metadata at the API root without interfering with application routes."""
+    settings = get_settings()
+    return RootResponse(
+        service="MammoSense API",
+        status="online",
+        version=settings.app_version,
+        environment=settings.env,
+        docs="/docs",
+        openapi="/openapi.json",
+        health="/health",
+        ready="/ready",
+    )
+
+
 @router.get("/health", response_model=HealthResponse)
 def health(
     service: CDSSInferenceService = Depends(get_cdss_service),
     db: sqlite3.Connection = Depends(get_db),
 ) -> HealthResponse:
-    """Return active model identity, device, parameter counts, and live database connectivity."""
+    """Return active model identity, connectivity, runtime metadata, and inference readiness."""
+    settings = get_settings()
     db_status = "connected"
     try:
         db.execute("SELECT 1").fetchone()
     except Exception:
         db_status = "error"
     res = service.get_health()
-    return res.model_copy(update={"database_status": db_status})
+    model_ready = bool(getattr(service, "model_ready", res.status == "ok"))
+    inference_state = "ready" if model_ready else "unavailable"
+    overall_status = "ok" if (model_ready and db_status == "connected") else "degraded"
+    return res.model_copy(
+        update={
+            "status": overall_status,
+            "service": "MammoSense API",
+            "environment": settings.env,
+            "version": settings.app_version,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "database": db_status,
+            "database_status": db_status,
+            "inference": inference_state,
+        }
+    )
+
+
+@router.get(
+    "/ready",
+    response_model=ReadinessResponse,
+    responses={503: {"model": ReadinessResponse}},
+)
+def ready(
+    service: CDSSInferenceService = Depends(get_cdss_service),
+    db: sqlite3.Connection = Depends(get_db),
+) -> ReadinessResponse | JSONResponse:
+    """Verify runtime artifacts, inference initialization, database, and required checkpoints."""
+    settings = get_settings()
+    db_ok = True
+    try:
+        db.execute("SELECT 1").fetchone()
+    except Exception:
+        db_ok = False
+
+    diag = run_startup_validation(emit_logs=False)
+    model_ready = bool(getattr(service, "model_ready", False)) and getattr(service, "fusion_model", None) is not None
+    encoders_ready = all(
+        getattr(service, attr, None) is not None
+        for attr in ("clin_encoder", "ehr_brca_encoder", "ehr_tcga_encoder", "rna_scaler")
+    )
+    checkpoints_ok = len(diag.missing_checkpoints) == 0
+    artifacts_ok = len(diag.missing_artifacts) == 0
+    benchmarks_ok = len(diag.missing_benchmarks) == 0
+
+    is_ready = bool(
+        db_ok and model_ready and encoders_ready and diag.ready and checkpoints_ok and artifacts_ok and benchmarks_ok
+    )
+    missing_resources = list(
+        dict.fromkeys([*diag.missing_checkpoints, *diag.missing_artifacts, *diag.missing_benchmarks])
+    )
+    payload = ReadinessResponse(
+        status="ready" if is_ready else "not_ready",
+        ready=is_ready,
+        service="MammoSense API",
+        environment=settings.env,
+        version=settings.app_version,
+        timestamp=datetime.now(timezone.utc).isoformat(),
+        checks={
+            "inference_service": "ready" if (model_ready and encoders_ready) else "unavailable",
+            "database": "connected" if db_ok else "error",
+            "checkpoints": "ok" if checkpoints_ok else "missing",
+            "runtime_artifacts": "ok" if artifacts_ok else "missing",
+            "benchmarks": "ok" if benchmarks_ok else "missing",
+        },
+        missing_resources=missing_resources,
+    )
+    if not is_ready:
+        return JSONResponse(status_code=503, content=payload.model_dump())
+    return payload
 
 
 @router.get("/system/status", response_model=SystemStatusResponse)

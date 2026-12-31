@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -16,6 +17,28 @@ class ErrorResponse(BaseModel):
     timestamp: str
 
 
+class RootResponse(BaseModel):
+    service: str = Field("MammoSense API", description="Public API service name.")
+    status: str = Field("online", description="Service reachability status.")
+    version: str = Field(..., description="Deployed backend version.")
+    environment: str = Field(..., description="Runtime environment mode.")
+    docs: str = Field("/docs", description="Swagger UI endpoint path.")
+    openapi: str = Field("/openapi.json", description="OpenAPI schema endpoint path.")
+    health: str = Field("/health", description="Health endpoint path.")
+    ready: str = Field("/ready", description="Readiness endpoint path.")
+
+
+class ReadinessResponse(BaseModel):
+    status: str = Field(..., description="Readiness status ('ready' or 'not_ready').")
+    ready: bool = Field(..., description="True when inference engine, DB, and artifacts are ready.")
+    service: str = Field("MammoSense API", description="Public API service name.")
+    environment: str = Field(..., description="Runtime environment mode.")
+    version: str = Field(..., description="Deployed backend version.")
+    timestamp: str = Field(..., description="ISO-8601 UTC check timestamp.")
+    checks: Dict[str, str] = Field(default_factory=dict, description="Component-level readiness map.")
+    missing_resources: List[str] = Field(default_factory=list, description="Any missing required assets.")
+
+
 class SplitVerificationSummary(BaseModel):
     train_patients: int
     val_patients: int
@@ -26,7 +49,14 @@ class SplitVerificationSummary(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    status: str = Field(..., description="API health status ('ok').")
+    status: str = Field(..., description="API health status ('ok' or 'degraded').")
+    service: str = Field("MammoSense API", description="Public API service name.")
+    environment: str = Field("development", description="Runtime environment mode.")
+    version: str = Field("1.1.0", description="Deployed backend version.")
+    timestamp: str = Field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat(),
+        description="ISO-8601 UTC health check timestamp.",
+    )
     loaded_model: str = Field(..., description="Loaded multimodal checkpoint architecture & file name.")
     checkpoint_path: str = Field(..., description="Relative path to active multimodal checkpoint.")
     checkpoint_timestamp: str = Field(..., description="ISO-8601 UTC timestamp of checkpoint modification.")
@@ -45,6 +75,8 @@ class HealthResponse(BaseModel):
     split_verification: Optional[SplitVerificationSummary] = None
     supported_tasks: List[str] = Field(default_factory=list)
     database_status: str = Field("connected", description="Live SQLite database connection status.")
+    database: str = Field("connected", description="Live database connectivity state.")
+    inference: str = Field("ready", description="Inference engine readiness state.")
 
 
 class ModelEntry(BaseModel):

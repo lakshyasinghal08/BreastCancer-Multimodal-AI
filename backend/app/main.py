@@ -102,11 +102,11 @@ def create_app() -> FastAPI:
             or (request.client.host if request.client else "unknown")
         )
 
-        # Skip rate limiting for health probes and CORS preflight requests
+        # Skip rate limiting for health/readiness/root probes and CORS preflight requests
         is_rate_checked = (
             rate_limiter.limit > 0
             and request.method != "OPTIONS"
-            and request.url.path not in {"/health", "/"}
+            and request.url.path not in {"/health", "/ready", "/"}
         )
         remaining = rate_limiter.limit
         if is_rate_checked:

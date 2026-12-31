@@ -77,7 +77,7 @@ class StartupDiagnostics:
     errors: List[str] = field(default_factory=list)
 
 
-def run_startup_validation() -> StartupDiagnostics:
+def run_startup_validation(*, emit_logs: bool = True) -> StartupDiagnostics:
     """Audit config, directories, permissions, checkpoints, and benchmark CSVs cleanly before serving."""
     ensure_ephemeral_runtime_dirs()
     settings = get_settings()
@@ -140,13 +140,14 @@ def run_startup_validation() -> StartupDiagnostics:
     if missing_arts:
         warnings.append(f"Missing {len(missing_arts)} cloud runtime artifact(s) under {art_root}")
 
-    for msg in warnings:
-        logger.warning("Startup validation notice: %s", msg)
-    for msg in errors:
-        logger.error("Startup validation failure: %s", msg)
+    if emit_logs:
+        for msg in warnings:
+            logger.warning("Startup validation notice: %s", msg)
+        for msg in errors:
+            logger.error("Startup validation failure: %s", msg)
 
     ready = len(errors) == 0
-    if ready:
+    if ready and emit_logs:
         logger.info(
             "Pre-flight startup validation passed (root=%s, env=%s, checkpoints=%d, benchmarks=%d, artifacts=%d).",
             root,

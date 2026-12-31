@@ -13,6 +13,10 @@ export interface SplitVerificationSummary {
 
 export interface HealthResponse {
   status: string;
+  service?: string;
+  environment?: string;
+  version?: string;
+  timestamp?: string;
   loaded_model: string;
   checkpoint_path: string;
   checkpoint_timestamp: string;
@@ -31,6 +35,8 @@ export interface HealthResponse {
   split_verification: SplitVerificationSummary | null;
   supported_tasks: string[];
   database_status?: string;
+  database?: string;
+  inference?: string;
 }
 
 export interface ModelEntry {

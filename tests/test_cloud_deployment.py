@@ -253,8 +253,10 @@ class TestCloudDeploymentReadiness(unittest.TestCase):
                 self.assertEqual(r3.status_code, 429)
                 self.assertEqual(r3.json()["error_code"], "RATE_LIMIT_EXCEEDED")
 
-                # /health remains exempt so Render probes are never throttled
+                # /, /health, and /ready remain exempt so platform probes are never throttled
+                self.assertEqual(client.get("/").status_code, 200)
                 self.assertEqual(client.get("/health").status_code, 200)
+                self.assertEqual(client.get("/ready").status_code, 200)
 
     def test_startup_validation_and_missing_checkpoint_resilience(self) -> None:
         diag = run_startup_validation()
@@ -282,6 +284,13 @@ class TestCloudDeploymentReadiness(unittest.TestCase):
                     h = client.get("/health")
                     self.assertEqual(h.status_code, 200)
                     self.assertEqual(h.json()["status"], "degraded")
+                    self.assertEqual(h.json()["inference"], "unavailable")
+
+                    rdy = client.get("/ready")
+                    self.assertEqual(rdy.status_code, 503)
+                    self.assertFalse(rdy.json()["ready"])
+                    self.assertEqual(rdy.json()["status"], "not_ready")
+                    self.assertEqual(rdy.json()["checks"]["inference_service"], "unavailable")
 
                     st = client.get("/system/status")
                     self.assertEqual(st.status_code, 200)

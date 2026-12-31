@@ -17,6 +17,8 @@ from .cdss import (
     PredictResponse,
     PresetCaseResponse,
     PresetFileDescriptor,
+    ReadinessResponse,
+    RootResponse,
     SplitVerificationSummary,
     SystemStatusResponse,
     TabularAttributionBundle,
@@ -43,6 +45,8 @@ from .saas import (
 )
 
 __all__ = [
+    "RootResponse",
+    "ReadinessResponse",
     "SplitVerificationSummary",
     "HealthResponse",
     "ModelEntry",
