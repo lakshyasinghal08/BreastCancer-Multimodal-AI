@@ -64,10 +64,12 @@ export class MammoSenseApiError extends Error {
   }
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+async function performFetchWithRetry(path: string, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
-  const canRetryTransient = method === "GET" && !init?.signal;
-  const maxAttempts = canRetryTransient ? 2 : 1;
+  const isReadMethod = method === "GET" || method === "HEAD";
+  const isTransientSafePost = method === "POST" && (path === "/predict" || path === "/demo/report/pdf");
+  const canRetryTransient = (isReadMethod || isTransientSafePost) && !init?.signal;
+  const maxAttempts = isReadMethod && canRetryTransient ? 3 : canRetryTransient ? 2 : 1;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const controller = new AbortController();
@@ -89,11 +91,11 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
       if (!resp.ok) {
         if ((resp.status === 502 || resp.status === 503 || resp.status === 504) && attempt < maxAttempts) {
           window.clearTimeout(timeoutHandle);
-          await new Promise((resolve) => window.setTimeout(resolve, 1500));
+          await new Promise((resolve) => window.setTimeout(resolve, attempt * 2500));
           continue;
         }
         let msg =
-          resp.status === 502 || resp.status === 503
+          resp.status === 502 || resp.status === 503 || resp.status === 504
             ? `Backend temporarily unavailable (HTTP ${resp.status}). If running on Render free tier, wait a few seconds and retry.`
             : `HTTP ${resp.status}`;
         let errorCode = "HTTP_ERROR";
@@ -114,7 +116,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
         throw new MammoSenseApiError(msg, resp.status, errorCode, requestId);
       }
 
-      return (await resp.json()) as T;
+      return resp;
     } catch (err) {
       if (err instanceof MammoSenseApiError) {
         throw err;
@@ -123,7 +125,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
         throw new MammoSenseApiError("Request timed out waiting for MammoSense API.", 408, "TIMEOUT");
       }
       if (attempt < maxAttempts) {
-        await new Promise((resolve) => window.setTimeout(resolve, 1500));
+        await new Promise((resolve) => window.setTimeout(resolve, attempt * 2500));
         continue;
       }
       const rawMsg = err instanceof Error ? err.message : "Network connection failed";
@@ -137,6 +139,11 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     }
   }
   throw new MammoSenseApiError("Unable to reach MammoSense API.", 0, "NETWORK_ERROR");
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const resp = await performFetchWithRetry(path, init);
+  return (await resp.json()) as T;
 }
 
 function toQueryString(params: Record<string, string | undefined | null>): string {
@@ -290,18 +297,9 @@ export function getExplainabilitySummary(reportId: string): Promise<Explainabili
 }
 
 export async function downloadReportPdf(reportId: string): Promise<void> {
-  const token = getStoredToken();
-  const headers = new Headers();
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  const resp = await fetch(`${ENV_CONFIG.apiBaseUrl}/reports/${encodeURIComponent(reportId)}/pdf`, {
+  const resp = await performFetchWithRetry(`/reports/${encodeURIComponent(reportId)}/pdf`, {
     method: "GET",
-    headers,
   });
-  if (!resp.ok) {
-    throw new MammoSenseApiError(`Failed to export PDF (HTTP ${resp.status}).`, resp.status, "PDF_EXPORT_ERROR");
-  }
   const blob = await resp.blob();
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -343,7 +341,7 @@ export async function downloadDemoReportPdf(params: {
     })),
   };
 
-  const resp = await fetch(`${ENV_CONFIG.apiBaseUrl}/demo/report/pdf`, {
+  const resp = await performFetchWithRetry("/demo/report/pdf", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -354,9 +352,6 @@ export async function downloadDemoReportPdf(params: {
       result: sanitizedResult,
     }),
   });
-  if (!resp.ok) {
-    throw new MammoSenseApiError(`Failed to export Demo PDF (HTTP ${resp.status}).`, resp.status, "PDF_EXPORT_ERROR");
-  }
   const blob = await resp.blob();
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement("a");

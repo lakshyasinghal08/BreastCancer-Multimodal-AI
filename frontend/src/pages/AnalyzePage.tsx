@@ -658,7 +658,11 @@ export function AnalyzePage() {
           {demoCatalogLoading ? (
             <PageSkeleton cards={3} />
           ) : demoCatalogError ? (
-            <RetryableError message={demoCatalogError} onRetry={loadDemoCatalog} />
+            <RetryableError
+              message={demoCatalogError}
+              onRetry={loadDemoCatalog}
+              technicalDetail="Check /demo/cases, /health, and backend connectivity."
+            />
           ) : (
             <div>
               {/* Visual Sample Dataset Library */}
