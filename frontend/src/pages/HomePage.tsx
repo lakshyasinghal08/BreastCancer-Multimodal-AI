@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useResearchDemo } from "../hooks/useResearchDemo";
 import { base64ToFile, fetchBenchmarks, fetchHealth, fetchPreset, runPrediction } from "../services/api";
 import {
   DataVizCard,
@@ -69,6 +70,7 @@ const FAQS = [
 ];
 
 export function HomePage() {
+  const { launchingResearchDemo, launchResearchDemo } = useResearchDemo();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [bench, setBench] = useState<BenchmarksResponse | null>(null);
   const [livePreview, setLivePreview] = useState<PredictResponse | null>(null);
@@ -165,8 +167,16 @@ export function HomePage() {
               <Link to="/analyze?mode=sample" className="btn btn-lg">
                 Try Sample Demo
               </Link>
-              <Link to="/research" className="btn btn-lg">
-                Explore Research
+              <button
+                type="button"
+                className="btn btn-lg"
+                disabled={launchingResearchDemo}
+                onClick={() => void launchResearchDemo()}
+              >
+                {launchingResearchDemo ? "Launching Research Demo..." : "Research Demo →"}
+              </button>
+              <Link to="/demo-patients" className="btn btn-lg">
+                Demo Library
               </Link>
             </div>
 
@@ -220,7 +230,7 @@ export function HomePage() {
                       Run Live Held-Out Preview →
                     </button>
                     <Link to="/analyze?mode=sample" className="btn btn-xs">
-                      Open 7-Patient Demo Library
+                      Open 10-Patient Demo Library
                     </Link>
                   </div>
                 </div>

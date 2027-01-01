@@ -70,7 +70,17 @@ Lists verified checkpoints (`final_proposed_7mod.pt`, baseline fusion networks, 
 Serves verified research CSV tables (`master_results_table`, `missing_modality_ablations`, `busi_ultrasound_noise`, `efficiency_profiling`, `calibration_uncertainty_summary`, `faithfulness_ablation`, `statistical_validation`) as sanitized JSON records.
 
 ### `GET /presets/{preset_id}`
-Loads held-out local test-split modality inputs (`tcga_complete`, `tcga_missing`, `screening_multimodal`).
+Loads held-out local test-split modality inputs (`tcga_complete`, `tcga_missing`, `screening_multimodal`, `screening_benign`).
+
+### Public Sample Data & Demo Workflow (`/demo/*` — Zero Database Persistence)
+All `/demo/*` endpoints are strictly read-only, require no authentication, never write to SQLite tables, and carry the safety notice `"Synthetic Demo Data - Not For Clinical Use"`:
+- `GET /demo/cases`: Lists all `10` synthetic sample clinical cases (`Patient A`–`Patient J`) with optional `?search=`, `?task_type=`, and `?difficulty=` filters.
+- `GET /demo/cases/{demo_case_id}`: Loads sample patient demographics, notes, and held-out modality inputs (`images`, `clinical_data`, `ehr_data`, `rna_cnv_data`).
+- `POST /demo/run/{demo_case_id}`: Executes the full live `CDSSInferenceService.predict(...)` PyTorch pipeline directly on the case inputs (zero duplicated inference code) and returns `DemoRunResponse`.
+- `GET /demo/report/{demo_case_id}`: Returns structured `DemoReportResponse` (prediction, calibrated probability, MC uncertainty, triage recommendation, missing modalities).
+- `GET /demo/report/{demo_case_id}/pdf`: Streams a 2-page downloadable Demo PDF evaluation report directly by `demo_case_id`.
+- `GET /demo/explainability/{demo_case_id}`: Returns multi-level XAI (`modality_breakdown`, `gradcam_overlays`, `tabular_attributions`, `human_explanation`, `missing_modality_explanation`).
+- `POST /demo/report/pdf`: Streams a 2-page Demo PDF directly from a client-supplied `PredictResponse`.
 
 ### `POST /predict`
 Runs live missing-modality-resilient multimodal inference (`multipart/form-data`):

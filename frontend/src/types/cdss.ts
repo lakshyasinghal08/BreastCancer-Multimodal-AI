@@ -393,7 +393,9 @@ export interface DemoPatientSummary {
   demo_patient_id: string;
   display_name: string;
   age_years: number;
+  gender?: string;
   clinical_profile: string;
+  clinical_notes?: string;
   synthetic_note: string;
   safety_label: string;
 }
@@ -405,6 +407,12 @@ export interface DemoCaseListItem {
   subtitle: string;
   description: string;
   task_type: TaskType;
+  prediction_type?: string;
+  difficulty?: string;
+  clinical_summary?: string;
+  expected_prediction_hint?: string;
+  expected_confidence_hint?: string;
+  is_read_only?: boolean;
   patient: DemoPatientSummary;
   available_modalities: string[];
   missing_modalities: string[];
@@ -426,6 +434,12 @@ export interface DemoCasePayloadResponse {
   subtitle: string;
   description: string;
   task_type: TaskType;
+  prediction_type?: string;
+  difficulty?: string;
+  clinical_summary?: string;
+  expected_prediction_hint?: string;
+  expected_confidence_hint?: string;
+  is_read_only?: boolean;
   ground_truth_label: string;
   patient: DemoPatientSummary;
   available_modalities: string[];
@@ -435,6 +449,83 @@ export interface DemoCasePayloadResponse {
   clinical_data: Record<string, number> | null;
   ehr_data: Record<string, string | number | null> | null;
   rna_cnv_data: Record<string, number> | null;
+  safety_label: string;
+  is_synthetic_demo: boolean;
+}
+
+export interface DemoRunResponse {
+  demo_case: DemoCaseListItem;
+  result: PredictResponse;
+  clinical_summary: string;
+  recommendation: string;
+  generated_at: string;
+  is_synthetic_demo: boolean;
+  safety_label: string;
+}
+
+export interface DemoReportResponse {
+  report_id: string;
+  demo_case_id: string;
+  demo_patient_id: string;
+  title: string;
+  patient: DemoPatientSummary;
+  task_type: TaskType;
+  prediction_type: string;
+  difficulty: string;
+  prediction: string;
+  predicted_label: number;
+  confidence: number;
+  uncertainty: number;
+  agreement_pct: number;
+  triage_tier: string;
+  triage_code: string;
+  triage_action_headline: string;
+  triage_risk_band: string;
+  triage_rationale: string;
+  recommended_next_step: string;
+  clinical_summary: string;
+  modalities_used: string[];
+  missing_modalities: string[];
+  model_version: string;
+  latency_ms: number;
+  created_at: string;
+  result: PredictResponse;
+  safety_label: string;
+  is_synthetic_demo: boolean;
+}
+
+export interface DemoExplainabilityResponse {
+  demo_case_id: string;
+  demo_patient_id: string;
+  report_id: string;
+  title: string;
+  patient: DemoPatientSummary;
+  task_type: TaskType;
+  difficulty: string;
+  prediction: string;
+  confidence: number;
+  uncertainty: number;
+  agreement_pct: number;
+  triage_tier: string;
+  recommended_next_step: string;
+  model_version: string;
+  latency_ms: number;
+  created_at: string;
+  dominant_modality?: string | null;
+  dominant_influence_pct?: number | null;
+  human_explanation: string;
+  missing_modality_explanation: string;
+  modalities_used: string[];
+  missing_modalities: string[];
+  modality_breakdown: ModalityBreakdownItem[];
+  tabular_attributions: TabularAttributionBundle[];
+  gradcam_overlays: GradCAMOverlay[];
+  visual_xai_modalities: Array<{
+    modality_key: string;
+    display_name: string;
+    predicted_modality_prob: number;
+    target_class_index: number;
+  }>;
   safety_label: string;
   is_synthetic_demo: boolean;
 }

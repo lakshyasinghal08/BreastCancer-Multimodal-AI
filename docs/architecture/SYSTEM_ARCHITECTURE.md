@@ -16,13 +16,14 @@ Clean layered FastAPI backend cleanly separated from ML training scripts:
 - `core/`: `BackendSettings` (`.env`-aware), structured logger (`mammosense`), and global JSON exception handlers (`MammoSenseAPIError`, `PayloadValidationError`, `ResourceNotFoundError`, `ModelInferenceError`).
 - `auth/`: Salted PBKDF2-HMAC-SHA256 (`310,000` iterations) password hashing, HS256 JWT tokens, and RBAC dependencies (`doctor`, `researcher`, `admin`).
 - `database/`: SQLite persistence (`backend/data/mammosense.db`, WAL + foreign keys) with PostgreSQL-ready URL configuration and repositories for `User`, `Patient`, `ClinicalCase`, `DiagnosticReport`.
-- `api/routes/`: Modular routers for `system` (`/health`), `auth`, `patients`, `cases` / `reports` / `explainability` / `workspace/summary` / `pdf`, `registry` (`/models`, `/benchmarks`), `presets`, and `inference` (`/predict`).
-- `services/`: Thread-safe cached `CDSSInferenceService` executing live PyTorch checkpoints + `pdf_service.py` rendering privacy-safe 2-page PDF reports.
+- `demo/`: Modular isolated Sample Dataset Engine (`sample_data.py`, `demo_cases.py`, `demo_repository.py`, `demo_loader.py`) serving 10 synthetic personas (`Patient A`–`Patient J`) mapped strictly onto real held-out test presets with deterministic in-memory caching and zero SQLite writes.
+- `api/routes/`: Modular routers for `system` (`/health`, `/ready`, `/system/status`), `auth`, `patients`, `cases` / `reports` / `explainability` / `workspace/summary` / `pdf`, `demo` (`/demo/cases`, `/demo/run/{id}`, `/demo/report/{id}`, `/demo/explainability/{id}`), `registry` (`/models`, `/benchmarks`), `presets`, and `inference` (`/predict`).
+- `services/`: Thread-safe cached `CDSSInferenceService` executing live PyTorch checkpoints + `DemoService` + `pdf_service.py` rendering privacy-safe 2-page PDF reports.
 - `utils/`: Strict upload byte-size, extension, PIL image verification, and JSON/CSV tabular parsing validators.
 
 ## 3. Production SaaS Frontend (`frontend/src/`)
 Code-split React + TypeScript + Vite architecture:
-- `context/` & `hooks/`: `AuthContext` (JWT session management), `ToastContext` (`aria-live` feedback), `useHealthStatus`, `useAsyncResource`.
-- `layouts/` (`MainLayout.tsx` with skip-to-content link & transitions) & `components/` (`Navbar`, `Footer`, `ProtectedRoute`, `MissingModalityPanel`, `CalibrationUncertaintyPanel`, `ClinicalSafetyBanner`, `ErrorBoundary`).
-- `pages/` (lazy-loaded): `HomePage`, `LoginPage`, `RegisterPage`, `WorkspacePage`, `PatientsPage`, `CasesPage`, `AnalyzePage`, `ResultPage`, `ExplainabilityPage`, `ReportsPage`, `ResearchPage`, `ArchitecturePage`.
-- `services/api.ts`: Centralized HTTP client with request timeout, client-side caching for static benchmarks/models, and Blob PDF downloads.
+- `context/` & `hooks/`: `AuthContext` (JWT session management), `ToastContext` (`aria-live` feedback), `useResearchDemo` (one-click flagship demo runner), `useHealthStatus`, `useAsyncResource`.
+- `layouts/` (`MainLayout.tsx` with skip-to-content link, transitions & `GuidedTour`) & `components/` (`Navbar`, `Footer`, `SampleCaseModal`, `GuidedTour`, `ProtectedRoute`, `MissingModalityPanel`, `CalibrationUncertaintyPanel`, `ClinicalSafetyBanner`, `ErrorBoundary`).
+- `pages/` (lazy-loaded with `lazyWithRetry`): `HomePage`, `DemoPatientsPage` (`/demo-patients`), `LoginPage`, `RegisterPage`, `WorkspacePage`, `PatientsPage`, `CasesPage`, `AnalyzePage`, `ResultPage`, `ExplainabilityPage`, `ReportsPage`, `ResearchPage`, `ArchitecturePage`, `SystemStatusPage`, `ProfilePage`.
+- `services/api.ts`: Centralized HTTP client with request timeout, transient cold-start retries, client-side caching (`models`, `benchmarks`, `demo/cases`), and Blob PDF downloads.

@@ -1,6 +1,10 @@
 import { Link } from "react-router-dom";
+import { restartGuidedTour } from "./GuidedTour";
+import { useResearchDemo } from "../hooks/useResearchDemo";
 
 export function Footer() {
+  const { launchingResearchDemo, launchResearchDemo } = useResearchDemo();
+
   return (
     <footer className="saas-footer">
       <div className="footer-container">
@@ -18,6 +22,23 @@ export function Footer() {
             <p className="footer-copy">
               Missing-modality-resilient breast oncology decision support powered by calibrated multimodal fusion and multi-level XAI.
             </p>
+            <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap", marginTop: "0.65rem" }}>
+              <button
+                type="button"
+                className="btn btn-navy btn-xs"
+                disabled={launchingResearchDemo}
+                onClick={() => void launchResearchDemo()}
+              >
+                {launchingResearchDemo ? "Launching..." : "Research Demo →"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-xs"
+                onClick={() => restartGuidedTour()}
+              >
+                Restart Tour
+              </button>
+            </div>
           </div>
 
           <div>
@@ -26,6 +47,7 @@ export function Footer() {
               <Link to="/">Overview</Link>
               <Link to="/analyze">Live Analysis</Link>
               <Link to="/analyze?mode=sample">Sample Data Demo</Link>
+              <Link to="/demo-patients">Demo Patient Library</Link>
               <Link to="/research">Research Benchmarks</Link>
               <Link to="/architecture">Model Architecture</Link>
               <Link to="/system-status">System Status</Link>

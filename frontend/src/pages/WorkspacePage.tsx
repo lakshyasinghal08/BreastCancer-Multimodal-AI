@@ -13,6 +13,7 @@ import {
   type TimelineItem,
 } from "../components/ui";
 import { useAuth } from "../hooks/useAuth";
+import { useResearchDemo } from "../hooks/useResearchDemo";
 import { fetchBenchmarks, fetchHealth, fetchWorkspaceSummary } from "../services/api";
 import type { BenchmarksResponse, HealthResponse, WorkspaceSummaryResponse } from "../types";
 import { formatPercent } from "../utils/formatters";
@@ -20,6 +21,7 @@ import { formatModalityLabel } from "../utils/validators";
 
 export function WorkspacePage() {
   const { user, logout } = useAuth();
+  const { launchingResearchDemo, launchResearchDemo } = useResearchDemo();
   const [summary, setSummary] = useState<WorkspaceSummaryResponse | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [bench, setBench] = useState<BenchmarksResponse | null>(null);
@@ -262,6 +264,21 @@ export function WorkspacePage() {
             Review frozen 5-fold CV ablations, calibration &amp; DeLong stats.
           </div>
         </Link>
+        <button
+          type="button"
+          className="saas-card quick-action-card"
+          style={{ textAlign: "left", cursor: "pointer" }}
+          disabled={launchingResearchDemo}
+          onClick={() => void launchResearchDemo()}
+        >
+          <StatusBadge tone="warning">Interview / Public Showcase</StatusBadge>
+          <div style={{ fontWeight: 700, fontSize: "0.95rem", marginTop: "0.45rem" }}>
+            {launchingResearchDemo ? "Running Research Demo..." : "Launch Research Demo →"}
+          </div>
+          <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.2rem" }}>
+            One-click run of Patient G (5-masked rescue + Tier 3 MC Triage) with full XAI &amp; PDF.
+          </div>
+        </button>
       </div>
 
       {/* 4. Stored Analytics & Verified AI Performance Snapshot */}

@@ -44,13 +44,14 @@ SQLite Persistence (/var/data/mammosense.db on Persistent Disk) or Managed Postg
 - `.gitignore` explicitly whitelists only the **7 lightweight runtime `.pt` checkpoints** (`~9.4 MB` total; strictly excluding the `54 MB` `GSE45827` unimodal model and `datasets/`).
 - All paths are resolved dynamically relative to project root via `src/utils/paths.py` (zero `D:\` or Windows-specific paths).
 - When `datasets/` is present locally, `CDSSInferenceService` fits tabular scalers from the raw CSVs; when deployed on Render without `datasets/`, it loads mathematically equivalent pre-fitted scaler states, SHAP backgrounds, and held-out demo presets cleanly from `backend/artifacts/`.
+- Public demo routes (`GET /demo/cases`, `POST /demo/run/{id}`, `GET /demo/report/{id}`, `GET /demo/report/{id}/pdf`, `GET /demo/explainability/{id}`) run completely statelessly from `backend/app/demo/` + `backend/artifacts/presets/` without touching local `datasets/` or modifying PostgreSQL/SQLite tables.
 
 ---
 
 ## 3. Vercel Frontend Deployment (`frontend/vercel.json`)
 - **Project Root Directory in Vercel:** `frontend`
 - **Framework Preset:** `Vite` (`buildCommand: npm run build`, `outputDirectory: dist`)
-- **SPA Routing & Headers:** [frontend/vercel.json](../../frontend/vercel.json) rewrites all client routes (`/workspace`, `/patients`, `/cases`, `/analyze`, `/results/:id`, `/explainability/:id`, `/reports`, `/research`, `/architecture`, `/login`, `/register`) to `/index.html` and enforces `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and immutable asset caching.
+- **SPA Routing & Headers:** [frontend/vercel.json](../../frontend/vercel.json) rewrites all client routes (`/workspace`, `/patients`, `/demo-patients`, `/cases`, `/analyze`, `/results/:id`, `/explainability/:id`, `/reports`, `/research`, `/architecture`, `/system-status`, `/login`, `/register`) to `/index.html` and enforces `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and immutable asset caching.
 - **Required Vercel Environment Variables:**
   - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
   - `VITE_API_TIMEOUT_MS=90000` (accounts for Render cold starts)

@@ -226,15 +226,32 @@ All metrics below are taken verbatim from [`outputs/final_experiments/master_res
 
 MammoSense exposes two seamless clinical user journeys inside the same React 19 TypeScript application:
 
-1. **Public Sample Dataset Library (`Patient A`–`Patient G`, No Sign-In Required):**
+1. **Public Demo Experience, Sample Library & Guided Tour (`Patient A`–`Patient J`, Zero Sign-In Required):**
+   Visit `/analyze?mode=sample` (opens the interactive Sample Case Modal) or `/demo-patients` (Read-Only Demo Patient Library), or click **Research Demo** in the navbar/footer to run `Patient G` immediately:
    - `Patient A` — Early Breast Cancer Screening (`Mammography + Ultrasound + WBCD`)
    - `Patient B` — Benign Lesion Screening (`Mammography + Ultrasound + WBCD`)
    - `Patient C` — High-Risk Invasive Staging (`4` Complete TCGA Modalities)
    - `Patient D` — Breast MRI Missing (`drop_mri` masked to `0.0%`)
    - `Patient E` — Histopathology Slide Missing (`drop_histopathology`, `99.68%` AUC retention)
    - `Patient F` — Genomic `RNA_CNV` Missing (`drop_rna_cnv`, `117.24%` AUC retention)
-   - `Patient G` — Multi-Modality Incomplete Rescue (`5` masked slots + Tier 3 MC escalation)
+   - `Patient G` — Multi-Modality Incomplete Rescue (`5` masked slots + Tier 3 MC escalation — *Flagship Research Demo*)
+   - `Patient H` — Missing Clinical & EHR Data (`drop_ehr`, `98.21%` AUC retention)
+   - `Patient I` — Early Ultrasound & Cytology Triage (`Ultrasound + WBCD`, no mammography)
+   - `Patient J` — Single-Modality MRI Fallback (`mri_only` stress test, `6` slots masked to `0.0%`)
+
+   **Sample Walkthrough Workflow:**
+   `Open App` → `Welcome Guided Tour (Step 1)` → `Choose Sample Case (Patient A–J)` → `One-Click Run Demo (POST /demo/run/{id})` → `Inspect Result, Grad-CAM & SHAP` → `Download 2-Page Synthetic Demo PDF` → `Explore Research Dashboard`
+
+   **Live Deployment URLs:**
+   - **Frontend Web App (Vercel):** `https://breast-cancer-multimodal-ai.vercel.app`
+   - **Backend FastAPI (Render):** `https://mammosense-api.onrender.com` (Interactive Swagger: `/docs`)
+
+   **Visual Showcase Placeholders (UI Screenshots & Walkthrough GIF):**
+   - `![Screenshot Placeholder: Sample Case Selector Modal & 10-Patient Demo Library](docs/assets/demo_library_placeholder.png)` — *Interactive Patient A–J cards, search/filter & preview*
+   - `![Screenshot Placeholder: Explainable AI Grad-CAM & SHAP View](docs/assets/xai_dashboard_placeholder.png)` — *Missing-modality 0% bar chart, Grad-CAM overlay & SHAP drivers*
+   - `![GIF Placeholder: End-to-End One-Click Demo & PDF Export Flow](docs/assets/demo_walkthrough_placeholder.gif)` — *5-step Guided Tour → Run Demo → XAI → Demo PDF download*
 2. **Authenticated Clinical Workspace (`/workspace`, `/patients`, `/cases`, `/analyze`, `/reports`):**
+   - **Operator Access & Demo Accounts Policy:** Anyone can evaluate full live AI inference, XAI, and PDF downloads immediately without credentials via `/analyze?mode=sample` or `/demo-patients`. To persist longitudinal clinical patients/cases inside the encrypted workspace, register an operator on `/register` (`doctor`, `researcher`, or `admin`)—no default seeded admin credentials are hardcoded in source for security.
    - **Security:** Salted PBKDF2-HMAC-SHA256 (`310,000` iterations), HS256 JWT with server-side `revoked_tokens` invalidation on `/auth/logout`, owner/admin RBAC isolation (`doctor`, `researcher`, `admin`), and `no-store` privacy cache headers.
    - **Privacy-First Persistence & PDFs:** Raw medical scans and heatmap bitmaps are **never** stored on disk or in SQLite; `GET /reports/{id}/pdf` and `POST /demo/report/pdf` render clean 2-page A4 audit summaries directly in memory.
    - **Dual-Perspective Explainability (`/explainability/:id`):** Toggle seamlessly between **For Clinicians** (plain-English dominant driver & action steps) and **For Researchers** (exact attention weights, logits, entropy, mutual information, and SHAP magnitudes).
@@ -320,7 +337,7 @@ Interactive OpenAPI/Swagger documentation is served automatically at `/docs`, `/
 | **Cases & Dashboard** | `POST /cases`, `GET /cases`, `GET/PATCH/DELETE /cases/{case_id}`, `GET /workspace/summary` | Bearer | Case lifecycle management & workspace KPI aggregation |
 | **Reports & XAI** | `GET /reports`, `GET /reports/{report_id}`, `GET /reports/{report_id}/pdf`, `GET /explainability/{report_id}` | Bearer | Stored inference summaries, reasoning narratives, and 2-page PDF download |
 | **Live AI Inference** | `POST /predict` | Optional | Multimodal inference across 1–7 uploaded exams + live Grad-CAM & SHAP |
-| **Sample Library** | `GET /demo/cases`, `GET /demo/cases/{demo_case_id}`, `POST /demo/report/pdf` | Public | 7 controlled showcase cases (`Not For Clinical Use`) & demo PDF export |
+| **Sample Library & Demo** | `GET /demo/cases`, `GET /demo/cases/{id}`, `POST /demo/run/{id}`, `GET /demo/report/{id}`, `GET /demo/report/{id}/pdf`, `GET /demo/explainability/{id}`, `POST /demo/report/pdf` | Public (Read-Only) | 10 curated sample patients (`Patient A–J`), one-click live inference, explainability, & Demo PDF export |
 | **Models & Benchmarks** | `GET /models`, `GET /benchmarks`, `GET /presets/{preset_id}` | Public | Verified checkpoint inventory, frozen evaluation CSVs, and held-out test presets |
 
 ---
@@ -335,14 +352,16 @@ BreastCancer-Multimodal-AI/
 │   │   ├── auth/                # PBKDF2 password hashing, PyJWT, RBAC dependencies
 │   │   ├── core/                # Config, exceptions, structured logging, pre-flight startup validation
 │   │   ├── database/            # Connection pooling, migrations, parameterized repositories
+│   │   ├── demo/                # Read-only sample data catalog (Patients A–J), repository & cached live runner
 │   │   ├── schemas/             # Typed Pydantic v2 request/response contracts
 │   │   └── services/            # CDSSInferenceService, DemoService, PDF generator, runtime artifact loader
 │   ├── artifacts/               # Lightweight pre-fitted scalers & held-out demo presets for cloud boot
 │   └── requirements.txt
 ├── frontend/                    # React 19 + TypeScript + Vite Clinical SaaS application
 │   ├── src/
-│   │   ├── components/          # Navbar, Footer, ErrorBoundary (chunk recovery), XAI panels, UI primitives
-│   │   ├── pages/               # 14 lazyWithRetry routes (Home, Analyze, Results, Explainability, Workspace...)
+│   │   ├── components/          # Navbar, Footer, SampleCaseModal, GuidedTour, ErrorBoundary, XAI panels
+│   │   ├── hooks/               # useAuth, useResearchDemo, useHealthStatus, useToast
+│   │   ├── pages/               # 15 lazyWithRetry routes (+ DemoPatientsPage, Analyze, Results, Explainability...)
 │   │   ├── services/            # Typed fetch wrapper with cold-start retries, auth headers & PDF export
 │   │   └── utils/               # Env resolution guard, lazyWithRetry, validators, formatters
 │   ├── .env.production

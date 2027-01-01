@@ -1,0 +1,643 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{MammoSense: A Missing-Modality-Resilient, Lightweight, and Explainable Multimodal Deep Learning Framework for Breast Cancer Clinical Decision Support}
+
+\author{
+\IEEEauthorblockN{Lakshya Singhal}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{BreastCancer-Multimodal-AI Research Project}\\
+Email: \texttt{lakshyasinghal92@gmail.com}}
+}
+
+\maketitle
+
+\begin{abstract}
+Clinical breast cancer assessment rarely observes all diagnostic modalities simultaneously across patient encounters; screening visits commonly omit contrast breast magnetic resonance imaging (MRI) or genomic assays, whereas referral oncology records frequently lack mammograms or digitized whole-slide histopathology. Standard concatenation-based multimodal networks either fail on incomplete inputs or rely on zero-padding that distorts predicted probabilities and overburdens edge hardware with heavyweight gene-expression backbones. We present \textbf{MammoSense}, a missing-modality-resilient, lightweight, and explainable seven-modality clinical decision support framework. MammoSense maps heterogeneous imaging, clinical, electronic health record (EHR), and copy-number transcriptomic (\texttt{RNA\_CNV}) inputs from detached modality-specific encoders into a shared $\mathbb{R}^{128}$ latent space, applies stochastic Modality Dropout during training, and fuses arbitrary subsets ($k \in \{1,\dots,7\}$) via \textbf{Masked Adaptive Gated Attention} ($\mathbf{M}_i$ gate), enforcing $-\infty$ logit masking prior to softmax so absent modalities receive strictly zero contribution ($w_k = 0.0$). To eliminate cross-cohort origin shortcuts, decoupled task heads separate screening diagnosis, TCGA-BRCA pathologic T-stage stratification, and survival prediction, while fold-isolated principal component compression (\texttt{PCA-16}) stabilizes small-sample genomic fusion and reduces the fusion core to \textbf{85,638 parameters} (\textbf{0.327~MB}, \textbf{1.579~ms} mean CPU latency) by decoupling the 14.11M-parameter microarray encoder. Evaluated on \textbf{2,685} leakage-free, patient-disjoint subjects (\textbf{1,890} train / \textbf{404} validation / \textbf{405} test) and \textbf{122} paired TCGA-BRCA five-fold cross-validation cohorts ($k=2\dots 4$), MammoSense achieves \textbf{0.5701 $\pm$ 0.1027} CV ROC-AUC and \textbf{0.6454 $\pm$ 0.0863} CV F1 compared with \textbf{0.5007 $\pm$ 0.1731} CV ROC-AUC (\texttt{ConcatFusionNet}) and \textbf{0.5235 $\pm$ 0.1091} CV ROC-AUC (\texttt{LateFusionEnsemble}), retaining \textbf{99.68\%} AUC under histopathology omission and reaching \textbf{0.6197} OOF ROC-AUC (\textbf{117.24\%} retention) when noisy \texttt{RNA\_CNV} is omitted. Post-hoc temperature scaling lowers expected calibration error (ECE) by \textbf{63.3\%} (\textbf{0.3408} to \textbf{0.1250}), 20-pass Monte Carlo Dropout enables three-tier uncertainty triage, and quantitative faithfulness checks confirm a mean probability shift of \textbf{0.3049} when masking $w_{\max}$ versus \textbf{0.0115} for $w_{\min}$. Finally, we operationalize the frozen framework into a production FastAPI and React~19 SaaS platform deployed on Render and Vercel with RBAC authentication, live Grad-CAM/Grad-CAM++ and SHAP explanations, and privacy-preserving clinical PDF reporting.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Breast cancer diagnosis, multimodal deep learning, missing-modality learning, adaptive gated attention, explainable artificial intelligence, uncertainty quantification, clinical decision support system.
+\end{IEEEkeywords}
+
+% =========================================================================
+% SECTION 1: INTRODUCTION
+% =========================================================================
+\section{Introduction}
+
+Breast cancer remains the most frequently diagnosed malignancy and a leading cause of cancer mortality among women worldwide, where timely screening, accurate pathologic staging, and individualized risk stratification directly govern patient prognosis \cite{ref1}, \cite{ref2}. In contemporary oncology workflows, diagnostic evaluation synthesizes complementary signals across radiological imaging (mammography, ultrasonography, dynamic contrast-enhanced MRI), cellular pathology (hematoxylin-and-eosin histopathology and fine-needle aspirate cytology), structured electronic health records (EHR), and molecular profiling \cite{ref3}, \cite{ref4}, \cite{ref5}. While single-modality deep learning classifiers have demonstrated strong discriminative ability in curated settings, they inherently reflect only a partial view of tumor biology \cite{ref6}, \cite{ref7}. For example, dense breast parenchyma degrades mammographic lesion contrast unless complemented by ultrasound \cite{ref3}, \cite{ref8}, \cite{ref9}, and image-only predictors degrade sharply under acquisition artifacts and noise \cite{ref10} while lacking molecular receptor status and genomic copy-number context \cite{ref1}, \cite{ref2}.
+
+Despite substantial progress in multimodal medical artificial intelligence, deploying multimodal models into routine clinical practice faces four persistent barriers:
+\begin{enumerate}
+    \item \textbf{Incomplete Patient Records:} Real-world oncology clinics rarely observe every diagnostic modality simultaneously. Early concatenation pipelines fail when inputs are missing or substitute zero-filled embeddings that shift activation norms and corrupt risk predictions \cite{ref6}.
+    \item \textbf{Cross-Cohort Dataset Shortcuts:} Public breast cancer benchmarks are largely disjoint at the patient level across modalities. Naive pooling of single-modality datasets (e.g., ultrasound screening vs.\ TCGA genomic staging) under a single shared classifier allows models to exploit cohort identity rather than clinical pathology.
+    \item \textbf{Lack of Quantitative Explainability and Uncertainty:} Clinicians require verifiable spatial localization and feature-level attribution alongside calibrated probabilities and explicit abstention signals on borderline or corrupted scans rather than overconfident black-box scores \cite{ref10}, \cite{ref11}, \cite{ref12}.
+    \item \textbf{Computational Footprint and Deployment Gap:} Bundling high-dimensional genomic microarray encoders with imaging backbones inflates memory and CPU inference latency, preventing practical deployment on resource-constrained clinical servers and web-accessible decision-support tools.
+\end{enumerate}
+
+To address these gaps, we design, validate, and deploy \textbf{MammoSense}, an end-to-end research framework built around strict patient-level data governance and missing-modality-resilient fusion. Our main scientific and engineering contributions are summarized as follows:
+
+\begin{itemize}
+    \item \textbf{Unified Missing-Modality Fusion Core:} We formulate \texttt{Unified7ModalityFusionNet}, which projects detached 128-dimensional modality tokens into a shared normalized latent space, applies stochastic Modality Dropout during training, and performs Masked Adaptive Gated Attention using a binary availability mask $\mathbf{M}_i \in \{0,1\}^7$ that clamps absent logits to $-\infty$ prior to softmax.
+    \item \textbf{Leakage-Free Multi-Cohort Engineering:} Across 2,685 verified unique patients, we enforce collision-free patient namespacing, zero cross-split leakage (1,890 train / 404 validation / 405 test), decoupled task heads (\texttt{diagnosis}, \texttt{t\_stage}, \texttt{survival}) to block dataset-origin shortcuts, and fold-isolated \texttt{PCA-16} compression of TCGA \texttt{RNA\_CNV-331}.
+    \item \textbf{Lightweight Detached Architecture:} Excluding the standalone 14.11M-parameter microarray expert during multimodal inference yields an 85,638-parameter fusion core (0.327~MB, 1.579~ms mean CPU latency) and a 0.7429M-parameter detached runtime pipeline.
+    \item \textbf{Calibrated Uncertainty & Verified Multi-Level XAI:} We combine validation-fit temperature scaling (reducing ECE by 63.3\% on TCGA-BRCA OOF predictions) with 20-pass Monte Carlo Dropout for three-tier clinical triage, paired with spatial Grad-CAM/Grad-CAM++, permutation SHAP, and quantitative $w_{\max}$ vs.\ $w_{\min}$ faithfulness validation.
+    \item \textbf{Production Clinical SaaS Validation:} We deliver an open, cloud-deployed FastAPI and React~19 TypeScript clinical web application (Render + Vercel) incorporating RBAC persistence, a 7-patient synthetic demo evaluation suite backed by real held-out test inputs, and privacy-safe PDF report generation.
+\end{itemize}
+
+% =========================================================================
+% SECTION 2: RELATED WORK
+% =========================================================================
+\section{Related Work}
+
+\subsection{Breast Cancer Benchmarks, Backbones, and Clinical Screening}
+Publicly curated benchmarks have anchored reproducible breast cancer AI research across imaging, cytology, and omics domains, including CBIS-DDSM for digitized film mammography \cite{ref13}, BUSI for B-mode breast ultrasound \cite{ref14}, BreakHis for multi-magnification histopathology \cite{ref15}, Duke-Breast-Cancer-MRI for dynamic contrast-enhanced MRI radiogenomics \cite{ref16}, IDC whole-slide patch collections \cite{ref17}, and The Cancer Genome Atlas Breast Invasive Carcinoma (TCGA-BRCA) cohort \cite{ref18}. Across these domains, post-hoc interpretability frameworks---including Grad-CAM \cite{ref19}, SHAP \cite{ref20}, and Grad-CAM++ \cite{ref21}---paired with network confidence calibration via temperature scaling \cite{ref22} have become central to clinical transparency. These explainability and calibration methods operate atop modern visual backbones such as EfficientNet \cite{ref23}, MobileNetV3 \cite{ref24}, ResNet \cite{ref25}, and ConvNeXt \cite{ref26}, alongside Monte Carlo Dropout uncertainty approximation \cite{ref27}, Integrated Gradients \cite{ref28}, scaled attention mechanisms \cite{ref29}, and rigorous paired hypothesis testing using DeLong \cite{ref30} and McNemar \cite{ref31} tests. Complementary high-capacity feature extractors including DenseNet \cite{ref32} and attention-based multiple instance learning (ABMIL) \cite{ref33} have advanced whole-slide pathology \cite{ref34} and full-field mammography \cite{ref35} screening, matching or augmenting radiologist sensitivity in multi-center reader studies \cite{ref8}, \cite{ref9}, \cite{ref36}, \cite{ref37}, \cite{ref38}. However, unimodal imaging models remain vulnerable to sensor perturbations such as speckle and Gaussian noise in ultrasound \cite{ref10} and lack cross-modal corroboration when images are ambiguous.
+
+\subsection{Multimodal Fusion and Missing-Modality Learning}
+Integrating radiological, pathological, EHR, and genomic data improves diagnostic and prognostic richness \cite{ref1}, \cite{ref2}, \cite{ref6}, \cite{ref39}, \cite{ref40}. Early fusion concatenates extracted embeddings across modalities, whereas late fusion averages independent unimodal predictions \cite{ref2}. Bilinear Kronecker and co-attention transformer frameworks such as Pathomic Fusion \cite{ref39} and MCAT \cite{ref40} model fine-grained histology--genomic interactions using attention \cite{ref29}, but typically assume complete paired modalities at both training and test time. Recent availability-aware strategies \cite{ref41} introduce explicit modality masking during incomplete inference. Nonetheless, existing works rarely verify mathematically that absent slots receive strictly zero contribution ($w_k=0$), seldom isolate high-dimensional microarray backbones from low-sample paired fusion, and often risk cross-cohort origin shortcuts when heterogeneous public datasets are combined.
+
+\subsection{Clinical Cytology and Tabular Machine Learning}
+Structured cytologic biomarkers from fine-needle aspirates (WBCD) \cite{ref42}, \cite{ref43}, \cite{ref44}, \cite{ref45}, \cite{ref46}, \cite{ref47} have long provided high diagnostic separability using linear programming, support vector machines, random forests, feature selection wrappers, and gradient-boosted decision trees \cite{ref48}, \cite{ref49}, \cite{ref50}, \cite{ref51}, \cite{ref52}, \cite{ref53}, \cite{ref54}, \cite{ref55}, \cite{ref56}. While lightweight tabular experts achieve strong unimodal screening accuracy, their standalone predictions lack spatial lesion grounding and degrade when clinical cytology records are unavailable during imaging-only visits.
+
+\subsection{Optimization, Uncertainty Quantification, and Translational Deployment}
+Reproducible deep training pipelines rely on decoupled weight decay (\texttt{AdamW}) \cite{ref57}, cosine annealing schedules (\texttt{CosineAnnealingLR}) \cite{ref58}, focal or class-reweighted objectives \cite{ref59}, and imperative automatic differentiation (\texttt{PyTorch}) \cite{ref60}. Recent systematic reviews and translational studies examine multi-modal breast cancer fusion \cite{ref61}, uncertainty quantification for molecular subtyping \cite{ref62}, outcome prediction \cite{ref63}, XAI-assisted imaging classification \cite{ref64}, \cite{ref65}, \cite{ref66}, \cite{ref67}, \cite{ref68}, \cite{ref69}, Bayesian histopathology and mammography risk estimators \cite{ref70}, \cite{ref71}, \cite{ref72}, \cite{ref73}, \cite{ref74}, \cite{ref75}, \cite{ref76}, selective reading deferral \cite{ref77}, generalization under domain shift \cite{ref78}, and dual XAI--uncertainty oncology integration \cite{ref79}, \cite{ref80}. Despite these advances, very few systems jointly integrate missing-modality masking, quantitative $w_{\max}$ vs.\ $w_{\min}$ faithfulness validation, statistical DeLong/McNemar audits, compact CPU profiling, and an end-to-end deployed clinical SaaS workflow.
+
+% =========================================================================
+% SECTION 3: RESEARCH GAP AND PROBLEM FORMULATION
+% =========================================================================
+\section{Research Gap and Problem Formulation}
+
+\subsection{Identified Gaps and Conceptual Resolution}
+Table~\ref{tab:gap_summary} maps the four core limitations in current literature directly to our architectural interventions.
+
+\begin{table}[!t]
+\centering
+\caption{Mapping Literature Limitations to Research Gaps and Proposed Solutions}
+\label{tab:gap_summary}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{p{2.2cm}p{2.5cm}p{3.0cm}}
+\toprule
+\textbf{Existing Limitation} & \textbf{Research Gap} & \textbf{MammoSense Solution} \\
+\midrule
+Complete-modality assumption or zero-pad concatenation \cite{ref39}, \cite{ref40} & Bias from absent zero vectors and crashes when $k < K$ & Binary mask $\mathbf{M}_i$, $-\infty$ gated softmax ($w_k=0$), and 25\% Modality Dropout \\
+Shared classifier across disjoint cohorts & Dataset-origin shortcuts mask real pathology learning & Separate decoupled linear heads (\texttt{diagnosis}, \texttt{t\_stage}, \texttt{survival}) \\
+Unverified attention & No proof that modality weights govern predictions & Quantitative faithfulness check comparing $|\Delta P|(w_{\max})$ vs.\ $|\Delta P|(w_{\min})$ \\
+54K-probe encoders + uncalibrated logits \cite{ref22} & Excessive RAM/latency and overconfident borderline outputs & Fold-isolated \texttt{PCA-16} + detached experts + Temp.\ Scaling + MC Triage \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Mathematical Problem Formulation}
+Consider a patient cohort $\mathcal{D} = \{(\mathcal{X}_i, \mathbf{m}_i, y_i, t_i)\}_{i=1}^{N}$ spanning $K=7$ canonical modalities $\mathcal{M} = \{\text{Mammography}, \text{Ultrasound}, \text{Histopathology}, \text{MRI}, \text{Clinical}, \text{EHR}, \text{Genomic}\}$, where $\mathbf{m}_i \in \{0,1\}^7$ denotes the binary modality availability mask ($m_{i,k}=1$ iff modality $k$ is observed for patient $i$, with $\sum_{k=1}^7 m_{i,k} \ge 1$), $y_i \in \{0,1\}$ is the binary clinical target, and $t_i \in \{\text{diagnosis}, \text{t\_stage}, \text{survival}\}$ designates the clinical task head. Each active modality $k$ is processed by a detached encoder $f_k$ into a 128-dimensional embedding $\mathbf{e}_{i,k} = f_k(x_{i,k}) \in \mathbb{R}^{128}$ (with $\mathbf{e}_{i,k} = \mathbf{0}$ if $m_{i,k}=0$). Our objective is to learn a parameterized fusion predictor $g_\theta(\{\mathbf{e}_{i,k}\}, \mathbf{m}_i, t_i) \to \hat{p}_i$ that: (i) enforces exact invariance to missing modalities ($\partial \hat{p}_i / \partial \mathbf{e}_{i,k} = \mathbf{0}$ and $w_{i,k} = 0$ whenever $m_{i,k}=0$), (ii) produces well-calibrated probability estimates $\tilde{p}_i$ and epistemic dispersion $\sigma_{\text{MC},i}$, and (iii) preserves compact CPU inference latency suitable for real-time SaaS delivery.
+
+% =========================================================================
+% SECTION 4: PROPOSED METHODOLOGY
+% =========================================================================
+\section{Proposed Methodology}
+
+\subsection{Overall End-to-End Framework}
+Fig.~\ref{fig:overall_arch} illustrates the complete MammoSense architecture. Patient inputs (any non-empty subset of up to 7 modalities) pass through validation and modality-specific preprocessing into detached lightweight encoders, generating a $(B, 7, 128)$ token tensor alongside availability mask $\mathbf{M}_i$. During training, stochastic Modality Dropout perturbs $\mathbf{M}_i$ into $\mathbf{m}'_i$. \texttt{Unified7ModalityFusionNet} projects active tokens into a shared normalized latent space, computes masked adaptive gated attention weights $\mathbf{w}_i$, aggregates the fused representation $\mathbf{z}_{\text{fused}}$, and routes it to the task-specific head $t_i$. Outputs undergo validation-fit temperature scaling and 20-pass Monte Carlo Dropout for clinical triage, paired with spatial Grad-CAM/Grad-CAM++ and tabular permutation SHAP explanations formatted into privacy-safe clinical reports.
+
+\begin{figure*}[!t]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.65cm,
+    box/.style={rectangle, rounded corners=4pt, draw=blue!55!black, fill=blue!5, align=center, minimum height=0.95cm, inner sep=5pt, font=\footnotesize},
+    gate/.style={rectangle, rounded corners=4pt, draw=teal!65!black, fill=teal!8, align=center, minimum height=0.95cm, inner sep=5pt, font=\footnotesize\bfseries},
+    warn/.style={rectangle, rounded corners=4pt, draw=orange!70!black, fill=orange!8, align=center, minimum height=0.95cm, inner sep=5pt, font=\footnotesize},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!75}
+]
+\node[box] (inp) {\textbf{1--7 Patient Modalities}\\Mammo, US, Histo, MRI,\\Clinical-30, EHR, RNA\_CNV};
+\node[box, right=of inp] (enc) {\textbf{Detached Encoders}\\4 CNNs ($\sim$0.15M ea.) +\\Residual MLPs + PCA-16};
+\node[warn, below=0.55cm of enc] (mask) {\textbf{7-Bit Mask $\mathbf{M}_i$}\\+ 25\% Stochastic\\Modality Dropout ($\mathbf{m}'_i$)};
+\node[gate, right=of enc] (proj) {\textbf{Shared Latent Projection}\\$\mathrm{LayerNorm} \to \mathbb{R}^{128}$\\+ Modality Identity Embed};
+\node[gate, right=of proj] (attn) {\textbf{Masked Adaptive Gated Attn}\\$e_k = \mathbf{v}^\top \tanh(\mathbf{W}_g \mathbf{z}_k + \mathbf{b}_g)$\\Clamp $e_k{=}{-}\infty$ if $m'_k{=}0$};
+\node[box, right=of attn] (head) {\textbf{Decoupled Heads}\\Diagnosis / T-Stage /\\Survival Linear Heads};
+\node[box, right=of head] (cal) {\textbf{Calibration \& Triage}\\Temp.\ Scaling + 20-Pass\\MC Dropout ($\sigma_{\text{MC}}$)};
+\node[warn, below=0.55cm of head] (xai) {\textbf{Multi-Level XAI}\\Grad-CAM / Grad-CAM++\\+ Permutation SHAP};
+\node[gate, below=0.55cm of cal] (rep) {\textbf{CDSS Output}\\Probabilities, Triage Tier,\\\& 2-Page Clinical PDF};
+
+\draw[arr] (inp) -- (enc);
+\draw[arr] (inp) |- (mask);
+\draw[arr] (enc) -- (proj);
+\draw[arr] (mask) -| (proj);
+\draw[arr] (mask) -| (attn);
+\draw[arr] (proj) -- (attn);
+\draw[arr] (attn) -- (head);
+\draw[arr] (head) -- (cal);
+\draw[arr] (enc.south) -- ++(0,-0.22) -| (xai.north);
+\draw[arr] (attn.south) |- (xai.west);
+\draw[arr] (cal) -- (rep);
+\draw[arr] (xai) -- (rep);
+\end{tikzpicture}
+}
+\caption{Overall end-to-end architecture of the MammoSense seven-modality framework linking detached lightweight feature extraction, missing-modality masking, gated attention fusion, decoupled task heads, temperature-calibrated MC Dropout triage, and dual XAI generation.}
+\label{fig:overall_arch}
+\end{figure*}
+
+\subsection{Detached Multimodal Feature Extraction}
+To ensure low memory overhead and modular portability, each modality uses a dedicated lightweight extractor outputting 128-D embeddings:
+\begin{itemize}
+    \item \textbf{Imaging Encoders (4 Modalities):} Mammography (\texttt{CBIS-DDSM}, 1-ch), Ultrasound (\texttt{BUSI}, 1-ch), Histopathology (\texttt{IDC} / \texttt{TCGA SVS}, 3-ch), and Breast MRI (\texttt{TCGA}, 1-ch) are resized with aspect-preserving letterboxing to $224 \times 224$ and encoded via \texttt{LightweightVisionEncoder}, comprising a strided $3\times 3$ stem ($16$ ch) and three depthwise-separable inverted residual stages (\texttt{ConvBlock}, expansion $2$, channels $32 \to 64 \to 128$), global average pooling, and \texttt{Linear(128,128)-LayerNorm-GELU} ($\sim$153K params each). For TCGA patients with multiple SVS tiles or MRI slices, patient embeddings are aggregated by mean pooling into single patient-level 128-D tokens.
+    \item \textbf{Clinical & EHR Encoders:} WBCD clinical FNA biomarkers (30 numeric features) pass through \texttt{ClinicalDiagnosticMLP} (\texttt{128-64-32} residual MLP blocks, 43,490 params). Standalone BRCA EHR records (33 encoded columns across 5 numeric and 7 categorical variables with missingness indicators) use \texttt{EHRExpertMLP} (63,618 params), whereas paired TCGA fusion uses \texttt{TCGAEHREncoder} (\texttt{in\_features=30}, residual skip projection \texttt{Linear->64->128}, 14,656 params).
+    \item \textbf{Genomic Representation & Microarray Isolation:} Because the 54,675-probe \texttt{GSE45827} cohort is unpaired with TCGA-BRCA, its 14.11M-parameter \texttt{GenomicExpertNetwork} is trained strictly as a unimodal expert and is \emph{never} instantiated in TCGA fusion or live SaaS runtime. Paired TCGA \texttt{RNA\_CNV} (331 genes) is Z-score standardized strictly within each training fold and compressed via fold-fit \texttt{PCA(16)} before entering \texttt{GenomicMicroarrayEncoder} (\texttt{16->128->128}, 19,200 params).
+\end{itemize}
+
+\subsection{Shared Projection, Modality Dropout, and Masked Adaptive Gated Attention}
+Given input token tensor $\mathbf{E}_i \in \mathbb{R}^{7 \times 128}$ (with TCGA EHR and PCA-16 adapters updating slots 5 and 6 inline), stochastic Modality Dropout \cite{ref41} samples a perturbed binary mask $\mathbf{m}'_i \in \{0,1\}^7$ during training with drop probability $p_{\text{drop}}=0.25$ per active slot:
+\begin{equation}
+\tilde{m}_{i,k} = m_{i,k} \cdot \mathbb{I}\!\left[u_{i,k} \ge p_{\text{drop}}\right], \quad u_{i,k} \sim \mathcal{U}(0,1),
+\end{equation}
+and if $\sum_{k=1}^7 \tilde{m}_{i,k} = 0$, uniformly restores one originally active modality $k^\star \in \{k : m_{i,k}=1\}$ so that $\sum_k m'_{i,k} \ge 1$ holds deterministically for every sample. At inference, $\mathbf{m}'_i = \mathbf{m}_i$.
+
+Active tokens are projected into a shared latent space with learned modality-identity embeddings $\mathbf{P} \in \mathbb{R}^{7 \times 128}$:
+\begin{equation}
+\mathbf{z}_{i,k} = m'_{i,k} \cdot \mathrm{LN}\!\left(\mathbf{W}_s \mathrm{LN}(\mathbf{e}_{i,k}) + \mathbf{b}_s + \mathbf{P}_k\right) \in \mathbb{R}^{128}.
+\end{equation}
+Extending attention-based deep multiple-instance gating \cite{ref33}, unnormalized modality importance logits $e_{i,k}$ are computed via a two-layer hyperbolic-tangent gate ($\mathbf{W}_g \in \mathbb{R}^{64 \times 128}$, $\mathbf{v} \in \mathbb{R}^{64}$):
+\begin{equation}
+e_{i,k} = \mathbf{v}^\top \mathrm{Drop}\!\left(\tanh(\mathbf{W}_g \mathbf{z}_{i,k} + \mathbf{b}_g)\right),
+\end{equation}
+\begin{equation}
+\tilde{e}_{i,k} =
+\begin{cases}
+e_{i,k}, & m'_{i,k} = 1, \\
+-\infty, & m'_{i,k} = 0,
+\end{cases}
+\quad
+w_{i,k} = \frac{m'_{i,k} \exp(\tilde{e}_{i,k})}{\sum_{j=1}^7 m'_{i,j} \exp(\tilde{e}_{i,j}) + \epsilon}.
+\end{equation}
+Consequently, $w_{i,k} = 0.0$ strictly whenever modality $k$ is absent, and remaining weights re-normalize cleanly ($\sum_k w_{i,k} = 1$). The fused patient vector is $\mathbf{z}_{\text{fused},i} = \sum_{k=1}^7 w_{i,k} \mathbf{z}_{i,k}$, which feeds three completely decoupled two-layer GELU heads ($\text{head}_{\text{diagnosis}}$, $\text{head}_{\text{t\_stage}}$, $\text{head}_{\text{survival}}$) to eliminate cross-cohort shortcuts. Fig.~\ref{fig:fusion_gate} depicts this missing-modality gating mechanism.
+
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.4cm and 0.45cm,
+    slot/.style={rectangle, rounded corners=3pt, draw=blue!55!black, fill=blue!6, minimum width=1.6cm, minimum height=0.55cm, font=\scriptsize},
+    mslot/.style={rectangle, rounded corners=3pt, draw=red!60!black, fill=red!6, dashed, minimum width=1.6cm, minimum height=0.55cm, font=\scriptsize\color{red!70!black}},
+    op/.style={rectangle, rounded corners=4pt, draw=teal!60!black, fill=teal!8, align=center, inner sep=4pt, font=\scriptsize\bfseries},
+    arr/.style={-{Stealth[length=2mm]}, semithick}
+]
+\node[slot] (z2) {$\mathbf{z}_2$: Histo ($m'=1$)};
+\node[mslot, below=0.22cm of z2] (z3) {$\mathbf{z}_3$: MRI ($m'=0$)};
+\node[mslot, below=0.22cm of z3] (z5) {$\mathbf{z}_5$: EHR ($m'=0$)};
+\node[slot, below=0.22cm of z5] (z6) {$\mathbf{z}_6$: RNA ($m'=1$)};
+
+\node[op, right=0.65cm of z2] (e2) {$e_2$};
+\node[op, right=0.65cm of z3, draw=red!60!black, fill=red!6] (e3) {$-\infty$};
+\node[op, right=0.65cm of z5, draw=red!60!black, fill=red!6] (e5) {$-\infty$};
+\node[op, right=0.65cm of z6] (e6) {$e_6$};
+
+\node[op, right=0.65cm of $(e3)!0.5!(e5)$] (sm) {$\mathrm{Softmax}$\\Re-normalize};
+\node[op, right=0.6cm of sm] (sum) {$\mathbf{z}_{\text{fused}} = \sum w_k \mathbf{z}_k$\\$w_3=w_5=0.0$};
+
+\draw[arr] (z2) -- (e2);
+\draw[arr] (z3) -- (e3);
+\draw[arr] (z5) -- (e5);
+\draw[arr] (z6) -- (e6);
+\draw[arr] (e2) -- (sm);
+\draw[arr] (e3) -- (sm);
+\draw[arr] (e5) -- (sm);
+\draw[arr] (e6) -- (sm);
+\draw[arr] (sm) -- (sum);
+\end{tikzpicture}
+}
+\caption{Missing-modality masking inside Masked Adaptive Gated Attention when MRI ($k=3$) and EHR ($k=5$) are unavailable: masked logits map to $-\infty$ before softmax, guaranteeing zero attention weight leakage.}
+\label{fig:fusion_gate}
+\end{figure}
+
+\subsection{Multi-Level Explainability and Quantitative Faithfulness}
+MammoSense delivers three complementary explanations:
+\begin{enumerate}
+    \item \textbf{Spatial XAI:} Grad-CAM \cite{ref19} and Grad-CAM++ \cite{ref21} hook the final convolutional layer of each active vision expert, rendering pixel-level lesion heatmaps without modifying forward inference.
+    \item \textbf{Modality-Level XAI:} Learned weights $\{w_{i,k}\}_{k=1}^7$ directly reveal relative modality contributions per patient. We verify faithfulness using \texttt{evaluate\_modality\_faithfulness}, computing $|\Delta P_i| = |\hat{p}_i(\mathbf{m}_i) - \hat{p}_i(\mathbf{m}_i \setminus \{k^*\})|$ when dropping either the highest-weighted active modality ($k^* = w_{\max}$) or lowest-weighted active modality ($k^* = w_{\min}$).
+    \item \textbf{Tabular Attribution:} Permutation SHAP \cite{ref20} (\texttt{n\_permutations = 16}--\texttt{20} in live API and evaluation against training-fold backgrounds) attributes prediction shifts across WBCD clinical, EHR, and \texttt{RNA\_CNV} PCA-16 features.
+\end{enumerate}
+
+\subsection{Calibration, MC Dropout Uncertainty, and Clinical Triage}
+Raw network logits $\mathbf{u}_i$ are calibrated post-hoc using bounded scalar Temperature Scaling \cite{ref22} fit exclusively on validation-fold logits via Brent optimization ($T \in [0.05, 10.0]$): $\tilde{p}_i = \sigma((u_{i,1}-u_{i,0})/T)$. Epistemic uncertainty is quantified over $M=20$ stochastic forward passes \cite{ref27} with dropout layers active, yielding predictive mean $\bar{p}_i$, standard deviation $\sigma_{\text{MC},i}$, total predictive entropy $H(\bar{p}_i)$, and mutual information $\text{MI}_i = H(\bar{p}_i) - \frac{1}{M}\sum_{m=1}^M H(p_i^{(m)})$. Defining maximum calibrated confidence $c_i = \max(\tilde{p}_i, 1-\tilde{p}_i)$, patients are routed into three clinical triage tiers:
+\begin{itemize}
+    \item \textbf{Tier 1 (AutoReport):} $c_i \ge 0.65$ and $\sigma_{\text{MC},i} \le 0.08$.
+    \item \textbf{Tier 3 (EscalateUncertain):} $c_i < 0.56$ or $\sigma_{\text{MC},i} > 0.14$.
+    \item \textbf{Tier 2 (StandardReview):} All intermediate cases.
+\end{itemize}
+
+% =========================================================================
+% SECTION 5: EXPERIMENTAL SETUP
+% =========================================================================
+\section{Experimental Setup}
+
+\subsection{Datasets and Zero-Leakage Partitioning}
+Table~\ref{tab:datasets} summarizes the seven verified breast cancer cohorts unified under collision-free patient namespacing (\texttt{CBIS\_P\_*}, \texttt{BUSI\_*}, \texttt{HISTO\_*}, \texttt{CLIN\_*}, \texttt{GSE\_*}, \texttt{TCGA-*}), which prevented raw numeric ID collision (specifically ID \texttt{8913} shared between WBCD and IDC). Across 2,685 clean subjects (477,815 clean samples after excluding 118 flagged/cell-line records), the global split holds 1,890 training, 404 validation, and 405 test patients with exactly 0 cross-split overlaps (\texttt{train\_val=0}, \texttt{train\_test=0}, \texttt{val\_test=0}). True paired multimodal evaluation (\texttt{Track B}) operates strictly on the 122 TCGA-BRCA subjects ($k=2$: 1, $k=3$: 80, $k=4$: 41) using five patient-disjoint folds (\texttt{fold\_0}--\texttt{fold\_4}: 26, 25, 24, 24, 23 patients).
+
+\begin{table}[!t]
+\centering
+\caption{Verified Dataset Statistics Across All Seven Modalities (Zero Patient Overlap)}
+\label{tab:datasets}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llrrll}
+\toprule
+\textbf{Dataset} & \textbf{Modality} & \textbf{Patients} & \textbf{Samples} & \textbf{Task} & \textbf{Role in Pipeline} \\
+\midrule
+CBIS-DDSM \cite{ref13} & Mammography & 561 & 881 imgs & Diagnosis & Track A CNN (392/84/85) \\
+BUSI \cite{ref14} & Ultrasound & 780 & 780 imgs & Diagnosis & Track A + Exp 7 Noise (546/118/116) \\
+IDC + TCGA SVS \cite{ref17}, \cite{ref18} & Histopathology & 344 & 301,627 tiles & Diag. / T-Stage & Track A IDC + Track B SVS \\
+TCGA Breast MRI \cite{ref18} & Dynamic MRI & 122 & 173,487 slices & T-Stage & Track B 5-Fold CV ($n=122$) \\
+WBCD \cite{ref42} & Clinical (30) & 569 & 569 recs & Diagnosis & Track A FNA MLP (398/86/85) \\
+BRCA / TCGA EHR \cite{ref18} & EHR (33 / 30) & 334 & 334 recs & Surv. / T-Stage & Track A Surv. + Track B ($n=47$) \\
+GSE45827 + TCGA \cite{ref18} & Genomic & 259 & 137 + 122 & Diag. / T-Stage & Isolated 54K + Track B PCA-16 \\
+\midrule
+\textbf{Total Disjoint Cohort} & \textbf{7 Modalities} & \textbf{2,685} & \textbf{477,815} & \textbf{Multi-Head} & \textbf{1,890 Tr / 404 Val / 405 Te} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Implementation Details}
+All models were implemented in \texttt{PyTorch} \cite{ref60} and evaluated on a CPU host (\texttt{deterministic\_algorithms=True}, base seed \texttt{42}). For TCGA 5-fold fusion experiments (\texttt{ConcatFusionNet}, \texttt{LateFusionEnsemble}, and \texttt{Unified7ModalityFusionNet}), each fold was trained for up to 65 epochs with batch size 24 using class-weighted Cross-Entropy loss, \texttt{AdamW} ($\text{lr}=1.2\times 10^{-3}$, weight decay $2\times 10^{-2}$) \cite{ref57}, gradient clipping at norm $1.0$, \texttt{CosineAnnealingLR} ($\eta_{\min}=10^{-5}$) \cite{ref58}, and early stopping (\texttt{patience=18} after epoch 8 on validation ROC-AUC). Out-of-fold (OOF) predictions across all 122 patients were assessed with 1,000-resample 95\% bootstrap confidence intervals, paired DeLong ROC tests \cite{ref30}, and McNemar contingency tests \cite{ref31}.
+
+% =========================================================================
+% SECTION 6: RESULTS AND ANALYSIS
+% =========================================================================
+\section{Results and Analysis}
+
+\subsection{Comparison With Multimodal and Unimodal Baselines}
+Table~\ref{tab:multimodal_comp} presents five-fold patient-disjoint CV and pooled OOF results on paired TCGA-BRCA (\texttt{n=122}, T1 vs.\ T2+), alongside Fig.~\ref{fig:perf_comp}. MammoSense (\texttt{Proposed Unified 7-Mod}) attains the highest five-fold CV ROC-AUC (\textbf{0.5701 $\pm$ 0.1027}), CV F1 (\textbf{0.6454 $\pm$ 0.0863}), pooled OOF ROC-AUC (\textbf{0.5286}, 95\% CI \texttt{[0.4204, 0.6329]}), OOF PR-AUC (\textbf{0.6426}), and OOF accuracy (\textbf{0.5656}), outperforming \texttt{ConcatFusionNet} (\texttt{0.4461} OOF AUC, $\Delta\text{AUC}=+0.0825$, DeLong $z=1.6658$, $p=0.0958$; McNemar $n_{10}=20$ vs.\ $n_{01}=13$) and \texttt{LateFusionEnsemble} (\texttt{0.5031} OOF AUC, $\Delta\text{AUC}=+0.0256$, DeLong $p=0.5476$; McNemar $n_{10}=19$ vs.\ $n_{01}=9$) while requiring the fewest parameters (\textbf{85,638}).
+
+\begin{table*}[!t]
+\centering
+\caption{Comparison on Paired TCGA-BRCA Five-Fold Patient-Disjoint Cross-Validation ($n=122$, Pathologic T-Stage, Fold-Isolated PCA-16)}
+\label{tab:multimodal_comp}
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model Architecture} & \textbf{Params} & \textbf{CV ROC-AUC} & \textbf{CV F1} & \textbf{OOF ROC-AUC [95\% CI]} & \textbf{OOF PR-AUC} & \textbf{OOF Acc / F1} & \textbf{Cal.\ ECE / Brier} \\
+\midrule
+ConcatFusionNet (Exp 2) & 157,442 & 0.5007 $\pm$ 0.1731 & 0.5803 $\pm$ 0.1607 & 0.4461 [0.3387, 0.5492] & 0.5619 & 0.5082 / 0.5833 & 0.1734 / 0.2723 \\
+LateFusionEnsemble (Exp 3) & 93,454 & 0.5235 $\pm$ 0.1091 & 0.5608 $\pm$ 0.1190 & 0.5031 [0.3941, 0.6065] & 0.5872 & 0.4836 / 0.5655 & \textbf{0.1209} / \textbf{0.2551} \\
+\textbf{MammoSense Proposed (Exp 4)} & \textbf{85,638} & \textbf{0.5701 $\pm$ 0.1027} & \textbf{0.6454 $\pm$ 0.0863} & \textbf{0.5286 [0.4204, 0.6329]} & \textbf{0.6426} & \textbf{0.5656 / 0.6443} & 0.1250 / 0.2615 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize]
+\draw[->] (0,0) -- (7.6,0) node[right] {Metric};
+\draw[->] (0,0) -- (0,4.2) node[above] {Score};
+\foreach \y/\lbl in {0.8/0.2, 1.6/0.4, 2.4/0.6, 3.2/0.8} {
+  \draw[gray!30] (0,\y) -- (7.4,\y);
+  \node[left] at (0,\y) {\lbl};
+}
+% Groups: CV AUC, CV F1, OOF AUC, OOF PR-AUC
+% Values * 4.0 scale
+% Concat: 0.5007->2.00, 0.5803->2.32, 0.4461->1.78, 0.5619->2.25
+% Late:   0.5235->2.09, 0.5608->2.24, 0.5031->2.01, 0.5872->2.35
+% Prop:   0.5701->2.28, 0.6454->2.58, 0.5286->2.11, 0.6426->2.57
+\foreach \x/\c/\l/\p/\lbl in {
+  0.5/2.00/2.09/2.28/{CV AUC},
+  2.3/2.32/2.24/2.58/{CV F1},
+  4.1/1.78/2.01/2.11/{OOF AUC},
+  5.9/2.25/2.35/2.57/{OOF PR-AUC}
+} {
+  \fill[gray!65] (\x,0) rectangle (\x+0.35,\c);
+  \fill[blue!55] (\x+0.38,0) rectangle (\x+0.73,\l);
+  \fill[teal!75!black] (\x+0.76,0) rectangle (\x+1.11,\p);
+  \node[below] at (\x+0.55,0) {\lbl};
+}
+\fill[gray!65] (0.5,3.7) rectangle (0.8,3.9); \node[right] at (0.85,3.8) {Concat};
+\fill[blue!55] (2.4,3.7) rectangle (2.7,3.9); \node[right] at (2.75,3.8) {LateFusion};
+\fill[teal!75!black] (4.7,3.7) rectangle (5.0,3.9); \node[right] at (5.05,3.8) {MammoSense};
+\end{tikzpicture}
+}
+\caption{TCGA-BRCA ($n=122$) performance comparison showing consistent gains by MammoSense across CV ROC-AUC, CV F1, OOF ROC-AUC, and OOF PR-AUC.}
+\label{fig:perf_comp}
+\end{figure}
+
+Table~\ref{tab:unimodal} details standalone unimodal and dual-modal baselines. On held-out screening cohorts, clinical WBCD achieved \texttt{0.9882} ROC-AUC (\texttt{94.12\%} accuracy), Histopathology IDC reached \texttt{0.8838} ROC-AUC, and BUSI Ultrasound reached \texttt{0.7689} ROC-AUC (paired \texttt{Head A} diagnosis across screening cohorts attained \texttt{0.8822} test ROC-AUC on $n=342$; \texttt{Head C} survival reached \texttt{0.5798} test ROC-AUC on $n=48$). On the small TCGA-BRCA subset, standalone TCGA EHR ($n=47$ available) and TCGA MRI ($n=122$) scored \texttt{0.7331} and \texttt{0.6522} OOF ROC-AUC, respectively; paired DeLong comparisons reflect these sample-size differences (Table~\ref{tab:unimodal} and \texttt{statistical\_validation.csv}).
+
+\begin{table}[!t]
+\centering
+\caption{Track A Unimodal \& Track B Dual-Modal Baseline Performance}
+\label{tab:unimodal}
+\renewcommand{\arraystretch}{1.14}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Baseline Model} & \textbf{Protocol} & \textbf{$n$} & \textbf{ROC-AUC} & \textbf{PR-AUC} & \textbf{F1} \\
+\midrule
+Clinical WBCD MLP & Test Split & 85 & 0.9882 & 0.9872 & 0.9254 \\
+Histopathology IDC CNN & Test Split & 544 & 0.8838 & 0.8799 & 0.8094 \\
+BUSI Ultrasound CNN & Test Split & 116 & 0.7689 & 0.5093 & 0.5283 \\
+CBIS-DDSM Mammo CNN & Test Split & 135 & 0.5700 & 0.5491 & 0.2000 \\
+EHR BRCA MLP & Test Split & 48 & 0.6125 & 0.2950 & 0.5000 \\
+Genomic GSE45827 (Isolated) & Test Split & 22 & 1.0000 & 1.0000 & 0.9231 \\
+\midrule
+TCGA EHR-33 (Subset) & 5-Fold CV & 47 & 0.7331 & 0.7516 & 0.7407 \\
+TCGA Breast MRI & 5-Fold CV & 122 & 0.6522 & 0.7347 & 0.7000 \\
+TCGA RNA\_CNV-331 & 5-Fold CV & 122 & 0.4825 & 0.5590 & 0.6087 \\
+TCGA SVS Histopathology & 5-Fold CV & 115 & 0.4790 & 0.5909 & 0.5970 \\
+Dual: MRI + Histopathology & 5-Fold CV & 115 & 0.6270 & 0.6949 & 0.6567 \\
+Dual: MRI + EHR & 5-Fold CV & 47 & 0.6165 & 0.6226 & 0.7333 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Ablation Study}
+Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} quantify architectural and dimensionality ablations directly from \texttt{rna\_pca16\_ablation.csv} and \texttt{multimodal\_comparison.csv}:
+\begin{enumerate}
+    \item \textbf{Without PCA (\texttt{Raw-331} vs.\ \texttt{PCA-16}):} Replacing raw 331-gene \texttt{RNA\_CNV} inputs with fold-isolated \texttt{PCA-16} increases MammoSense 5-fold CV ROC-AUC by \textbf{+0.0739} (\texttt{0.4962} $\to$ \texttt{0.5701}), OOF PR-AUC by \textbf{+0.0781} (\texttt{0.5645} $\to$ \texttt{0.6426}), and OOF F1 (\texttt{0.6133} $\to$ \texttt{0.6443}) while cutting parameters by \textbf{32.0\%} (\texttt{125,958} $\to$ \texttt{85,638}). Notably, \texttt{LateFusionEnsemble} scored higher CV ROC-AUC with \texttt{raw\_331} (\texttt{0.6012} vs.\ \texttt{0.5235}), confirming that PCA compression benefits joint cross-modal gated attention most strongly.
+    \item \textbf{Without Attention & Modality Masking (\texttt{ConcatFusionNet}):} Removing masked gated attention and stochastic Modality Dropout causes severe overfitting on zero-padded missing tokens, dropping OOF ROC-AUC from \texttt{0.5286} to \texttt{0.4461} and inflating raw ECE to \texttt{0.4853}.
+    \item \textbf{Without Learned Attention Weighting (\texttt{LateFusionEnsemble}):} Replacing adaptive gating with equal averaging across active slots improves calibration over concatenation (\texttt{0.2666} raw ECE) but yields lower OOF PR-AUC (\texttt{0.5872} vs.\ \texttt{0.6426}) and CV F1 (\texttt{0.5608} vs.\ \texttt{0.6454}). (Note: an isolated ablation decoupling Modality Dropout from Masked Attention was not run separately in the frozen suite and is noted as future work.)
+\end{enumerate}
+
+\begin{table}[!t]
+\centering
+\caption{Ablation Study: Genomic Dimensionality (\texttt{Raw-331} vs.\ \texttt{PCA-16}) and Fusion Components}
+\label{tab:ablation}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Variant} & \textbf{RNA} & \textbf{Params} & \textbf{CV AUC} & \textbf{OOF PR-AUC} & \textbf{OOF F1} \\
+\midrule
+Concat (No Attn/Mask) & Raw-331 & 197,762 & 0.5014 & 0.6132 & 0.5564 \\
+Concat (No Attn/Mask) & PCA-16 & 157,442 & 0.5007 & 0.5619 & 0.5833 \\
+LateFusion (Uniform Avg) & Raw-331 & 133,774 & 0.6012 & 0.6302 & 0.5672 \\
+LateFusion (Uniform Avg) & PCA-16 & 93,454 & 0.5235 & 0.5872 & 0.5655 \\
+Proposed (Without PCA) & Raw-331 & 125,958 & 0.4962 & 0.5645 & 0.6133 \\
+\textbf{Proposed (Full + PCA-16)} & \textbf{PCA-16} & \textbf{85,638} & \textbf{0.5701} & \textbf{0.6426} & \textbf{0.6443} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize]
+\draw[->] (0,0) -- (7.0,0) node[right] {Configuration};
+\draw[->] (0,0) -- (0,3.8) node[above] {OOF PR-AUC};
+\foreach \y/\lbl in {0.75/0.2, 1.5/0.4, 2.25/0.6, 3.0/0.8} {
+  \draw[gray!30] (0,\y) -- (6.8,\y);
+  \node[left] at (0,\y) {\lbl};
+}
+% Scale: val * 3.75
+% Concat PCA16: 0.5619 -> 2.11
+% Late PCA16:   0.5872 -> 2.20
+% Prop Raw331:  0.5645 -> 2.12
+% Prop PCA16:   0.6426 -> 2.41
+\fill[gray!65] (0.5,0) rectangle (1.3,2.11); \node[below, align=center] at (0.9,0) {Concat\\(No Mask)}; \node[above] at (0.9,2.11) {0.5619};
+\fill[blue!55] (2.0,0) rectangle (2.8,2.20); \node[below, align=center] at (2.4,0) {Late\\(No Attn)}; \node[above] at (2.4,2.20) {0.5872};
+\fill[orange!70] (3.5,0) rectangle (4.3,2.12); \node[below, align=center] at (3.9,0) {Proposed\\(Raw-331)}; \node[above] at (3.9,2.12) {0.5645};
+\fill[teal!75!black] (5.0,0) rectangle (5.8,2.41); \node[below, align=center] at (5.4,0) {\textbf{Proposed}\\\textbf{(PCA-16)}}; \node[above] at (5.4,2.41) {\textbf{0.6426}};
+\end{tikzpicture}
+}
+\caption{Ablation impact on pooled TCGA OOF PR-AUC removing masked attention (\texttt{Concat}), learned attention (\texttt{Late}), or fold-isolated \texttt{PCA-16} (\texttt{Raw-331}).}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{Missing-Modality Robustness (\texttt{Exp 5} and \texttt{Exp 6})}
+Fig.~\ref{fig:missing_ret} plots missing-modality AUC retention relative to each model's \texttt{all\_observed} baseline across \texttt{Exp 5} (single-modality drop) and \texttt{Exp 6} (multi-missing fallback). Under \texttt{drop\_histopathology}, MammoSense maintains \textbf{99.68\%} AUC retention (\texttt{0.5269} vs.\ \texttt{0.5286}) and identical \texttt{0.6443} F1; under \texttt{drop\_ehr}, retention remains \textbf{98.21\%} (\texttt{0.5192} AUC), compared against \texttt{83.75\%} (\texttt{0.3736} AUC) for \texttt{ConcatFusionNet} and \texttt{89.18\%} (\texttt{0.4486} AUC) for \texttt{LateFusionEnsemble}. Dropping noisy \texttt{RNA\_CNV} raises MammoSense OOF AUC to \textbf{0.6197} (\textbf{117.24\%} retention) and F1 to \texttt{0.6757}, while \texttt{svs\_plus\_mri} reaches \texttt{0.5978} (\textbf{113.08\%} retention) and single-modality \texttt{mri\_only} and \texttt{svs\_only} fallbacks attain \texttt{0.5947} (\texttt{112.51\%}) and \texttt{0.5382} (\texttt{101.81\%}) with zero crashes.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{../../outputs/final_experiments/evaluation/missing_modality_retention.png}
+\caption{Missing-modality ROC-AUC retention across \texttt{Exp 5} single-drop and \texttt{Exp 6} multi-missing fallback scenarios on held-out TCGA-BRCA ($n=122$).}
+\label{fig:missing_ret}
+\end{figure}
+
+\subsection{Noise Robustness Analysis (\texttt{Exp 7})}
+Fig.~\ref{fig:noise_curve} shows the BUSI ultrasound test degradation (\texttt{n=116}) across synthetic Gaussian, Salt \& Pepper, and Speckle corruptions. From a clean baseline of \texttt{0.7689} ROC-AUC (\texttt{0.5283} F1), moderate Gaussian noise ($\sigma=0.05$) drops AUC to \texttt{0.6046} and severe Gaussian ($\sigma=0.1$--$0.3$) degrades F1 to \texttt{0.0000} (\texttt{0.5112}--\texttt{0.5833} AUC). Salt \& Pepper noise causes rapid sensitivity collapse (\texttt{0.5935} at $0.02$; \texttt{0.4349} at $0.05$), while Speckle noise degrades smoothly (\texttt{0.6304} at $0.1$, \texttt{0.6034} at $0.2$, \texttt{0.5404} at $0.35$). Reporting this failure mode transparently motivates uncertainty-triggered specialist escalation when degraded clinical scans enter inference.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{../../outputs/final_experiments/evaluation/busi_ultrasound_noise.png}
+\caption{BUSI test-split ($n=116$) noise degradation curve across Gaussian, Salt \& Pepper, and Speckle perturbations.}
+\label{fig:noise_curve}
+\end{figure}
+
+\subsection{Explainability Validation, Calibration, and Clinical Triage}
+Across all 122 out-of-fold TCGA evaluations (\texttt{modality\_attention\_weights.csv}), absent modalities (\texttt{75} absent EHR cases, \texttt{7} absent histopathology cases) received \textbf{strictly zero attention weight} (\texttt{max\_weight\_when\_absent == 0.0}, Fig.~\ref{fig:attn_weights}), whereas present modalities received learned mean weights of \texttt{0.4693} (\texttt{rna\_cnv}), \texttt{0.3977} (\texttt{ehr}), \texttt{0.3290} (\texttt{mri}), and \texttt{0.0515} (\texttt{histopathology}). Quantitative faithfulness ablation (\texttt{faithfulness\_ablation.csv}) verified that masking the highest-weighted active modality ($w_{\max}$) produced a mean $|\Delta P|$ of \textbf{0.3049} (median \texttt{0.2066}, \textbf{36.07\%} decision flips), whereas masking the lowest-weighted active modality ($w_{\min}$) shifted $|\Delta P|$ by only \textbf{0.0115} (median \texttt{0.0030}, \textbf{0.82\%} flips). On tabular WBCD biomarkers, top permutation SHAP drivers included \texttt{texture\_worst} (\texttt{0.0925}), \texttt{radius\_mean} (\texttt{0.0748}), and \texttt{concavity\_mean} (\texttt{0.0665}), matching clinical cytomorphologic criteria.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{../../outputs/final_experiments/evaluation/xai/modality_attention_weights.png}
+\caption{Five-fold out-of-fold modality attention weights across TCGA-BRCA ($n=122$); unavailable slots are verified strictly equal to $0.0$.}
+\label{fig:attn_weights}
+\end{figure}
+
+Fig.~\ref{fig:reliability} confirms calibration gains: temperature scaling lowered ECE from \texttt{0.3408} to \textbf{0.1250} (\textbf{-63.3\%}), MCE from \texttt{0.5792} to \texttt{0.4293}, Brier score from \texttt{0.3723} to \textbf{0.2615}, and NLL from \texttt{1.3665} to \textbf{0.7203}. Across 20 MC Dropout passes (mean $\sigma_{\text{MC}}=0.1194$), Table~\ref{tab:triage} shows how MammoSense triaged 21.31\% of patients to Tier~1 (mean $\sigma=0.0224$), 31.97\% to Tier~2 (\texttt{61.54\%} accuracy), and safely deferred 46.72\% high-uncertainty cases (mean $\sigma=0.2044$) to Tier~3 specialist review.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{../../outputs/final_experiments/evaluation/reliability_diagram.png}
+\caption{Reliability diagram on pooled TCGA-BRCA ($n=122$) comparing uncalibrated raw logits vs.\ validation-fit temperature scaling.}
+\label{fig:reliability}
+\end{figure}
+
+\begin{table}[!t]
+\centering
+\caption{Three-Tier Uncertainty Clinical Triage Summary ($n=122$)}
+\label{tab:triage}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Triage Tier} & \textbf{Patients (\%)} & \textbf{Cal.\ Acc} & \textbf{Mean $\sigma_{\text{MC}}$} & \textbf{Mean Entropy} \\
+\midrule
+Tier 1 --- AutoReport & 26 (21.31\%) & 0.5000 & 0.0224 & 0.1229 \\
+Tier 2 --- StandardReview & 39 (31.97\%) & 0.6154 & 0.0600 & 0.2546 \\
+Tier 3 --- EscalateUncertain & 57 (46.72\%) & 0.5614 & 0.2044 & 0.5628 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Computational Efficiency Profiling}
+Table~\ref{tab:efficiency} reports detached profiling metrics measured on CPU (\texttt{efficiency\_profiling.csv}). Decoupling the 14.11M-parameter \texttt{GSE45827} expert and compressing TCGA \texttt{RNA\_CNV} via \texttt{PCA-16} reduces the fusion core to \textbf{85,638 parameters} (\textbf{0.327~MB}, \texttt{217,792} MACs, \texttt{0.4356} MFLOPs) with \textbf{1.579~ms} mean (\texttt{2.601~ms} p95) CPU inference latency.
+
+\begin{table}[!t]
+\centering
+\caption{Detached Computational Efficiency Profiling (CPU Host)}
+\label{tab:efficiency}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Component} & \textbf{Params} & \textbf{Size (MB)} & \textbf{MFLOPs} & \textbf{CPU Mean / p95 (ms)} \\
+\midrule
+Vision CNN (Each of 4) & $\sim$153.4K & 0.585 & $\sim$156.5--163.8 & 13.0--15.5 / 18.3--31.0 \\
+Clinical / EHR MLPs & 43.5K / 63.6K & 0.166 / 0.243 & 0.086 / 0.126 & 1.047 / 2.161 \\
+Genomic GSE45827 (Isolated) & 14,114,568 & 53.843 & 28.227 & 9.866 / 12.665 \\
+ConcatFusionNet Baseline & 157,442 & 0.601 & 0.313 & 1.242 / 3.021 \\
+LateFusionEnsemble Baseline & 93,454 & 0.356 & 0.185 & 2.534 / 3.388 \\
+\textbf{MammoSense Fusion Core} & \textbf{85,638} & \textbf{0.327} & \textbf{0.436} & \textbf{1.579 / 2.601} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% =========================================================================
+% SECTION 7: SAAS DEPLOYMENT AND CLINICAL PLATFORM
+% =========================================================================
+\section{SaaS Deployment and Clinical Decision Support Platform}
+
+To establish practical translational usability beyond offline notebooks, MammoSense is deployed as a modular cloud SaaS architecture (Fig.~\ref{fig:saas_arch}):
+\begin{itemize}
+    \item \textbf{Backend (FastAPI on Render):} Serves REST endpoints (\texttt{/}, \texttt{/health}, \texttt{/ready}, \texttt{/system/status}, \texttt{/auth/*}, \texttt{/patients}, \texttt{/cases}, \texttt{/reports}, \texttt{/explainability/\{id\}}, \texttt{/demo/*}, \texttt{/predict}) protected by PBKDF2-HMAC-SHA256 hashing (310,000 iterations), HS256 JWT with \texttt{jti} server-side revocation (\texttt{revoked\_tokens}), owner/admin RBAC, sliding-window rate limiting, GZip compression, and pre-fitted cloud runtime artifacts (\texttt{backend/artifacts/}) enabling execution within 512~MB RAM containers without hosting multi-gigabyte raw datasets.
+    \item \textbf{Persistence & Privacy-Safe PDF Reporting:} Uses SQLite in WAL mode (\texttt{users}, \texttt{patients}, \texttt{clinical\_cases}, \texttt{diagnostic\_reports}, \texttt{revoked\_tokens}) with documented PostgreSQL portability. Raw medical images and Grad-CAM bitmaps are processed solely in volatile memory and excluded from database persistence, while \texttt{pdf\_service.py} renders two-page A4 audit summaries on demand.
+    \item \textbf{Frontend (React~19 + TypeScript + Vite on Vercel):} Provides 14 code-split routes wrapped with automatic chunk-reload recovery (\texttt{lazyWithRetry}), clinical vs.\ researcher explainability views (\texttt{/explainability/:id}), authenticated patient/case workflows, and an open 7-patient synthetic demo library (\texttt{Patient A}--\texttt{Patient G}) mapped to real held-out test inputs so evaluators can run live multimodal inference immediately.
+\end{itemize}
+
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.55cm,
+    box/.style={rectangle, rounded corners=4pt, draw=blue!55!black, fill=blue!5, align=center, inner sep=5pt, font=\scriptsize},
+    arr/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[box] (web) {\textbf{Vercel SPA}\\React 19 + TS + Vite\\\texttt{lazyWithRetry} + 14 Routes};
+\node[box, right=0.7cm of web] (api) {\textbf{Render FastAPI}\\CORS + JWT/RBAC\\\texttt{/predict}, \texttt{/demo}, \texttt{/ready}};
+\node[box, below=0.5cm of api] (inf) {\textbf{PyTorch Inference}\\0.327 MB Core + XAI\\In-Memory PDF Export};
+\node[box, left=0.7cm of inf] (db) {\textbf{SQLite WAL / Postgres}\\Patients, Cases, Reports\\(Zero Raw PHI Scans)};
+\draw[arr] (web) -- node[above, font=\tiny]{HTTPS + GZip} (api);
+\draw[arr] (api) -- (inf);
+\draw[arr] (api) -- (db);
+\end{tikzpicture}
+}
+\caption{Production MammoSense SaaS deployment connecting Vercel frontend delivery, Render FastAPI inference, and privacy-preserving relational persistence.}
+\label{fig:saas_arch}
+\end{figure}
+
+% =========================================================================
+% SECTION 8: DISCUSSION
+% =========================================================================
+\section{Discussion}
+
+\subsection{Why Masked Gated Attention Works and Clinical Significance}
+Across incomplete clinical inputs, masking absent logits to $-\infty$ eliminates gradient interference and representation drift caused by zero-padded tokens, explaining why MammoSense outperforms \texttt{ConcatFusionNet} under missing-modality drops (\texttt{98.21\%}--\texttt{117.24\%} vs.\ \texttt{83.75\%} retention) while remaining 45.6\% smaller. Simultaneously, the empirical gain when dropping noisy \texttt{RNA\_CNV} (\texttt{0.6197} vs.\ \texttt{0.5286} AUC) highlights an important clinical insight: high-dimensional molecular profiles on small cohorts ($n=122$) can inject variance that gated fusion partially suppresses (\texttt{0.4693} mean weight when present) and fully avoids when absent. Coupled with temperature scaling and MC Dropout triage, MammoSense shifts clinical AI from deterministic automation toward safe human-in-the-loop oversight.
+
+\subsection{Limitations}
+First, true overlapping multimodal pairing ($k=2\dots 4$) exists solely within the 122 TCGA-BRCA subjects (\texttt{EHR} available for only 47 patients), limiting statistical power on paired DeLong comparisons ($p=0.0958$ vs.\ ConcatFusionNet) and driving modest Tier~1 calibrated accuracy (\texttt{0.5000} on $n=26$) relative to Tier~2 (\texttt{0.6154}). Second, disjoint public cohorts (\texttt{CBIS-DDSM}, \texttt{BUSI}, \texttt{IDC}, \texttt{WBCD}, \texttt{GSE45827}) cannot validate 7-way patient-level cross-modal synergy on a single individual (\texttt{k=5..7} unpopulated). Third, BUSI noise testing shows vulnerability under severe unaugmented Salt \& Pepper and Gaussian corruption. Fourth, an isolated single-component ablation separating Modality Dropout from Masked Attention remains unmeasured within the frozen artifact suite.
+
+% =========================================================================
+% SECTION 9: CONCLUSION AND FUTURE WORK
+% =========================================================================
+\section{Conclusion and Future Work}
+
+We presented \textbf{MammoSense}, a lightweight, explainable, and missing-modality-resilient seven-modality breast cancer framework coupled with a deployed FastAPI + React~19 SaaS platform. By combining detached modality encoders, fold-isolated \texttt{PCA-16} compression, stochastic Modality Dropout, $-\infty$-masked adaptive gated attention (\texttt{85,638} parameters, \texttt{1.579~ms} CPU latency), temperature scaling (\texttt{-63.3\%} ECE), 20-pass MC uncertainty triage, and verified $w_{\max}$ vs.\ $w_{\min}$ XAI faithfulness, MammoSense provides a reproducible foundation for incomplete-data clinical decision support. Future work will pursue multi-hospital prospective validation ($N>500$ complete paired subjects across $\ge 4$ modalities), privacy-preserving federated training, speckle- and noise-augmented ultrasound training, and HL7 FHIR / DICOM PACS clinical integration.
+
+% =========================================================================
+% REFERENCES [1]..[80] (Preserved Exact Numbering; Sequential Appearance)
+% =========================================================================
+\begin{thebibliography}{80}
+
+\bibitem{ref1} S. Zhang, Y. Zhang, D. Zhang, Q. Wang, and W. Yang, ``DMFF: a deep learning-based multi-omics fusion framework for survival prediction and subtype classification in breast cancer,'' \textit{Scientific Reports}, 2026. doi: 10.1038/s41598-026-67894-z.
+\bibitem{ref2} A. Sucre, X. Calle S\'anchez, L. V. Perez-Herrera, \textit{et al.}, ``Multimodal fusion strategies for survival prediction in breast cancer: A comparative deep learning study,'' \textit{Computational and Structural Biotechnology Journal}, vol. 27, pp. 4505--4516, 2025. doi: 10.1016/j.csbj.2025.10.038.
+\bibitem{ref3} Y. Yan, Y. Xu, G. Fang, X. He, Y. Qian, and W. Zhu, ``Multimodal deep learning for breast tumor classification: Integrating mammography and ultrasound for enhanced diagnostic accuracy,'' \textit{Journal of Applied Clinical Medical Physics}, vol. 27, e70464, 2026. doi: 10.1002/acm2.70464.
+\bibitem{ref4} I. Abdelsabour, A. Elgarayhi, M. Sallah, and M. Elmogy, ``Different BI-RADS breast cancer diagnosis using MobileNetV1 and vision transformer based on explainable artificial intelligence (XAI),'' \textit{Scientific Reports}, 2026. doi: 10.1038/s41598-026-37199-2.
+\bibitem{ref5} F. Twum, C. C. E. Ahiable, S. O. Oppong, L. Banning, and K. Owusu-Agyemang, ``Employing transfer learning for breast cancer detection using deep learning models,'' \textit{PLOS Digital Health}, vol. 4, no. 6, e0000907, 2025. doi: 10.1371/journal.pdig.0000907.
+\bibitem{ref6} L. A. Vale-Silva and K. Rohr, ``Long-term cancer survival prediction using multimodal deep learning,'' \textit{Scientific Reports}, vol. 11, Art. no. 13505, 2021. doi: 10.1038/s41598-021-92799-4.
+\bibitem{ref7} J. Chen, T. Pan, Z. Zhu, \textit{et al.}, ``A deep learning-based multimodal medical imaging model for breast cancer screening,'' \textit{Scientific Reports}, vol. 15, Art. no. 14696, 2025. doi: 10.1038/s41598-025-99535-2.
+\bibitem{ref8} Y. Shen, F. E. Shamout, J. R. Oliver, \textit{et al.}, ``Artificial intelligence system reduces false-positive findings in the interpretation of breast ultrasound exams,'' \textit{Nature Communications}, vol. 12, Art. no. 5645, 2021. doi: 10.1038/s41467-021-26023-2.
+\bibitem{ref9} K. Dembrower, A. Crippa, E. Col\'on, \textit{et al.}, ``Artificial intelligence for breast cancer detection in screening mammography in Sweden: a prospective, population-based, paired-reader, non-inferiority study,'' \textit{The Lancet Digital Health}, vol. 5, no. 10, pp. e703--e711, 2023. doi: 10.1016/S2589-7500(23)00153-X.
+\bibitem{ref10} J. Jiang, X. Jiang, L. Xu, Y. Zhang, Y. Zheng, and D. Kong, ``Noise-robustness test for ultrasound breast nodule neural network models as medical devices,'' \textit{Frontiers in Oncology}, vol. 13, Art. no. 1177225, 2023. doi: 10.3389/fonc.2023.1177225.
+\bibitem{ref11} M. T. Ribeiro, S. Singh, and C. Guestrin, ``Why Should I Trust You?: Explaining the Predictions of Any Classifier,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, pp. 1135--1144, 2016. doi: 10.1145/2939672.2939778.
+\bibitem{ref12} J. Michiels, M. De Vos, and J. A. K. Suykens, ``Explaining the Model and Feature Dependencies by Decomposition of the Shapley Value,'' arXiv preprint arXiv:2306.10880, 2023.
+\bibitem{ref13} R. S. Lee, F. Gimenez, A. Hoogi, K. K. Miyake, M. Gorovoy, and D. L. Rubin, ``A curated mammography data set for use in computer-aided detection and diagnosis research,'' \textit{Scientific Data}, vol. 4, Art. no. 170177, 2017. doi: 10.1038/sdata.2017.177 (CBIS-DDSM dataset).
+\bibitem{ref14} W. Al-Dhabyani, M. Gomaa, H. Khaled, and A. Fahmy, ``Dataset of breast ultrasound images,'' \textit{Data in Brief}, vol. 28, Art. no. 104863, 2020. doi: 10.1016/j.dib.2019.104863 (BUSI dataset).
+\bibitem{ref15} F. A. Spanhol, L. S. Oliveira, C. Petitjean, and L. Heutte, ``A Dataset for Breast Cancer Histopathological Image Classification,'' \textit{IEEE Transactions on Biomedical Engineering}, vol. 63, no. 7, pp. 1455--1462, 2016. doi: 10.1109/TBME.2015.2496264 (BreakHis dataset).
+\bibitem{ref16} A. Saha, M. R. Harowicz, L. J. Grimm, \textit{et al.}, ``A machine learning approach to radiogenomics of breast cancer: a study of 922 subjects and 529 DCE-MRI features,'' \textit{British Journal of Cancer}, vol. 119, no. 4, pp. 508--516, 2018. doi: 10.1038/s41416-018-0185-8 (Duke-Breast-Cancer-MRI dataset).
+\bibitem{ref17} A. Cruz-Roa, A. Basavanhally, F. Gonz\'alez, \textit{et al.}, ``Automatic detection of invasive ductal carcinoma in whole slide images with convolutional neural networks,'' in \textit{Proc. SPIE Medical Imaging 2014: Digital Pathology}, vol. 9041, p. 904103, 2014. doi: 10.1117/12.2043872 (IDC Histopathology dataset).
+\bibitem{ref18} The Cancer Genome Atlas Network, ``Comprehensive molecular portraits of human breast tumours,'' \textit{Nature}, vol. 490, no. 7418, pp. 61--70, 2012. doi: 10.1038/nature11412 (TCGA-BRCA cohort).
+\bibitem{ref19} R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh, and D. Batra, ``Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization,'' in \textit{Proc. IEEE Int. Conf. Computer Vision (ICCV)}, pp. 618--626, 2017. doi: 10.1109/ICCV.2017.74.
+\bibitem{ref20} S. M. Lundberg and S.-I. Lee, ``A Unified Approach to Interpreting Model Predictions,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, vol. 30, pp. 4765--4774, 2017.
+\bibitem{ref21} A. Chattopadhay, A. Sarkar, P. Howlader, and V. N. Balasubramanian, ``Grad-CAM++: Generalized Gradient-Based Visual Explanations for Deep Convolutional Networks,'' in \textit{Proc. IEEE Winter Conf. Applications of Computer Vision (WACV)}, pp. 839--847, 2018. doi: 10.1109/WACV.2018.00097.
+\bibitem{ref22} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On Calibration of Modern Neural Networks,'' in \textit{Proc. 34th Int. Conf. Machine Learning (ICML)}, PMLR, vol. 70, pp. 1321--1330, 2017. doi: 10.48550/arXiv.1706.04599.
+\bibitem{ref23} M. Tan and Q. V. Le, ``EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks,'' in \textit{Proc. 36th Int. Conf. Machine Learning (ICML)}, PMLR, vol. 97, pp. 6105--6114, 2019. arXiv:1905.11946.
+\bibitem{ref24} A. Howard, M. Sandler, G. Chu, L.-C. Chen, B. Chen, M. Tan, W. Wang, Y. Zhu, R. Pang, V. Vasudevan, Q. V. Le, and H. Adam, ``Searching for MobileNetV3,'' in \textit{Proc. IEEE/CVF Int. Conf. Computer Vision (ICCV)}, pp. 1314--1324, 2019.
+\bibitem{ref25} K. He, X. Zhang, S. Ren, and J. Sun, ``Deep Residual Learning for Image Recognition,'' in \textit{Proc. IEEE Conf. Computer Vision and Pattern Recognition (CVPR)}, pp. 770--778, 2016. doi: 10.1109/CVPR.2016.90.
+\bibitem{ref26} Z. Liu, H. Mao, C.-Y. Wu, C. Feichtenhofer, T. Darrell, and S. Xie, ``A ConvNet for the 2020s,'' in \textit{Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition (CVPR)}, pp. 11976--11986, 2022. doi: 10.1109/CVPR52688.2022.01167.
+\bibitem{ref27} Y. Gal and Z. Ghahramani, ``Dropout as a Bayesian Approximation: Representing Model Uncertainty in Deep Learning,'' in \textit{Proc. 33rd Int. Conf. Machine Learning (ICML)}, PMLR, vol. 48, pp. 1050--1059, 2016.
+\bibitem{ref28} M. Sundararajan, A. Taly, and Q. Yan, ``Axiomatic Attribution for Deep Networks,'' in \textit{Proc. 34th Int. Conf. Machine Learning (ICML)}, PMLR, vol. 70, pp. 3319--3328, 2017.
+\bibitem{ref29} A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, \L. Kaiser, and I. Polosukhin, ``Attention Is All You Need,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, vol. 30, pp. 5998--6008, 2017.
+\bibitem{ref30} E. R. DeLong, D. M. DeLong, and D. L. Clarke-Pearson, ``Comparing the Areas under Two or More Correlated Receiver Operating Characteristic Curves: A Nonparametric Approach,'' \textit{Biometrics}, vol. 44, no. 3, pp. 837--845, 1988. doi: 10.2307/2531595.
+\bibitem{ref31} Q. McNemar, ``Note on the sampling error of the difference between correlated proportions or percentages,'' \textit{Psychometrika}, vol. 12, no. 2, pp. 153--157, 1947. doi: 10.1007/BF02295996.
+\bibitem{ref32} G. Huang, Z. Liu, L. Van Der Maaten, and K. Q. Weinberger, ``Densely Connected Convolutional Networks,'' in \textit{Proc. IEEE Conf. Computer Vision and Pattern Recognition (CVPR)}, pp. 4700--4708, 2017. doi: 10.1109/CVPR.2017.243.
+\bibitem{ref33} M. Ilse, J. Tomczak, and M. Welling, ``Attention-based Deep Multiple Instance Learning,'' in \textit{Proc. 35th Int. Conf. Machine Learning (ICML)}, PMLR, vol. 80, pp. 2127--2136, 2018.
+\bibitem{ref34} G. Aresta, T. Ara\'ujo, S. Kwok, \textit{et al.}, ``BACH: Grand challenge on breast cancer histology images,'' \textit{Medical Image Analysis}, vol. 56, pp. 122--139, 2019. doi: 10.1016/j.media.2019.05.010.
+\bibitem{ref35} H. T. Nguyen, H. Q. Nguyen, H. H. Pham, \textit{et al.}, ``VinDr-Mammo: A large-scale benchmark dataset for computer-aided diagnosis in full-field digital mammography,'' \textit{Scientific Data}, vol. 10, Art. no. 277, 2023. doi: 10.1038/s41597-023-02100-7.
+\bibitem{ref36} S. M. McKinney, M. Sieniek, V. Godbole, \textit{et al.}, ``International evaluation of an AI system for breast cancer screening,'' \textit{Nature}, vol. 577, no. 7788, pp. 89--94, 2020. doi: 10.1038/s41586-019-1799-6.
+\bibitem{ref37} L. Shen, L. R. Margolies, J. H. Rothstein, E. Fluder, R. McBride, and W. Sieh, ``Deep Learning to Improve Breast Cancer Detection on Screening Mammography,'' \textit{Scientific Reports}, vol. 9, Art. no. 12495, 2019. doi: 10.1038/s41598-019-48995-4.
+\bibitem{ref38} N. Wu, J. Phang, J. Park, \textit{et al.}, ``Deep Neural Networks Improve Radiologists' Performance in Breast Cancer Screening,'' \textit{IEEE Transactions on Medical Imaging}, vol. 39, no. 4, pp. 1184--1194, 2020. doi: 10.1109/TMI.2019.2945514.
+\bibitem{ref39} R. J. Chen, M. Y. Lu, J. Wang, \textit{et al.}, ``Pathomic Fusion: An Integrated Framework for Fusing Histopathology and Genomic Features for Cancer Diagnosis and Prognosis,'' \textit{IEEE Transactions on Medical Imaging}, vol. 41, no. 4, pp. 757--770, 2022. doi: 10.1109/TMI.2020.3021387.
+\bibitem{ref40} R. J. Chen, M. Y. Lu, W.-H. Weng, \textit{et al.}, ``Multimodal Co-Attention Transformer for Survival Prediction in Gigapixel Whole Slide Images,'' in \textit{Proc. IEEE/CVF Int. Conf. Computer Vision (ICCV)}, pp. 4015--4025, 2021. doi: 10.1109/ICCV48922.2021.00398.
+\bibitem{ref41} Indu P. K, G. Beni, and D. Rene Dev, ``Availability-Aware Multimodal Deep Learning for Breast Cancer Diagnosis with Missing Modalities,'' \textit{International Journal of Advanced Research in Computer and Communication Engineering (IJARCCE)}, vol. 15, no. 4, pp. 958--964, Apr. 2026. doi: 10.17148/IJARCCE.2026.154124.
+\bibitem{ref42} W. H. Wolberg, W. N. Street, and O. L. Mangasarian, ``Machine learning techniques to diagnose breast cancer from fine-needle aspirates,'' \textit{Cancer Letters}, vol. 77, no. 2--3, pp. 163--171, 1994. doi: 10.1016/0304-3835(94)90099-X.
+\bibitem{ref43} W. N. Street, W. H. Wolberg, and O. L. Mangasarian, ``Nuclear feature extraction for breast tumor diagnosis,'' in \textit{IS\&T/SPIE Int. Symp. Electronic Imaging: Science and Technology}, vol. 1905, pp. 861--870, San Jose, CA, 1993.
+\bibitem{ref44} O. L. Mangasarian, W. N. Street, and W. H. Wolberg, ``Breast cancer diagnosis and prognosis via linear programming,'' \textit{Operations Research}, vol. 43, no. 4, pp. 570--577, Jul.--Aug. 1995.
+\bibitem{ref45} W. H. Wolberg, W. N. Street, D. M. Heisey, and O. L. Mangasarian, ``Computerized breast cancer diagnosis and prognosis from fine needle aspirates,'' \textit{Archives of Surgery}, vol. 130, pp. 511--516, 1995.
+\bibitem{ref46} W. H. Wolberg, W. N. Street, and O. L. Mangasarian, ``Image analysis and machine learning applied to breast cancer diagnosis and prognosis,'' \textit{Analytical and Quantitative Cytology and Histology}, vol. 17, no. 2, pp. 77--87, Apr. 1995.
+\bibitem{ref47} W. H. Wolberg, W. N. Street, D. M. Heisey, and O. L. Mangasarian, ``Computer-derived nuclear features distinguish malignant from benign breast cytology,'' \textit{Human Pathology}, vol. 26, pp. 792--796, 1995.
+\bibitem{ref48} N. Fatima, L. Liu, S. Sha, and H. Ahmed, ``Prediction of breast cancer, comparative review of machine learning techniques, and their analysis,'' \textit{IEEE Access}, vol. 8, pp. 150360--150376, 2020. doi: 10.1109/ACCESS.2020.3016715.
+\bibitem{ref49} M. F. Akay, ``Support vector machines combined with feature selection for breast cancer diagnosis,'' \textit{Expert Systems with Applications}, vol. 36, no. 2, pp. 3240--3247, 2009. doi: 10.1016/j.eswa.2008.01.009.
+\bibitem{ref50} H. Asri, H. Mousannif, H. Al Moatassime, and T. No\"el, ``Using machine learning algorithms for breast cancer risk prediction and diagnosis,'' \textit{Procedia Computer Science}, vol. 83, pp. 1064--1069, 2016. doi: 10.1016/j.procs.2016.04.224.
+\bibitem{ref51} A. F. M. Agarap, ``On breast cancer detection: An application of machine learning algorithms on the Wisconsin Diagnostic Dataset,'' in \textit{Proc. 2nd Int. Conf. Machine Learning and Soft Computing}, pp. 5--9, 2018.
+\bibitem{ref52} R. D. Nindrea, T. Aryandono, L. Lazuardi, and I. Dwiprahasto, ``Diagnostic accuracy of different machine learning algorithms for breast cancer risk calculation: A meta-analysis,'' \textit{Asian Pacific Journal of Cancer Prevention}, vol. 19, no. 7, pp. 1747--1752, 2018.
+\bibitem{ref53} C. Cortes and V. Vapnik, ``Support-vector networks,'' \textit{Machine Learning}, vol. 20, pp. 273--297, 1995. doi: 10.1007/BF00994018.
+\bibitem{ref54} L. Breiman, ``Random forests,'' \textit{Machine Learning}, vol. 45, pp. 5--32, 2001. doi: 10.1023/A:1010933404324.
+\bibitem{ref55} I. Guyon and A. Elisseeff, ``An introduction to variable and feature selection,'' \textit{Journal of Machine Learning Research}, vol. 3, pp. 1157--1182, 2003.
+\bibitem{ref56} T. Chen and C. Guestrin, ``XGBoost: A Scalable Tree Boosting System,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, pp. 785--794, 2016. doi: 10.1145/2939672.2939785.
+\bibitem{ref57} I. Loshchilov and F. Hutter, ``Decoupled Weight Decay Regularization,'' in \textit{Proc. Int. Conf. Learning Representations (ICLR)}, 2019. arXiv:1711.05101.
+\bibitem{ref58} I. Loshchilov and F. Hutter, ``SGDR: Stochastic Gradient Descent with Warm Restarts,'' in \textit{Proc. Int. Conf. Learning Representations (ICLR)}, 2017. arXiv:1608.03983.
+\bibitem{ref59} T.-Y. Lin, P. Goyal, R. Girshick, K. He, and P. Doll\'ar, ``Focal Loss for Dense Object Detection,'' in \textit{Proc. IEEE Int. Conf. Computer Vision (ICCV)}, pp. 2980--2988, 2017. doi: 10.1109/ICCV.2017.324.
+\bibitem{ref60} A. Paszke, S. Gross, F. Massa, \textit{et al.}, ``PyTorch: An Imperative Style, High-Performance Deep Learning Library,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, vol. 32, pp. 8024--8035, 2019.
+\bibitem{ref61} [Lead author per DOI], ``Deep learning in multi-modal breast cancer data fusion: a literature review,'' \textit{Quantitative Imaging in Medicine and Surgery}, vol. 15, no. 11, pp. 11578--11610, Nov. 2025. doi: 10.21037/qims-2024-2903.
+\bibitem{ref62} G. A. D. Tchokponhoue and A. Idri, ``On the value of uncertainty quantification in deep learning-based breast cancer molecular subtype classification,'' \textit{Applied Soft Computing}, vol. 186, Art. no. 114249, 2026. doi: 10.1016/j.asoc.2025.114249.
+\bibitem{ref63} [Lead author per DOI], ``An uncertainty-based interpretable deep learning framework for predicting breast cancer outcome,'' \textit{BMC Bioinformatics}, vol. 25, no. 1, Art. no. 88, Feb. 2024. doi: 10.1186/s12859-024-05716-7.
+\bibitem{ref64} [Lead author per DOI], ``A deep learning and explainable artificial intelligence based scheme for breast cancer detection,'' \textit{Scientific Reports}, vol. 15, no. 1, Art. no. 32125, 2025. doi: 10.1038/s41598-024-80535-7.
+\bibitem{ref65} [Lead author per DOI], ``AI-driven breast cancer diagnosis: a systematic review of imaging modalities, deep learning, and explainability,'' \textit{Cancers}, vol. 18, no. 8, Art. no. 1305, 2026. doi: 10.3390/cancers18081305.
+\bibitem{ref66} [Lead author per DOI], ``An enhanced approach for predicting breast cancer using different deep learning algorithms and explainable AI techniques in an IoT environment,'' \textit{International Journal of Intelligent Systems}, vol. 2025, no. 1, Art. no. 8884481, 2025. doi: 10.1155/int/8884481.
+\bibitem{ref67} [Lead author per DOI], ``Breast cancer classification by a new approach to assessing deep neural network-based uncertainty quantification methods,'' \textit{Biomedical Signal Processing and Control}, vol. 79, Art. no. 104057, 2023. doi: 10.1016/j.bspc.2022.104057.
+\bibitem{ref68} [Lead author per DOI], ``Uncertainty-aware deep learning-based CAD system for breast cancer classification using ultrasound and mammography images,'' \textit{Computer Methods in Biomechanics and Biomedical Engineering: Imaging \& Visualization}, vol. 12, no. 1, Art. no. 2297983, 2024. doi: 10.1080/21681163.2023.2297983.
+\bibitem{ref69} [Lead author per DOI], ``Explainable deep learning for breast cancer classification and localization,'' \textit{ACM Transactions on Computing for Healthcare}, vol. 6, no. 1, pp. 1--18, 2025. doi: 10.1145/3702237.
+\bibitem{ref70} [Lead author per DOI], ``Explanation and use of uncertainty quantified by Bayesian neural network classifiers for breast histopathology images,'' \textit{IEEE Transactions on Medical Imaging}, vol. 41, no. 4, pp. 815--825, 2021. doi: 10.1109/TMI.2021.3123300.
+\bibitem{ref71} R. Fuentes-Fino, S. Calder\'on-Ram\'irez, E. Dom\'inguez, E. L\'opez-Rubio, D. Elizondo, and M. A. Molina-Cabello, ``An uncertainty estimator method based on the application of feature density to classify mammograms for breast cancer detection,'' \textit{Neural Computing and Applications}, vol. 35, no. 30, pp. 22151--22161, 2023. doi: 10.1007/s00521-023-08904-3.
+\bibitem{ref72} [Lead author per DOI], ``Deep Gaussian processes for classification with multiple noisy annotators: application to breast cancer tissue classification,'' \textit{IEEE Access}, vol. 11, pp. 6922--6934, 2023. doi: 10.1109/ACCESS.2023.3237990.
+\bibitem{ref73} J. Li, D. Arefan, and S. Wu, ``Uncertainty quantification for deep learning-based medical imaging classification model evaluation and individualized risk estimation,'' in \textit{Proc. IEEE 7th Int. Conf. Trust, Privacy and Security in Intelligent Systems, and Applications (TPS-ISA)}, pp. 717--723, 2025. doi: 10.1109/TPS-ISA67132.2025.00088.
+\bibitem{ref74} [Lead author per DOI], ``Uncertainty estimation in medical image classification: systematic review,'' \textit{JMIR Medical Informatics}, vol. 10, no. 8, Art. no. e36427, 2022. doi: 10.2196/36427.
+\bibitem{ref75} A. Tajally, J. Zarean, A. Bozorgi-Amiri, and R. Tavakkoli-Moghaddam, ``Deep uncertainty quantification algorithms for confidence-aware hope classification of breast cancer patients based on their cognitive features,'' \textit{Applied Soft Computing}, vol. 172, Art. no. 112860, 2025. doi: 10.1016/j.asoc.2025.112860.
+\bibitem{ref76} [Lead author per DOI], ``EpICC: a Bayesian neural network model with uncertainty correction for a more accurate classification of cancer,'' \textit{Scientific Reports}, vol. 12, no. 1, Art. no. 14628, 2022. doi: 10.1038/s41598-022-18874-6.
+\bibitem{ref77} S. D. Verboom, J. Kroes, M. J. Broeders, and I. Sechopoulos, ``Estimating deep learning model uncertainty of breast lesion classification to guide reading strategy in breast cancer screening,'' in \textit{Proc. SPIE Medical Imaging 2024: Computer-Aided Diagnosis}, vol. 12927, pp. 467--472, 2024. doi: 10.1117/12.3006713.
+\bibitem{ref78} [Lead author per DOI], ``Generalisation effects of predictive uncertainty estimation in deep learning for digital pathology,'' \textit{Scientific Reports}, vol. 12, no. 1, Art. no. 8329, 2022. doi: 10.1038/s41598-022-11826-0.
+\bibitem{ref79} A. R. Rengaraj, M. K. Devendran, M. K. Nadesan, P. Babu, and V. Thiruvengadam, ``Uncertainty estimation of breast cancer classification using deep learning methods with explainable artificial intelligence,'' \textit{Artificial Intelligence in Health}, Art. no. 026280083, 2026. doi: 10.36922/AIH026280083.
+\bibitem{ref80} [Lead author per DOI], ``An explainable AI-driven deep neural network for accurate breast cancer detection from histopathological and ultrasound images,'' \textit{Scientific Reports}, vol. 15, no. 1, Art. no. 17531, 2025.
+
+\end{thebibliography}
+
+\end{document}

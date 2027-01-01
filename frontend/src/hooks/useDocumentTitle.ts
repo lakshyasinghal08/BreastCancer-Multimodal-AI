@@ -5,6 +5,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/": "MammoSense — Missing-Modality Breast Cancer CDSS",
   "/workspace": "Dashboard — MammoSense",
   "/patients": "Patients — MammoSense",
+  "/demo-patients": "Demo Patient Library — MammoSense",
   "/cases": "Clinical Cases — MammoSense",
   "/analyze": "AI Multimodal Analysis — MammoSense",
   "/results/demo": "Demo Evaluation Result — MammoSense",

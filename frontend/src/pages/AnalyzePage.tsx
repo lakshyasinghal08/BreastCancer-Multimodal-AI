@@ -7,10 +7,12 @@ import {
   fetchDemoCases,
   getCaseDetails,
   listCases,
+  runDemoCase,
   runPrediction,
 } from "../services/api";
 import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
+import { SampleCaseModal } from "../components/SampleCaseModal";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import type {
@@ -248,6 +250,8 @@ export function AnalyzePage() {
     rna_cnv: "",
   });
   const [loadingDemoCase, setLoadingDemoCase] = useState(false);
+  const [sampleModalOpen, setSampleModalOpen] = useState(false);
+  const [modalBusyId, setModalBusyId] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -418,6 +422,34 @@ export function AnalyzePage() {
     showToast("Demo workspace reset. Choose any sample patient from the library.", "info");
   };
 
+  const handleOneClickRunDemo = async (demoCaseId: string) => {
+    setErrorMsg(null);
+    setModalBusyId(demoCaseId);
+    setSubmitting(true);
+    try {
+      const [loaded, runRes] = await Promise.all([
+        fetchDemoCase(demoCaseId),
+        runDemoCase(demoCaseId),
+      ]);
+      const sessionPayload = {
+        demoCase: loaded,
+        result: runRes.result,
+        generatedAt: runRes.generated_at,
+      };
+      saveDemoSession(sessionPayload);
+      setSampleModalOpen(false);
+      showToast(`Completed live AI analysis for ${loaded.patient_tag}.`, "success");
+      navigate(`/results/demo?demoCase=${encodeURIComponent(loaded.demo_case_id)}`, {
+        state: { demoSession: sessionPayload },
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Demo inference failed.");
+    } finally {
+      setModalBusyId(null);
+      setSubmitting(false);
+    }
+  };
+
   const handleLoadAnotherSample = () => {
     if (demoCases.length === 0) return;
     const curIdx = demoCases.findIndex((c) => c.demo_case_id === loadedDemoCase?.demo_case_id);
@@ -526,7 +558,7 @@ export function AnalyzePage() {
             AI Multimodal Analysis
           </h1>
           <p className="card-sub" style={{ marginTop: "0.3rem", marginBottom: 0 }}>
-            Upload your own clinical scans or explore the 7-patient Sample Dataset Library to evaluate missing-modality resilience live.
+            Upload your own clinical scans or explore the 10-patient Sample Dataset Library to evaluate missing-modality resilience live.
           </p>
         </div>
         <Link to={isAuthenticated ? "/workspace" : "/"} className="btn">
@@ -563,9 +595,20 @@ export function AnalyzePage() {
               role="tab"
               aria-selected={inputMode === "sample"}
               className={`tab-pill ${inputMode === "sample" ? "is-active" : ""}`}
-              onClick={() => handleModeSwitch("sample")}
+              onClick={() => {
+                handleModeSwitch("sample");
+                setSampleModalOpen(true);
+              }}
             >
-              Use Sample Case
+              Use Sample Data
+            </button>
+            <button
+              type="button"
+              className="btn btn-xs"
+              onClick={() => setSampleModalOpen(true)}
+              style={{ marginLeft: "0.25rem" }}
+            >
+              Sample Selector Modal
             </button>
           </div>
         </div>
@@ -642,8 +685,21 @@ export function AnalyzePage() {
           </div>
 
           <nav aria-label="Demo evaluation workflow steps" className="workflow-stepper">
+            <SampleCaseModal
+              open={sampleModalOpen}
+              cases={demoCases}
+              loading={demoCatalogLoading}
+              busyCaseId={modalBusyId}
+              onClose={() => setSampleModalOpen(false)}
+              onLoadIntoPanels={(id) => {
+                setSampleModalOpen(false);
+                handleModeSwitch("sample");
+                void handleLoadDemoCase(id, false);
+              }}
+              onRunDemo={(id) => void handleOneClickRunDemo(id)}
+            />
             {[
-              { step: "1. Choose Sample Patient (A–G)", done: Boolean(selectedDemoId) },
+              { step: "1. Choose Sample Patient (A–J)", done: Boolean(selectedDemoId) },
               { step: "2. Auto-Populate Modalities", done: Boolean(loadedDemoCase) },
               { step: "3. Execute Live AI Pipeline", done: submitting },
               { step: "4. Inspect Result, XAI & PDF", done: false },

@@ -202,7 +202,9 @@ class DemoPatientSummary(BaseModel):
     demo_patient_id: str
     display_name: str
     age_years: int
+    gender: str = "Female"
     clinical_profile: str
+    clinical_notes: str = ""
     synthetic_note: str
     safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
 
@@ -214,6 +216,12 @@ class DemoCaseListItem(BaseModel):
     subtitle: str
     description: str
     task_type: str
+    prediction_type: str = "Clinical Evaluation"
+    difficulty: str = "Intermediate"
+    clinical_summary: str = ""
+    expected_prediction_hint: str = ""
+    expected_confidence_hint: str = ""
+    is_read_only: bool = True
     patient: DemoPatientSummary
     available_modalities: List[str] = Field(default_factory=list)
     missing_modalities: List[str] = Field(default_factory=list)
@@ -235,6 +243,12 @@ class DemoCasePayloadResponse(BaseModel):
     subtitle: str
     description: str
     task_type: str
+    prediction_type: str = "Clinical Evaluation"
+    difficulty: str = "Intermediate"
+    clinical_summary: str = ""
+    expected_prediction_hint: str = ""
+    expected_confidence_hint: str = ""
+    is_read_only: bool = True
     ground_truth_label: str
     patient: DemoPatientSummary
     available_modalities: List[str] = Field(default_factory=list)
@@ -244,6 +258,78 @@ class DemoCasePayloadResponse(BaseModel):
     clinical_data: Optional[Dict[str, float]] = None
     ehr_data: Optional[Dict[str, Any]] = None
     rna_cnv_data: Optional[Dict[str, float]] = None
+    safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
+    is_synthetic_demo: bool = True
+
+
+class DemoRunResponse(BaseModel):
+    demo_case: DemoCaseListItem
+    result: PredictResponse
+    clinical_summary: str
+    recommendation: str
+    generated_at: str
+    is_synthetic_demo: bool = True
+    safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
+
+
+class DemoReportResponse(BaseModel):
+    report_id: str
+    demo_case_id: str
+    demo_patient_id: str
+    title: str
+    patient: DemoPatientSummary
+    task_type: str
+    prediction_type: str
+    difficulty: str
+    prediction: str
+    predicted_label: int
+    confidence: float
+    uncertainty: float
+    agreement_pct: float
+    triage_tier: str
+    triage_code: str
+    triage_action_headline: str
+    triage_risk_band: str
+    triage_rationale: str
+    recommended_next_step: str
+    clinical_summary: str
+    modalities_used: List[str] = Field(default_factory=list)
+    missing_modalities: List[str] = Field(default_factory=list)
+    model_version: str
+    latency_ms: float
+    created_at: str
+    result: PredictResponse
+    safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
+    is_synthetic_demo: bool = True
+
+
+class DemoExplainabilityResponse(BaseModel):
+    demo_case_id: str
+    demo_patient_id: str
+    report_id: str
+    title: str
+    patient: DemoPatientSummary
+    task_type: str
+    difficulty: str
+    prediction: str
+    confidence: float
+    uncertainty: float
+    agreement_pct: float
+    triage_tier: str
+    recommended_next_step: str
+    model_version: str
+    latency_ms: float
+    created_at: str
+    dominant_modality: Optional[str] = None
+    dominant_influence_pct: Optional[float] = None
+    human_explanation: str
+    missing_modality_explanation: str
+    modalities_used: List[str] = Field(default_factory=list)
+    missing_modalities: List[str] = Field(default_factory=list)
+    modality_breakdown: List[ModalityBreakdownItem] = Field(default_factory=list)
+    tabular_attributions: List[TabularAttributionBundle] = Field(default_factory=list)
+    gradcam_overlays: List[GradCAMOverlay] = Field(default_factory=list)
+    visual_xai_modalities: List[Dict[str, Any]] = Field(default_factory=list)
     safety_label: str = "Synthetic Demo Data - Not For Clinical Use"
     is_synthetic_demo: bool = True
 

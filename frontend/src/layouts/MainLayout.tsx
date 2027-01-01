@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { Footer } from "../components/Footer";
+import { GuidedTour } from "../components/GuidedTour";
 import { Navbar } from "../components/Navbar";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import type { HealthResponse } from "../types";
@@ -41,6 +42,7 @@ export function MainLayout({
         <Breadcrumbs />
         {children}
       </main>
+      <GuidedTour />
       <Footer />
     </div>
   );

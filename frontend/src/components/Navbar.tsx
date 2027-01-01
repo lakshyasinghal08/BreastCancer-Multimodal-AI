@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { useResearchDemo } from "../hooks/useResearchDemo";
 import type { HealthResponse } from "../types";
 
 export function Navbar({
@@ -14,6 +15,7 @@ export function Navbar({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, isAuthenticated, logout } = useAuth();
+  const { launchingResearchDemo, launchResearchDemo } = useResearchDemo();
   const navigate = useNavigate();
 
   const navLinks: Array<{ to: string; label: string; end?: boolean }> = isAuthenticated
@@ -29,9 +31,9 @@ export function Navbar({
     : [
         { to: "/", label: "Platform", end: true },
         { to: "/analyze?mode=sample", label: "Sample Demo" },
+        { to: "/demo-patients", label: "Demo Patients" },
         { to: "/research", label: "Research" },
         { to: "/architecture", label: "Architecture" },
-        { to: "/system-status", label: "Status" },
       ];
 
   const handleGoPrimary = () => {
@@ -101,6 +103,15 @@ export function Navbar({
 
           {isAuthenticated && user ? (
             <div className="user-nav-menu desktop-only">
+              <button
+                type="button"
+                className="btn btn-xs"
+                disabled={launchingResearchDemo}
+                onClick={() => void launchResearchDemo()}
+                title="One-click flagship Research Demonstration Case"
+              >
+                {launchingResearchDemo ? "Launching..." : "Research Demo"}
+              </button>
               <Link to="/profile" className="user-pill" title={`${user.email} (${user.role}) — View Profile`}>
                 <span className="user-role-dot">{user.role}</span>
                 <span>{user.name}</span>
@@ -111,6 +122,15 @@ export function Navbar({
             </div>
           ) : (
             <div className="user-nav-menu desktop-only">
+              <button
+                type="button"
+                className="btn btn-xs"
+                disabled={launchingResearchDemo}
+                onClick={() => void launchResearchDemo()}
+                title="One-click flagship Research Demonstration Case"
+              >
+                {launchingResearchDemo ? "Launching..." : "Research Demo"}
+              </button>
               <Link to="/login" className="navbar-link">
                 Sign In
               </Link>
@@ -153,6 +173,18 @@ export function Navbar({
               {item.label}
             </NavLink>
           ))}
+          <button
+            type="button"
+            className="btn"
+            style={{ width: "100%", marginTop: "0.45rem" }}
+            disabled={launchingResearchDemo}
+            onClick={() => {
+              setMobileOpen(false);
+              void launchResearchDemo();
+            }}
+          >
+            {launchingResearchDemo ? "Launching Research Demo..." : "Launch Research Demo →"}
+          </button>
           {isAuthenticated && user ? (
             <button
               type="button"

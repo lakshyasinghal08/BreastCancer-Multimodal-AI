@@ -9,6 +9,9 @@ import type {
   CreatePatientPayload,
   DemoCasePayloadResponse,
   DemoCasesListResponse,
+  DemoExplainabilityResponse,
+  DemoReportResponse,
+  DemoRunResponse,
   DiagnosticReportDetail,
   DiagnosticReportSummary,
   ExplainabilitySummaryResponse,
@@ -311,9 +314,26 @@ export async function downloadReportPdf(reportId: string): Promise<void> {
   window.URL.revokeObjectURL(url);
 }
 
+let _cachedDemoCasesPromise: Promise<DemoCasesListResponse> | null = null;
+const _cachedDemoCasePayloads = new Map<string, Promise<DemoCasePayloadResponse>>();
+
 // ---------------- Public Demo Showcase Endpoints ----------------
-export function fetchDemoCases(): Promise<DemoCasesListResponse> {
-  return requestJson<DemoCasesListResponse>("/demo/cases");
+export function fetchDemoCases(filters?: {
+  search?: string;
+  task_type?: string;
+  difficulty?: string;
+}): Promise<DemoCasesListResponse> {
+  const qs = filters ? toQueryString(filters) : "";
+  if (!qs) {
+    if (!_cachedDemoCasesPromise) {
+      _cachedDemoCasesPromise = requestJson<DemoCasesListResponse>("/demo/cases").catch((err) => {
+        _cachedDemoCasesPromise = null;
+        throw err;
+      });
+    }
+    return _cachedDemoCasesPromise;
+  }
+  return requestJson<DemoCasesListResponse>(`/demo/cases${qs}`);
 }
 
 export function fetchSystemStatus(): Promise<SystemStatusResponse> {
@@ -321,7 +341,44 @@ export function fetchSystemStatus(): Promise<SystemStatusResponse> {
 }
 
 export function fetchDemoCase(demoCaseId: string): Promise<DemoCasePayloadResponse> {
-  return requestJson<DemoCasePayloadResponse>(`/demo/cases/${encodeURIComponent(demoCaseId)}`);
+  const key = demoCaseId.trim().toLowerCase();
+  const cached = _cachedDemoCasePayloads.get(key);
+  if (cached) return cached;
+  const req = requestJson<DemoCasePayloadResponse>(`/demo/cases/${encodeURIComponent(demoCaseId)}`).catch((err) => {
+    _cachedDemoCasePayloads.delete(key);
+    throw err;
+  });
+  _cachedDemoCasePayloads.set(key, req);
+  return req;
+}
+
+export function runDemoCase(demoCaseId: string): Promise<DemoRunResponse> {
+  return requestJson<DemoRunResponse>(`/demo/run/${encodeURIComponent(demoCaseId)}`, {
+    method: "POST",
+  });
+}
+
+export function fetchDemoReport(demoCaseId: string): Promise<DemoReportResponse> {
+  return requestJson<DemoReportResponse>(`/demo/report/${encodeURIComponent(demoCaseId)}`);
+}
+
+export function fetchDemoExplainability(demoCaseId: string): Promise<DemoExplainabilityResponse> {
+  return requestJson<DemoExplainabilityResponse>(`/demo/explainability/${encodeURIComponent(demoCaseId)}`);
+}
+
+export async function downloadDemoReportPdfById(demoCaseId: string, patientLabel?: string): Promise<void> {
+  const resp = await performFetchWithRetry(`/demo/report/${encodeURIComponent(demoCaseId)}/pdf`, {
+    method: "GET",
+  });
+  const blob = await resp.blob();
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `MammoSense_Demo_Report_${patientLabel ?? demoCaseId}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
 }
 
 export async function downloadDemoReportPdf(params: {

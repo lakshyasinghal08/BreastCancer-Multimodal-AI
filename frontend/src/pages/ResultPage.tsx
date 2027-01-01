@@ -1,19 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { CalibrationUncertaintyPanel } from "../components/CalibrationUncertaintyPanel";
 import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import { MissingModalityPanel } from "../components/MissingModalityPanel";
 import { useToast } from "../hooks/useToast";
-import { downloadDemoReportPdf, downloadReportPdf, getReportDetail, updateCase } from "../services/api";
+import {
+  downloadDemoReportPdf,
+  downloadReportPdf,
+  fetchDemoCase,
+  fetchDemoReport,
+  getReportDetail,
+  updateCase,
+} from "../services/api";
 import type { DemoSessionState, DiagnosticReportDetail, PredictResponse } from "../types";
-import { clearDemoSession, loadDemoSession } from "../utils/demoSession";
+import { clearDemoSession, loadDemoSession, saveDemoSession } from "../utils/demoSession";
 import { formatModalityLabel } from "../utils/validators";
 
 export function ResultPage() {
   const { reportId } = useParams<{ reportId: string }>();
   const { showToast } = useToast();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const demoCaseParam = searchParams.get("demoCase");
   const isDemoRoute = location.pathname === "/results/demo" || reportId === "demo";
 
   const handleResetDemo = () => {
@@ -41,7 +50,35 @@ export function ResultPage() {
 
   const loadReport = useCallback(async () => {
     if (isDemoRoute) {
-      setDemoSession(liveState?.demoSession ?? loadDemoSession());
+      const existing = liveState?.demoSession ?? loadDemoSession();
+      if (existing && (!demoCaseParam || existing.demoCase.demo_case_id === demoCaseParam)) {
+        setDemoSession(existing);
+        setLoading(false);
+        return;
+      }
+      if (demoCaseParam) {
+        setLoading(true);
+        setErrorMsg(null);
+        try {
+          const [payload, rep] = await Promise.all([
+            fetchDemoCase(demoCaseParam),
+            fetchDemoReport(demoCaseParam),
+          ]);
+          const nextSession: DemoSessionState = {
+            demoCase: payload,
+            result: rep.result,
+            generatedAt: rep.created_at,
+          };
+          saveDemoSession(nextSession);
+          setDemoSession(nextSession);
+        } catch (err) {
+          setErrorMsg(err instanceof Error ? err.message : "Failed to load demo report.");
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
+      setDemoSession(existing);
       setLoading(false);
       return;
     }
@@ -56,7 +93,7 @@ export function ResultPage() {
     } finally {
       setLoading(false);
     }
-  }, [isDemoRoute, liveState?.demoSession, reportId]);
+  }, [demoCaseParam, isDemoRoute, liveState?.demoSession, reportId]);
 
   useEffect(() => {
     void loadReport();

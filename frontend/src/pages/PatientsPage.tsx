@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
+import { DemoPatientsPage } from "./DemoPatientsPage";
 import { useToast } from "../hooks/useToast";
 import {
   createCase,
@@ -20,6 +21,7 @@ import { formatModalityLabel } from "../utils/validators";
 export function PatientsPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const [libraryTab, setLibraryTab] = useState<"workspace" | "demo">("workspace");
   const [patients, setPatients] = useState<PatientSummaryResponse[]>([]);
   const [page, setPage] = useState(1);
   const pageSize = 10;
@@ -131,17 +133,46 @@ export function PatientsPage() {
             Patient Registry
           </h1>
           <p className="card-sub" style={{ marginTop: "0.25rem", marginBottom: 0 }}>
-            Manage de-identified patient records scoped to your clinical workspace and launch diagnostic cases.
+            Manage de-identified patient records scoped to your clinical workspace or inspect the Read-Only Demo Library.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn-primary-nav"
-          onClick={() => setShowAddForm((prev) => !prev)}
-        >
-          {showAddForm ? "Close Form" : "+ Add Patient"}
-        </button>
+        <div style={{ display: "flex", gap: "0.55rem", alignItems: "center", flexWrap: "wrap" }}>
+          <div className="tab-pill-bar" role="tablist" aria-label="Patient registry view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={libraryTab === "workspace"}
+              className={`tab-pill ${libraryTab === "workspace" ? "is-active" : ""}`}
+              onClick={() => setLibraryTab("workspace")}
+            >
+              My Workspace Patients
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={libraryTab === "demo"}
+              className={`tab-pill ${libraryTab === "demo" ? "is-active" : ""}`}
+              onClick={() => setLibraryTab("demo")}
+            >
+              Demo Patient Library (Read-Only)
+            </button>
+          </div>
+          {libraryTab === "workspace" && (
+            <button
+              type="button"
+              className="btn-primary-nav"
+              onClick={() => setShowAddForm((prev) => !prev)}
+            >
+              {showAddForm ? "Close Form" : "+ Add Patient"}
+            </button>
+          )}
+        </div>
       </div>
+
+      {libraryTab === "demo" ? (
+        <DemoPatientsPage />
+      ) : (
+        <>
 
       {errorMsg && <RetryableError message={errorMsg} onRetry={() => void loadPatients(searchQuery)} />}
 
@@ -411,6 +442,8 @@ export function PatientsPage() {
             )}
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

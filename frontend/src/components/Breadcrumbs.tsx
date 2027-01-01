@@ -11,6 +11,9 @@ function buildCrumbs(pathname: string, search: string): Crumb[] {
   if (pathname === "/patients") {
     return [{ label: "Home", to: "/" }, { label: "Dashboard", to: "/workspace" }, { label: "Patients" }];
   }
+  if (pathname === "/demo-patients") {
+    return [{ label: "Home", to: "/" }, { label: "Demo Patient Library" }];
+  }
   if (pathname === "/cases") {
     return [{ label: "Home", to: "/" }, { label: "Dashboard", to: "/workspace" }, { label: "Cases" }];
   }

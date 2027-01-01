@@ -13,6 +13,9 @@ const LoginPage = lazyWithRetry(() => import("./pages/LoginPage").then((m) => ({
 const RegisterPage = lazyWithRetry(() => import("./pages/RegisterPage").then((m) => ({ default: m.RegisterPage })));
 const WorkspacePage = lazyWithRetry(() => import("./pages/WorkspacePage").then((m) => ({ default: m.WorkspacePage })));
 const PatientsPage = lazyWithRetry(() => import("./pages/PatientsPage").then((m) => ({ default: m.PatientsPage })));
+const DemoPatientsPage = lazyWithRetry(() =>
+  import("./pages/DemoPatientsPage").then((m) => ({ default: m.DemoPatientsPage }))
+);
 const CasesPage = lazyWithRetry(() => import("./pages/CasesPage").then((m) => ({ default: m.CasesPage })));
 const AnalyzePage = lazyWithRetry(() => import("./pages/AnalyzePage").then((m) => ({ default: m.AnalyzePage })));
 const ReportsPage = lazyWithRetry(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
@@ -70,6 +73,7 @@ export function App() {
                     }
                   />
                   <Route path="/analyze" element={<AnalyzePage />} />
+                  <Route path="/demo-patients" element={<DemoPatientsPage />} />
                   <Route path="/results" element={<Navigate to="/results/demo" replace />} />
                   <Route path="/results/demo" element={<ResultPage />} />
                   <Route path="/explainability" element={<Navigate to="/explainability/demo" replace />} />

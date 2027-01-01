@@ -2213,3 +2213,68 @@ textarea:focus-visible {
     max-width: none;
   }
 }
+
+/* ==================== SAMPLE MODAL & GUIDED TOUR OVERLAYS ==================== */
+.saas-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: fadeSlideUp 0.16s ease-out;
+}
+
+.saas-modal-panel {
+  width: 100%;
+  max-width: 980px;
+  max-height: 88vh;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid var(--border-light);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.saas-modal-header {
+  padding: 1.1rem 1.35rem;
+  border-bottom: 1px solid var(--border-light);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.85rem;
+  background: #f8fafc;
+}
+
+.saas-modal-body {
+  padding: 1.15rem 1.35rem;
+  overflow-y: auto;
+}
+
+.tour-floating-card {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 110;
+  width: min(430px, calc(100vw - 1.5rem));
+  background: #ffffff;
+  border: 1.5px solid #0f172a;
+  border-radius: 16px;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.22);
+  padding: 1.15rem 1.2rem;
+  animation: fadeSlideUp 0.22s ease-out;
+}
+
+@media (max-width: 640px) {
+  .tour-floating-card {
+    bottom: 0.75rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+  }
+}
