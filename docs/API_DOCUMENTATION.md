@@ -82,6 +82,12 @@ All `/demo/*` endpoints are strictly read-only, require no authentication, never
 - `GET /demo/explainability/{demo_case_id}`: Returns multi-level XAI (`modality_breakdown`, `gradcam_overlays`, `tabular_attributions`, `human_explanation`, `missing_modality_explanation`).
 - `POST /demo/report/pdf`: Streams a 2-page Demo PDF directly from a client-supplied `PredictResponse`.
 
+### AI Clinical Assistant & Grounded Reasoning (`/assistant/*`)
+All persisted report assistant endpoints enforce Bearer JWT + owner/admin RBAC (`doctor`, `researcher`, `admin`), never fabricate external medical claims, block autonomous treatment/prescription advice, and include the mandatory safety notice: `"AI-generated information is for clinical decision support only and does not replace professional medical judgement."`
+- `GET /assistant/report/{report_id}` *(Protected — Owner/Admin RBAC)*: Returns `ClinicalAssistantReportResponse` (`prediction_summary`, `clinical_reasoning`, `evidence`, `confidence_analysis` with `Grade A–D`, `missing_information`, `counter_evidence_explanation`, `review_points`, `assistant_narrative`, `safety_notice`).
+- `POST /assistant/chat/{report_id}` *(Protected — Owner/Admin RBAC)*: Accepts `{ "question": "..." }` and returns `AssistantChatResponse` (`answer`, `supporting_evidence`, `context_scope`, `safety_blocked`, `safety_notice`) strictly grounded in the saved report.
+- `GET /assistant/demo/{demo_case_id}` & `POST /assistant/demo/chat/{demo_case_id}` *(Public Read-Only)*: Parity endpoints serving transient AI Clinical Assistant reasoning and grounded Q&A for showcase patients without touching SQLite.
+
 ### `POST /predict`
 Runs live missing-modality-resilient multimodal inference (`multipart/form-data`):
 - **Form Fields:** `task_type` (`diagnosis` | `t_stage` | `survival`), optional `case_id`, optional `patient_identifier`, image uploads (`mammography_file`, `ultrasound_file`, `histopathology_file`, `mri_file`), and tabular strings (`clinical_data`, `ehr_data`, `rna_cnv_data`).

@@ -255,6 +255,11 @@ MammoSense exposes two seamless clinical user journeys inside the same React 19 
    - **Security:** Salted PBKDF2-HMAC-SHA256 (`310,000` iterations), HS256 JWT with server-side `revoked_tokens` invalidation on `/auth/logout`, owner/admin RBAC isolation (`doctor`, `researcher`, `admin`), and `no-store` privacy cache headers.
    - **Privacy-First Persistence & PDFs:** Raw medical scans and heatmap bitmaps are **never** stored on disk or in SQLite; `GET /reports/{id}/pdf` and `POST /demo/report/pdf` render clean 2-page A4 audit summaries directly in memory.
    - **Dual-Perspective Explainability (`/explainability/:id`):** Toggle seamlessly between **For Clinicians** (plain-English dominant driver & action steps) and **For Researchers** (exact attention weights, logits, entropy, mutual information, and SHAP magnitudes).
+3. **AI Clinical Assistant & Intelligent Reasoning Layer (`ResultPage` & `ExplainabilityPage`):**
+   - **Purpose:** Bridges raw predictions and clinical workflow by dynamically synthesizing *why* a classification occurred, *how reliable* it is (`Grade A–D` trust scorecard combining AI confidence, MC stability, 7-modality completeness, and XAI grounding), *counter-evidence* (`"Why not the opposite prediction?"`), and missing-data improvement recommendations.
+   - **Architecture:** `ClinicalAssistantService` (`backend/app/services/clinical_assistant_service.py`) runs statelessly over verified report/XAI JSON (strictly local with zero external transmission of raw patient data), exposed via RBAC-protected `/assistant/report/{report_id}` & `/assistant/chat/{report_id}` and Demo parity endpoints.
+   - **Medical Safety Approach:** Guardrails block autonomous diagnosis or medication/treatment prescriptions, enforce strictly grounded numeric evidence, and attach the mandatory notice (`"AI-generated information is for clinical decision support only and does not replace professional medical judgement."`) to every response.
+   - **Example Workflow:** Run Prediction or Demo Case → Inspect AI Clinical Summary & Structured Reasoning Card → Check Reliability Grade (`A–D`) & Missing Data Recommendation → Ask interactive follow-up questions in **"Ask AI About This Case"**.
 
 ---
 
@@ -338,6 +343,7 @@ Interactive OpenAPI/Swagger documentation is served automatically at `/docs`, `/
 | **Reports & XAI** | `GET /reports`, `GET /reports/{report_id}`, `GET /reports/{report_id}/pdf`, `GET /explainability/{report_id}` | Bearer | Stored inference summaries, reasoning narratives, and 2-page PDF download |
 | **Live AI Inference** | `POST /predict` | Optional | Multimodal inference across 1–7 uploaded exams + live Grad-CAM & SHAP |
 | **Sample Library & Demo** | `GET /demo/cases`, `GET /demo/cases/{id}`, `POST /demo/run/{id}`, `GET /demo/report/{id}`, `GET /demo/report/{id}/pdf`, `GET /demo/explainability/{id}`, `POST /demo/report/pdf` | Public (Read-Only) | 10 curated sample patients (`Patient A–J`), one-click live inference, explainability, & Demo PDF export |
+| **AI Clinical Assistant** | `GET /assistant/report/{report_id}`, `POST /assistant/chat/{report_id}`, `GET /assistant/demo/{id}`, `POST /assistant/demo/chat/{id}` | Bearer RBAC / Demo Read-Only | Grounded clinical reasoning, `Grade A–D` reliability scorecard, counter-evidence, & safe Q&A |
 | **Models & Benchmarks** | `GET /models`, `GET /benchmarks`, `GET /presets/{preset_id}` | Public | Verified checkpoint inventory, frozen evaluation CSVs, and held-out test presets |
 
 ---
@@ -354,12 +360,13 @@ BreastCancer-Multimodal-AI/
 │   │   ├── database/            # Connection pooling, migrations, parameterized repositories
 │   │   ├── demo/                # Read-only sample data catalog (Patients A–J), repository & cached live runner
 │   │   ├── schemas/             # Typed Pydantic v2 request/response contracts
-│   │   └── services/            # CDSSInferenceService, DemoService, PDF generator, runtime artifact loader
+│   │   ├── services/            # CDSSInferenceService, DemoService, ClinicalAssistantService, PDF generator, artifacts
+│   │   └── ...
 │   ├── artifacts/               # Lightweight pre-fitted scalers & held-out demo presets for cloud boot
 │   └── requirements.txt
 ├── frontend/                    # React 19 + TypeScript + Vite Clinical SaaS application
 │   ├── src/
-│   │   ├── components/          # Navbar, Footer, SampleCaseModal, GuidedTour, ErrorBoundary, XAI panels
+│   │   ├── components/          # Navbar, Footer, SampleCaseModal, GuidedTour, clinical-assistant/*, ErrorBoundary, XAI panels
 │   │   ├── hooks/               # useAuth, useResearchDemo, useHealthStatus, useToast
 │   │   ├── pages/               # 15 lazyWithRetry routes (+ DemoPatientsPage, Analyze, Results, Explainability...)
 │   │   ├── services/            # Typed fetch wrapper with cold-start retries, auth headers & PDF export

@@ -45,6 +45,7 @@ SQLite Persistence (/var/data/mammosense.db on Persistent Disk) or Managed Postg
 - All paths are resolved dynamically relative to project root via `src/utils/paths.py` (zero `D:\` or Windows-specific paths).
 - When `datasets/` is present locally, `CDSSInferenceService` fits tabular scalers from the raw CSVs; when deployed on Render without `datasets/`, it loads mathematically equivalent pre-fitted scaler states, SHAP backgrounds, and held-out demo presets cleanly from `backend/artifacts/`.
 - Public demo routes (`GET /demo/cases`, `POST /demo/run/{id}`, `GET /demo/report/{id}`, `GET /demo/report/{id}/pdf`, `GET /demo/explainability/{id}`) run completely statelessly from `backend/app/demo/` + `backend/artifacts/presets/` without touching local `datasets/` or modifying PostgreSQL/SQLite tables.
+- The Phase 7 AI Clinical Assistant (`ClinicalAssistantService` + `/assistant/*`) runs deterministically inside the Render FastAPI process with zero external LLM/API calls and zero transmission of patient data outside the container.
 
 ---
 

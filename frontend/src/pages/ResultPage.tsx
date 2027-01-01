@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { CalibrationUncertaintyPanel } from "../components/CalibrationUncertaintyPanel";
 import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
+import { ClinicalAssistantPanel } from "../components/clinical-assistant";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import { MissingModalityPanel } from "../components/MissingModalityPanel";
 import { useToast } from "../hooks/useToast";
@@ -346,7 +347,13 @@ export function ResultPage() {
         </div>
       </div>
 
-      {/* 2. AI Explanation Section — Important & Missing Modalities */}
+      {/* 2. AI Clinical Assistant & Intelligent Reasoning Layer */}
+      <ClinicalAssistantPanel
+        reportId={!isDemoRoute ? reportId : undefined}
+        demoCaseId={isDemoRoute ? demoSession?.demoCase.demo_case_id : undefined}
+      />
+
+      {/* 3. AI Explanation Section — Important & Missing Modalities */}
       <div style={{ marginBottom: "0.45rem" }}>
         <h2 className="card-h" style={{ margin: "0 0 0.55rem 0", fontSize: "1.12rem" }}>
           2. AI Explanation — Modality Gating &amp; Visual/Biomarker Evidence

@@ -1,5 +1,17 @@
 """Pydantic API schema contracts for MammoSense CDSS and SaaS workflows."""
 
+from .assistant import (
+    AssistantChatMessage,
+    AssistantChatRequest,
+    AssistantChatResponse,
+    AssistantConfidenceAnalysis,
+    AssistantContributingFactor,
+    AssistantEvidenceSection,
+    AssistantMissingInfoRecommendation,
+    AssistantPredictionSummary,
+    AssistantReasoningSection,
+    ClinicalAssistantReportResponse,
+)
 from .cdss import (
     BenchmarksResponse,
     DemoCaseListItem,
@@ -70,6 +82,16 @@ __all__ = [
     "DemoReportResponse",
     "DemoExplainabilityResponse",
     "DemoPdfExportRequest",
+    "AssistantPredictionSummary",
+    "AssistantReasoningSection",
+    "AssistantContributingFactor",
+    "AssistantEvidenceSection",
+    "AssistantConfidenceAnalysis",
+    "AssistantMissingInfoRecommendation",
+    "ClinicalAssistantReportResponse",
+    "AssistantChatMessage",
+    "AssistantChatRequest",
+    "AssistantChatResponse",
     "SystemStatusResponse",
     "ErrorResponse",
     "RegisterRequest",

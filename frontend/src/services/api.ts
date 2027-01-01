@@ -1,10 +1,13 @@
 import type {
   ApiErrorDetail,
+  AssistantChatMessage,
+  AssistantChatResponse,
   AuthTokenResponse,
   AuthUser,
   BenchmarksResponse,
   CaseDetailResponse,
   CaseSummaryResponse,
+  ClinicalAssistantReportResponse,
   CreateCasePayload,
   CreatePatientPayload,
   DemoCasePayloadResponse,
@@ -470,5 +473,38 @@ export function runPrediction(payload: PredictFormPayload): Promise<PredictRespo
   return requestJson<PredictResponse>("/predict", {
     method: "POST",
     body: form,
+  });
+}
+
+// ---------------- AI Clinical Assistant Endpoints ----------------
+export function fetchAssistantReport(reportId: string): Promise<ClinicalAssistantReportResponse> {
+  return requestJson<ClinicalAssistantReportResponse>(`/assistant/report/${encodeURIComponent(reportId)}`);
+}
+
+export function askAssistantAboutCase(
+  reportId: string,
+  question: string,
+  history: AssistantChatMessage[] = []
+): Promise<AssistantChatResponse> {
+  return requestJson<AssistantChatResponse>(`/assistant/chat/${encodeURIComponent(reportId)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, history }),
+  });
+}
+
+export function fetchDemoAssistantReport(demoCaseId: string): Promise<ClinicalAssistantReportResponse> {
+  return requestJson<ClinicalAssistantReportResponse>(`/assistant/demo/${encodeURIComponent(demoCaseId)}`);
+}
+
+export function askDemoAssistantAboutCase(
+  demoCaseId: string,
+  question: string,
+  history: AssistantChatMessage[] = []
+): Promise<AssistantChatResponse> {
+  return requestJson<AssistantChatResponse>(`/assistant/demo/chat/${encodeURIComponent(demoCaseId)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, history }),
   });
 }

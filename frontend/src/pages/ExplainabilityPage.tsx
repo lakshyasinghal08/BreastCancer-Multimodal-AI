@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { CalibrationUncertaintyPanel } from "../components/CalibrationUncertaintyPanel";
 import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
+import { ClinicalAssistantPanel } from "../components/clinical-assistant";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import { MissingModalityPanel } from "../components/MissingModalityPanel";
 import { useToast } from "../hooks/useToast";
@@ -336,6 +337,11 @@ export function ExplainabilityPage() {
           </div>
         )}
       </div>
+
+      <ClinicalAssistantPanel
+        reportId={!isDemoRoute ? reportId : undefined}
+        demoCaseId={isDemoRoute ? demoSession?.demoCase.demo_case_id : undefined}
+      />
 
       <MissingModalityPanel
         breakdown={breakdown}

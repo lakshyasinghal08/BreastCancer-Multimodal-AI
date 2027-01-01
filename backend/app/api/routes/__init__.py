@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from .assistant import router as assistant_router
 from .auth import router as auth_router
 from .cases import router as cases_router
 from .demo import router as demo_router
@@ -19,4 +20,5 @@ api_router.include_router(cases_router)
 api_router.include_router(registry_router)
 api_router.include_router(presets_router)
 api_router.include_router(demo_router)
+api_router.include_router(assistant_router)
 api_router.include_router(inference_router)

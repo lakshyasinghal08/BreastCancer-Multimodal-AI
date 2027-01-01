@@ -556,3 +556,98 @@ export interface DemoSessionState {
   result: PredictResponse;
   generatedAt: string;
 }
+
+export interface AssistantPredictionSummary {
+  report_id: string;
+  patient_identifier: string;
+  task_type: string;
+  prediction: string;
+  predicted_label: number;
+  confidence: number;
+  confidence_pct: number;
+  risk_level: string;
+  triage_tier: string;
+  triage_code: string;
+  triage_action_headline: string;
+}
+
+export interface AssistantReasoningSection {
+  patient_profile_summary: string;
+  available_information: string[];
+  missing_information_list: string[];
+  prediction_interpretation: string;
+  confidence_interpretation: string;
+  main_contributing_factors: string[];
+  risk_level: string;
+  suggested_review_points: string[];
+  counter_evidence_title: string;
+  counter_evidence_explanation: string;
+}
+
+export interface AssistantContributingFactor {
+  modality_key: string;
+  display_name: string;
+  attention_weight: number;
+  influence_pct: number;
+  role_summary: string;
+  key_drivers: string[];
+}
+
+export interface AssistantEvidenceSection {
+  dominant_modality?: string | null;
+  dominant_influence_pct?: number | null;
+  top_contributing_factors: AssistantContributingFactor[];
+  top_biomarker_drivers: string[];
+  visual_xai_summary: string[];
+}
+
+export interface AssistantConfidenceAnalysis {
+  ai_confidence_pct: number;
+  model_stability: string;
+  mc_uncertainty_std: number;
+  mc_agreement_pct: number;
+  data_completeness_pct: number;
+  active_modality_count: number;
+  total_modality_slots: number;
+  explainability_score_pct: number;
+  overall_reliability_grade: string;
+  reliability_rationale: string;
+}
+
+export interface AssistantMissingInfoRecommendation {
+  missing_modalities: string[];
+  improvement_potential: string;
+  summary_recommendation: string;
+  recommended_additions: string[];
+}
+
+export interface ClinicalAssistantReportResponse {
+  report_id: string;
+  case_id: string;
+  is_demo: boolean;
+  model_version: string;
+  generated_at: string;
+  assistant_narrative: string;
+  prediction_summary: AssistantPredictionSummary;
+  clinical_reasoning: AssistantReasoningSection;
+  evidence: AssistantEvidenceSection;
+  confidence_analysis: AssistantConfidenceAnalysis;
+  missing_information: AssistantMissingInfoRecommendation;
+  review_points: string[];
+  safety_notice: string;
+}
+
+export interface AssistantChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AssistantChatResponse {
+  report_id: string;
+  question: string;
+  answer: string;
+  supporting_evidence: string[];
+  context_scope: string[];
+  safety_blocked: boolean;
+  safety_notice: string;
+}
