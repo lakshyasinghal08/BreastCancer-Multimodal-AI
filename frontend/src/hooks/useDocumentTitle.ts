@@ -12,6 +12,8 @@ const ROUTE_TITLES: Record<string, string> = {
   "/explainability/demo": "Demo Explainable AI — MammoSense",
   "/reports": "Diagnostic Reports — MammoSense",
   "/research": "Verified Research Benchmarks — MammoSense",
+  "/research-dashboard": "Research Validation Dashboard — MammoSense",
+  "/dataset-explorer": "Dataset Explorer — MammoSense",
   "/architecture": "System Architecture — MammoSense",
   "/system-status": "Production System Status — MammoSense",
   "/profile": "Operator Profile — MammoSense",

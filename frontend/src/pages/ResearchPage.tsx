@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ClinicalSafetyBanner } from "../components/ClinicalSafetyBanner";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
 import { fetchBenchmarks, fetchHealth } from "../services/api";
@@ -329,12 +330,24 @@ export function ResearchPage() {
   return (
     <div>
       <section className="saas-section">
-        <h1 style={{ margin: 0, fontSize: "1.8rem", fontWeight: 800, letterSpacing: "-0.025em" }}>
-          Research &amp; Experimental Validation
-        </h1>
-        <p className="card-sub" style={{ marginTop: "0.35rem", marginBottom: "1.5rem" }}>
-          A plain-English walkthrough of the research story, controlled missing-modality ablations, calibration safety, and honest limitations.
-        </p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "1rem", marginBottom: "1rem" }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: "1.8rem", fontWeight: 800, letterSpacing: "-0.025em" }}>
+              Research &amp; Experimental Validation
+            </h1>
+            <p className="card-sub" style={{ marginTop: "0.35rem", marginBottom: 0 }}>
+              A plain-English walkthrough of the research story, controlled missing-modality ablations, calibration safety, and honest limitations.
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <Link to="/research-dashboard" className="btn btn-navy btn-xs">
+              Open Interactive Analytics Dashboard &rarr;
+            </Link>
+            <Link to="/dataset-explorer" className="btn btn-xs">
+              Dataset Explorer
+            </Link>
+          </div>
+        </div>
 
         {/* Part F: Complete 10-Stage Interactive Research Storytelling Timeline */}
         <div className="saas-card" style={{ marginBottom: "1.25rem" }}>

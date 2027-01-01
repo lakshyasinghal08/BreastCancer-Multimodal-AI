@@ -10,6 +10,7 @@ import type {
   ClinicalAssistantReportResponse,
   CreateCasePayload,
   CreatePatientPayload,
+  DatasetExplorerResponse,
   DemoCasePayloadResponse,
   DemoCasesListResponse,
   DemoExplainabilityResponse,
@@ -20,12 +21,16 @@ import type {
   ExplainabilitySummaryResponse,
   HealthResponse,
   LoginPayload,
+  MissingModalityResponse,
   ModelsResponse,
   PatientDetailResponse,
   PatientSummaryResponse,
   PredictResponse,
   PresetCaseResponse,
   RegisterPayload,
+  ResearchAblationResponse,
+  ResearchComparisonResponse,
+  ResearchMetricsResponse,
   SystemStatusResponse,
   TaskType,
   UpdateCasePayload,
@@ -507,4 +512,67 @@ export function askDemoAssistantAboutCase(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question, history }),
   });
+}
+
+// ---------------- Phase 8 Research Validation & Dataset Explorer Endpoints ----------------
+const _researchMetricsCache = new Map<string, Promise<ResearchMetricsResponse>>();
+let _researchComparisonPromise: Promise<ResearchComparisonResponse> | null = null;
+let _researchAblationPromise: Promise<ResearchAblationResponse> | null = null;
+let _researchMissingModalityPromise: Promise<MissingModalityResponse> | null = null;
+let _researchDatasetPromise: Promise<DatasetExplorerResponse> | null = null;
+
+export function fetchResearchMetrics(threshold = 0.5): Promise<ResearchMetricsResponse> {
+  const key = threshold.toFixed(3);
+  const existing = _researchMetricsCache.get(key);
+  if (existing) return existing;
+  const req = requestJson<ResearchMetricsResponse>(`/research/metrics?threshold=${encodeURIComponent(key)}`).catch(
+    (err) => {
+      _researchMetricsCache.delete(key);
+      throw err;
+    }
+  );
+  _researchMetricsCache.set(key, req);
+  return req;
+}
+
+export function fetchResearchComparison(): Promise<ResearchComparisonResponse> {
+  if (!_researchComparisonPromise) {
+    _researchComparisonPromise = requestJson<ResearchComparisonResponse>("/research/comparison").catch((err) => {
+      _researchComparisonPromise = null;
+      throw err;
+    });
+  }
+  return _researchComparisonPromise;
+}
+
+export function fetchResearchAblation(): Promise<ResearchAblationResponse> {
+  if (!_researchAblationPromise) {
+    _researchAblationPromise = requestJson<ResearchAblationResponse>("/research/ablation").catch((err) => {
+      _researchAblationPromise = null;
+      throw err;
+    });
+  }
+  return _researchAblationPromise;
+}
+
+export function fetchResearchMissingModality(): Promise<MissingModalityResponse> {
+  if (!_researchMissingModalityPromise) {
+    _researchMissingModalityPromise = requestJson<MissingModalityResponse>("/research/missing-modality").catch(
+      (err) => {
+        _researchMissingModalityPromise = null;
+        throw err;
+      }
+    );
+  }
+  return _researchMissingModalityPromise;
+}
+
+export function fetchResearchDataset(): Promise<DatasetExplorerResponse> {
+  if (!_researchDatasetPromise) {
+    _researchDatasetPromise = requestJson<DatasetExplorerResponse>("/research/dataset").catch((err) => {
+      _researchDatasetPromise = null;
+      throw err;
+    });
+  }
+  return _researchDatasetPromise;
 }

@@ -24,6 +24,12 @@ const ExplainabilityPage = lazyWithRetry(() =>
   import("./pages/ExplainabilityPage").then((m) => ({ default: m.ExplainabilityPage }))
 );
 const ResearchPage = lazyWithRetry(() => import("./pages/ResearchPage").then((m) => ({ default: m.ResearchPage })));
+const ResearchDashboardPage = lazyWithRetry(() =>
+  import("./pages/ResearchDashboardPage").then((m) => ({ default: m.ResearchDashboardPage }))
+);
+const DatasetExplorerPage = lazyWithRetry(() =>
+  import("./pages/DatasetExplorerPage").then((m) => ({ default: m.DatasetExplorerPage }))
+);
 const ArchitecturePage = lazyWithRetry(() =>
   import("./pages/ArchitecturePage").then((m) => ({ default: m.ArchitecturePage }))
 );
@@ -103,6 +109,8 @@ export function App() {
                     }
                   />
                   <Route path="/research" element={<ResearchPage />} />
+                  <Route path="/research-dashboard" element={<ResearchDashboardPage />} />
+                  <Route path="/dataset-explorer" element={<DatasetExplorerPage />} />
                   <Route path="/architecture" element={<ArchitecturePage />} />
                   <Route path="/system-status" element={<SystemStatusPage />} />
                   <Route

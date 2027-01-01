@@ -25,14 +25,15 @@ export function Navbar({
         { to: "/cases", label: "Cases" },
         { to: "/analyze", label: "Analysis" },
         { to: "/reports", label: "Reports" },
-        { to: "/research", label: "Research" },
+        { to: "/research-dashboard", label: "Validation" },
         { to: "/system-status", label: "System" },
       ]
     : [
         { to: "/", label: "Platform", end: true },
         { to: "/analyze?mode=sample", label: "Sample Demo" },
         { to: "/demo-patients", label: "Demo Patients" },
-        { to: "/research", label: "Research" },
+        { to: "/research-dashboard", label: "Research" },
+        { to: "/dataset-explorer", label: "Dataset" },
         { to: "/architecture", label: "Architecture" },
       ];
 

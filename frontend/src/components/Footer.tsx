@@ -48,7 +48,9 @@ export function Footer() {
               <Link to="/analyze">Live Analysis</Link>
               <Link to="/analyze?mode=sample">Sample Data Demo</Link>
               <Link to="/demo-patients">Demo Patient Library</Link>
-              <Link to="/research">Research Benchmarks</Link>
+              <Link to="/research-dashboard">Research Validation Dashboard</Link>
+              <Link to="/dataset-explorer">Dataset Explorer</Link>
+              <Link to="/research">Raw Benchmark Tables</Link>
               <Link to="/architecture">Model Architecture</Link>
               <Link to="/system-status">System Status</Link>
             </div>

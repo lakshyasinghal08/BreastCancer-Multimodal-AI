@@ -69,6 +69,14 @@ Lists verified checkpoints (`final_proposed_7mod.pt`, baseline fusion networks, 
 ### `GET /benchmarks`
 Serves verified research CSV tables (`master_results_table`, `missing_modality_ablations`, `busi_ultrasound_noise`, `efficiency_profiling`, `calibration_uncertainty_summary`, `faithfulness_ablation`, `statistical_validation`) as sanitized JSON records.
 
+### Research Validation & Anonymized Dataset Explorer (`/research/*`)
+All `/research/*` endpoints read strictly from frozen Phase 1–6 checkpoints/CSVs/parquets under `outputs/final_experiments/` with zero synthetic/fabricated numbers:
+- `GET /research/metrics?threshold=0.5`: Returns overall TCGA-122 OOF KPIs, ROC & PR curves (`curve_models`), thresholded confusion matrices (`tp/fp/tn/fn`), calibration reliability bins (`raw` vs `temperature-scaled`), 20-pass MC Dropout uncertainty & 3-tier clinical triage distributions, XAI faithfulness/attention-mask proofs, DeLong/McNemar statistics, Phase 1–8 timeline, and publication evidence cards.
+- `GET /research/comparison`: Returns multimodal comparison rows, unimodal benchmark summary rows, detached computational efficiency profiling (`Params M`, `Weight MB`, `CPU mean/p95 ms`, explicit `N/A (CPU-only host)` GPU status), and model highlights.
+- `GET /research/ablation`: Returns fold-isolated RNA PCA-16 vs Raw-331 ablation, fusion architecture comparison, XAI faithfulness perturbation delta, calibration ECE/Brier/NLL reductions, and BUSI ultrasound noise stress-tests (`n=116`).
+- `GET /research/missing-modality`: Returns Exp 5 single-modality drop and Exp 6 multi-missing/unimodal fallback sweeps with exact AUC & F1 retention percentages.
+- `GET /research/dataset`: Returns strictly anonymized cohort totals (`2,685` clean patients, `477,815` samples, zero train/val/test overlaps, `k=1..7` modality pairing counts, and cohort class distributions — zero patient IDs or PHI).
+
 ### `GET /presets/{preset_id}`
 Loads held-out local test-split modality inputs (`tcga_complete`, `tcga_missing`, `screening_multimodal`, `screening_benign`).
 

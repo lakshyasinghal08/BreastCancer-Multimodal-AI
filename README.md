@@ -260,6 +260,10 @@ MammoSense exposes two seamless clinical user journeys inside the same React 19 
    - **Architecture:** `ClinicalAssistantService` (`backend/app/services/clinical_assistant_service.py`) runs statelessly over verified report/XAI JSON (strictly local with zero external transmission of raw patient data), exposed via RBAC-protected `/assistant/report/{report_id}` & `/assistant/chat/{report_id}` and Demo parity endpoints.
    - **Medical Safety Approach:** Guardrails block autonomous diagnosis or medication/treatment prescriptions, enforce strictly grounded numeric evidence, and attach the mandatory notice (`"AI-generated information is for clinical decision support only and does not replace professional medical judgement."`) to every response.
    - **Example Workflow:** Run Prediction or Demo Case → Inspect AI Clinical Summary & Structured Reasoning Card → Check Reliability Grade (`A–D`) & Missing Data Recommendation → Ask interactive follow-up questions in **"Ask AI About This Case"**.
+4. **Publication-Grade Research Validation Dashboard & Dataset Explorer (`/research-dashboard` & `/dataset-explorer`):**
+   - **Research Validation Workbench:** Interactive ROC Curves, Precision-Recall Curves, Threshold-Adjustable Confusion Matrices (`TP/FP/TN/FN`), Calibration Reliability Diagrams, 20-Pass MC Dropout Uncertainty Histograms, Missing-Modality Retention Sweeps (Exp 5–6), BUSI Ultrasound Noise Stress-Tests (Exp 7), XAI Faithfulness Checks, DeLong/McNemar Statistical Audits, and Phase 1–8 Milestone Evidence Cards — served live from `backend/app/services/research_service.py`.
+   - **Anonymized Dataset Explorer:** Exposes locked cohort distributions across `2,685` clean patients (`477,815` samples, zero train/val/test overlaps, `k=1..7` modality pairing breakdown, and class balance tables) without leaking patient identifiers or image paths.
+   - **Documentation & Dashboard Placeholders:** [`docs/RESEARCH_DOCUMENTATION.md`](docs/RESEARCH_DOCUMENTATION.md) &bull; `![Research Dashboard Placeholder](docs/assets/research_dashboard_placeholder.png)` &bull; `![Dataset Explorer Placeholder](docs/assets/dataset_explorer_placeholder.png)`.
 
 ---
 
@@ -344,6 +348,7 @@ Interactive OpenAPI/Swagger documentation is served automatically at `/docs`, `/
 | **Live AI Inference** | `POST /predict` | Optional | Multimodal inference across 1–7 uploaded exams + live Grad-CAM & SHAP |
 | **Sample Library & Demo** | `GET /demo/cases`, `GET /demo/cases/{id}`, `POST /demo/run/{id}`, `GET /demo/report/{id}`, `GET /demo/report/{id}/pdf`, `GET /demo/explainability/{id}`, `POST /demo/report/pdf` | Public (Read-Only) | 10 curated sample patients (`Patient A–J`), one-click live inference, explainability, & Demo PDF export |
 | **AI Clinical Assistant** | `GET /assistant/report/{report_id}`, `POST /assistant/chat/{report_id}`, `GET /assistant/demo/{id}`, `POST /assistant/demo/chat/{id}` | Bearer RBAC / Demo Read-Only | Grounded clinical reasoning, `Grade A–D` reliability scorecard, counter-evidence, & safe Q&A |
+| **Research Validation & Dataset** | `GET /research/metrics`, `GET /research/comparison`, `GET /research/ablation`, `GET /research/missing-modality`, `GET /research/dataset` | Public (Aggregated) | Interactive ROC/PR curves, confusion matrices, calibration bins, ablations, & anonymized dataset statistics |
 | **Models & Benchmarks** | `GET /models`, `GET /benchmarks`, `GET /presets/{preset_id}` | Public | Verified checkpoint inventory, frozen evaluation CSVs, and held-out test presets |
 
 ---

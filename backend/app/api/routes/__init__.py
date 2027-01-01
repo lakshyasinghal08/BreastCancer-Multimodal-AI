@@ -10,6 +10,7 @@ from .inference import router as inference_router
 from .patients import router as patients_router
 from .presets import router as presets_router
 from .registry import router as registry_router
+from .research import router as research_router
 from .system import router as system_router
 
 api_router = APIRouter()
@@ -21,4 +22,5 @@ api_router.include_router(registry_router)
 api_router.include_router(presets_router)
 api_router.include_router(demo_router)
 api_router.include_router(assistant_router)
+api_router.include_router(research_router)
 api_router.include_router(inference_router)

@@ -651,3 +651,351 @@ export interface AssistantChatResponse {
   safety_blocked: boolean;
   safety_notice: string;
 }
+
+// ---------------- Phase 8 Research Validation & Dataset Explorer ----------------
+export interface CurvePoint {
+  x: number;
+  y: number;
+  threshold?: number | null;
+}
+
+export interface ConfusionMatrixMetrics {
+  threshold: number;
+  tp: number;
+  fp: number;
+  tn: number;
+  fn: number;
+  accuracy: number;
+  precision: number;
+  recall_sensitivity: number;
+  specificity: number;
+  f1_score: number;
+}
+
+export interface ModelCurveBundle {
+  model_id: string;
+  display_name: string;
+  track: string;
+  cohort: string;
+  evaluation_protocol: string;
+  n_samples: number;
+  roc_auc: number;
+  average_precision: number;
+  roc_points: CurvePoint[];
+  pr_points: CurvePoint[];
+  confusion_matrices: ConfusionMatrixMetrics[];
+}
+
+export interface CalibrationBin {
+  bin_label: string;
+  bin_lower: number;
+  bin_upper: number;
+  mean_predicted_prob?: number | null;
+  empirical_positive_rate?: number | null;
+  count: number;
+}
+
+export interface ConfidenceHistogramBin {
+  bin_label: string;
+  raw_count: number;
+  calibrated_count: number;
+}
+
+export interface CalibrationSummaryRow {
+  state: string;
+  ece: number;
+  mce: number;
+  ace: number;
+  brier_score: number;
+  nll: number;
+  mc_passes: number;
+  mean_mc_std: number;
+  mean_mutual_info: number;
+}
+
+export interface TriageTierRow {
+  triage_tier: string;
+  patient_count: number;
+  pct_of_cohort: number;
+  calibrated_accuracy: number;
+  mean_mc_std: number;
+  mean_entropy: number;
+}
+
+export interface UncertaintyHistogramBin {
+  bin_label: string;
+  count: number;
+  correct_count: number;
+  incorrect_count: number;
+}
+
+export interface FaithfulnessRow {
+  perturbation: string;
+  n_eligible: number;
+  mean_abs_delta_p: number;
+  std_abs_delta_p: number;
+  median_abs_delta_p: number;
+  decision_flip_rate_pct: number;
+  faithful_gating_verified: boolean;
+}
+
+export interface AttentionWeightSummaryRow {
+  modality: string;
+  mean_weight_when_present?: number | null;
+  sd_weight_when_present?: number | null;
+  median_weight_when_present?: number | null;
+  n_present: number;
+  max_weight_when_absent?: number | null;
+  n_absent: number;
+  strict_zero_verified: boolean;
+}
+
+export interface StatisticalValidationRow {
+  comparison: string;
+  n_paired: number;
+  proposed_roc_auc: number;
+  proposed_auc_95ci: string;
+  proposed_f1_95ci: string;
+  proposed_acc_95ci: string;
+  comparator_roc_auc: number;
+  delta_auc: number;
+  delong_z: number;
+  delong_p_value: number;
+  mcnemar_chi2: number;
+  mcnemar_p_value: number;
+  proposed_wins_comparator_losses: number;
+  comparator_wins_proposed_losses: number;
+}
+
+export interface TimelinePhaseItem {
+  phase: string;
+  title: string;
+  status: string;
+  summary: string;
+  verified_metric: string;
+  artifact_source: string;
+}
+
+export interface PublicationEvidenceItem {
+  gap_id: string;
+  research_gap: string;
+  proposed_solution: string;
+  experiment_name: string;
+  verified_evidence: string;
+  limitation_or_honesty_note: string;
+}
+
+export interface ResearchOverviewKPIs {
+  proposed_model_name: string;
+  evaluation_protocol: string;
+  cohort_size: number;
+  accuracy: number;
+  balanced_accuracy: number;
+  precision: number;
+  recall_sensitivity: number;
+  specificity: number;
+  f1_score: number;
+  roc_auc: number;
+  roc_auc_95ci: string;
+  pr_auc: number;
+  brier_score_raw: number;
+  brier_score_calibrated: number;
+  ece_raw: number;
+  ece_calibrated: number;
+  ece_reduction_pct: number;
+  concat_baseline_auc: number;
+  auc_delta_vs_concat: number;
+  f1_delta_vs_concat: number;
+  detached_core_params_m: number;
+  detached_core_weight_mb: number;
+  cpu_mean_ms: number;
+  cpu_p95_ms: number;
+  gpu_latency_status: string;
+}
+
+export interface ResearchMetricsResponse {
+  source_dir: string;
+  selected_threshold: number;
+  overview: ResearchOverviewKPIs;
+  curve_models: ModelCurveBundle[];
+  calibration_summary: CalibrationSummaryRow[];
+  calibration_raw_bins: CalibrationBin[];
+  calibration_calibrated_bins: CalibrationBin[];
+  confidence_histogram: ConfidenceHistogramBin[];
+  triage_tiers: TriageTierRow[];
+  uncertainty_histogram: UncertaintyHistogramBin[];
+  faithfulness_ablation: FaithfulnessRow[];
+  attention_weights: AttentionWeightSummaryRow[];
+  statistical_validation: StatisticalValidationRow[];
+  experiment_timeline: TimelinePhaseItem[];
+  publication_evidence: PublicationEvidenceItem[];
+}
+
+export interface MultimodalComparisonRow {
+  arch: string;
+  model: string;
+  rna_representation: string;
+  rna_in_features: number;
+  cv_roc_auc_mean: number;
+  cv_roc_auc_sd: number;
+  cv_f1_mean: number;
+  cv_f1_sd: number;
+  cv_acc_mean: number;
+  cv_acc_sd: number;
+  oof_roc_auc: number;
+  oof_roc_auc_95ci: string;
+  oof_pr_auc: number;
+  oof_accuracy: number;
+  oof_f1: number;
+  oof_ece_raw: number;
+  oof_ece_temp_scaled: number;
+  oof_brier_raw: number;
+  oof_brier_temp_scaled: number;
+  total_parameters: number;
+  weight_memory_mb: number;
+}
+
+export interface UnimodalBenchmarkRow {
+  track: string;
+  model_id: string;
+  display_name: string;
+  cohort: string;
+  n_eval: number;
+  evaluation_protocol: string;
+  accuracy: number;
+  balanced_accuracy: number;
+  precision: number;
+  recall_sensitivity: number;
+  specificity: number;
+  f1_score: number;
+  roc_auc: number;
+  pr_auc: number;
+  brier_score: number;
+  ece: number;
+  total_parameters: number;
+  weight_memory_mb: number;
+  cv_roc_auc_mean_sd?: string | null;
+}
+
+export interface EfficiencyBenchmarkRow {
+  family: string;
+  component: string;
+  total_parameters: number;
+  params_m: number;
+  weight_mb: number;
+  total_macs?: number | null;
+  mflops?: number | null;
+  gflops?: number | null;
+  cpu_mean_ms: number;
+  cpu_p95_ms: number;
+  gpu_latency_ms: string;
+}
+
+export interface ResearchComparisonResponse {
+  multimodal_models: MultimodalComparisonRow[];
+  unimodal_models: UnimodalBenchmarkRow[];
+  efficiency_benchmarks: EfficiencyBenchmarkRow[];
+  highlights: Record<string, string>;
+}
+
+export interface UltrasoundNoiseRow {
+  noise_type: string;
+  severity: string;
+  sigma_or_prob: number;
+  n_eval: number;
+  accuracy: number;
+  f1_score: number;
+  roc_auc: number;
+  auc_retention_pct: number;
+}
+
+export interface CalibrationAblationDelta {
+  ece_raw: number;
+  ece_calibrated: number;
+  ece_reduction_pct: number;
+  brier_raw: number;
+  brier_calibrated: number;
+  brier_reduction_pct: number;
+  nll_raw: number;
+  nll_calibrated: number;
+  nll_reduction_pct: number;
+}
+
+export interface ResearchAblationResponse {
+  rna_pca16_ablation: MultimodalComparisonRow[];
+  fusion_strategy_ablation: MultimodalComparisonRow[];
+  xai_faithfulness_ablation: FaithfulnessRow[];
+  calibration_ablation: CalibrationAblationDelta;
+  ultrasound_noise_ablation: UltrasoundNoiseRow[];
+}
+
+export interface MissingModalityRow {
+  experiment_group: string;
+  model_id: string;
+  model_label: string;
+  scenario: string;
+  scenario_label: string;
+  n_eligible: number;
+  roc_auc: number;
+  pr_auc: number;
+  accuracy: number;
+  f1_score: number;
+  brier_score: number;
+  ece: number;
+  auc_retention_pct: number;
+  f1_retention_pct: number;
+}
+
+export interface MissingModalityResponse {
+  single_drop: MissingModalityRow[];
+  multi_missing: MissingModalityRow[];
+  summary: Record<string, string>;
+}
+
+export interface ModalityDatasetSummary {
+  modality_key: string;
+  display_name: string;
+  task_type: string;
+  unique_patients: number;
+  readable_samples: number;
+  train_patients: number;
+  val_patients: number;
+  test_patients: number;
+  pct_of_patients: number;
+}
+
+export interface PairingCardinalityRow {
+  modality_cardinality_k: number;
+  label: string;
+  cohort: string;
+  patient_count: number;
+  train_count: number;
+  val_count: number;
+  test_count: number;
+  pct_of_cohort: number;
+}
+
+export interface CohortClassDistributionRow {
+  cohort_name: string;
+  task_type: string;
+  positive_label: string;
+  negative_label: string;
+  total_evaluated: number;
+  positive_count: number;
+  negative_count: number;
+  positive_rate_pct: number;
+}
+
+export interface DatasetExplorerResponse {
+  total_unique_clean_patients: number;
+  total_readable_samples: number;
+  excluded_records_count: number;
+  raw_numeric_collisions_prevented: string[];
+  split_overlaps: Record<string, number>;
+  split_patients: Record<string, number>;
+  tcga_5fold_patients: Record<string, number>;
+  modality_breakdown: ModalityDatasetSummary[];
+  pairing_cardinality: PairingCardinalityRow[];
+  class_distributions: CohortClassDistributionRow[];
+  privacy_notice: string;
+}

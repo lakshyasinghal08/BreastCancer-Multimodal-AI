@@ -56,6 +56,16 @@ function buildCrumbs(pathname: string, search: string): Crumb[] {
     return [{ label: "Home", to: "/" }, { label: "Dashboard", to: "/workspace" }, { label: "Reports" }];
   }
   if (pathname === "/research") return [{ label: "Home", to: "/" }, { label: "Verified Research" }];
+  if (pathname === "/research-dashboard") {
+    return [{ label: "Home", to: "/" }, { label: "Research Validation Dashboard" }];
+  }
+  if (pathname === "/dataset-explorer") {
+    return [
+      { label: "Home", to: "/" },
+      { label: "Research Validation", to: "/research-dashboard" },
+      { label: "Dataset Explorer" },
+    ];
+  }
   if (pathname === "/architecture") return [{ label: "Home", to: "/" }, { label: "Architecture" }];
   if (pathname === "/system-status") return [{ label: "Home", to: "/" }, { label: "System Status" }];
   if (pathname === "/profile") {
