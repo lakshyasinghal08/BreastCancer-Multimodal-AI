@@ -127,13 +127,14 @@ class Phase10EnterpriseTests(unittest.TestCase):
         r_reg = self.client.get("/mlops/registry")
         self.assertEqual(r_reg.status_code, 200)
         reg_js = r_reg.json()
+        self.assertEqual(reg_js["active_model_id"], "proposed_7mod")
         self.assertGreaterEqual(len(reg_js["models"]), 10)
         self.assertEqual(len(reg_js["models"][0]["sha256_hash"]), 64)
 
         r_prev = self.client.post(
             "/mlops/switch-preview",
             headers={"Authorization": f"Bearer {tok_adm}"},
-            json={"target_model_id": "final_proposed_7mod"},
+            json={"target_model_id": "proposed_7mod"},
         )
         self.assertEqual(r_prev.status_code, 200)
         self.assertTrue(r_prev.json()["valid_target"])

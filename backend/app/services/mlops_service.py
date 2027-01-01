@@ -20,9 +20,10 @@ from ..schemas.operations import (
 from .inference_service import CDSSInferenceService
 
 _INPUT_SHAPES: Dict[str, str] = {
-    "final_proposed_7mod": "Tokens (1, 7, 128) + Mask M_i (1, 7) + Raw EHR (1, 30) + RNA PCA-16 (1, 16)",
+    "proposed_7mod": "Tokens (1, 7, 128) + Mask M_i (1, 7) + Raw EHR (1, 30) + RNA PCA-16 (1, 16)",
+    "proposed_legacy_alias": "Tokens (1, 7, 128) + Mask M_i (1, 7) + Raw EHR (1, 30) + RNA PCA-16 (1, 16)",
     "concat_baseline": "Concatenated Tokens (1, 896) + EHR (1, 30) + RNA (1, 16)",
-    "late_fusion": "7 Detached Active Expert Logits (1, 7, 2)",
+    "late_fusion_baseline": "7 Detached Active Expert Logits (1, 7, 2)",
     "mammography": "RGB Image Tensor (1, 3, 224, 224)",
     "ultrasound": "RGB Image Tensor (1, 3, 224, 224)",
     "histopathology_idc": "RGB Patch Tensor (1, 3, 224, 224)",
@@ -70,11 +71,11 @@ class MLOpsService:
                 continue
             val = float(mean_ms)
             if "unified 7-modality core" in comp:
-                latency_map["final_proposed_7mod"] = val
+                latency_map["proposed_7mod"] = val
             elif "concatfusionnet" in comp:
                 latency_map["concat_baseline"] = val
             elif "latefusionensemble" in comp:
-                latency_map["late_fusion"] = val
+                latency_map["late_fusion_baseline"] = val
             elif "mammography" in comp:
                 latency_map["mammography"] = val
             elif "ultrasound" in comp:
@@ -94,7 +95,7 @@ class MLOpsService:
         for entry in models_resp.models:
             ckpt_path = resolve_project_path(entry.checkpoint_path)
             sha = self._get_hash(ckpt_path) if ckpt_path.is_file() else "unavailable"
-            is_active = entry.model_id == "final_proposed_7mod"
+            is_active = entry.model_id == "proposed_7mod"
             auc_val = entry.metrics.get("oof_roc_auc") or entry.metrics.get("roc_auc") or entry.metrics.get("cv_roc_auc_mean_sd")
             out_classes = (
                 ["diagnosis (Benign/Malignant)", "t_stage (T1/T2+)", "survival (Low/High Risk)"]
@@ -123,7 +124,7 @@ class MLOpsService:
                     memory_mb=entry.file_size_mb,
                     cpu_mean_latency_ms=latency_map.get(entry.model_id),
                     evaluated_auc=str(auc_val) if auc_val is not None else None,
-                    switch_supported=(entry.model_id in ("final_proposed_7mod", "concat_baseline", "late_fusion")),
+                    switch_supported=(entry.model_id in ("proposed_7mod", "concat_baseline", "late_fusion_baseline")),
                 )
             )
 

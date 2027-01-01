@@ -27,6 +27,7 @@
   <a href="#system-architecture">Architecture</a> &bull;
   <a href="#real-datasets--leak-free-splits">Datasets</a> &bull;
   <a href="#verified-model-performance">Benchmarks &amp; Figures</a> &bull;
+  <a href="#ieee-research-publication">IEEE Publication</a> &bull;
   <a href="#enterprise-saas-platform">SaaS &amp; MLOps</a> &bull;
   <a href="#advanced-explainable-ai">Counterfactual XAI</a> &bull;
   <a href="#quickstart-local-setup">Quickstart</a> &bull;
@@ -106,7 +107,7 @@ flowchart TD
 | **API Backend** | [`backend/`](backend) | FastAPI app factory, startup validation (`ensure_ephemeral_runtime_dirs`, `run_startup_validation`), PBKDF2-HMAC-SHA256 + HS256 JWT + SQLite `revoked_tokens`, sliding-window rate limiter, in-memory Pillow Grad-CAM overlays, 2-page Matplotlib PDF report generator |
 | **Cloud Artifacts** | [`backend/artifacts/`](backend/artifacts) | Pre-fitted non-PHI tabular scalers (`tabular_runtime_meta.json`, `tabular_runtime_state.npz`) + `4` held-out demo preset JSONs backing `7` showcase cases |
 | **Web Frontend** | [`frontend/`](frontend) | React 19 + TypeScript + Vite SPA, `lazyWithRetry` + `vite:preloadError` chunk recovery, `ErrorBoundary` recovery UI, URL/retry hardening (`env.ts`, `api.ts`), and custom SaaS component library |
-| **Verification** | [`tests/`](tests) | `62` automated `unittest` cases spanning splits, preprocessing, unimodal experts, multimodal fusion, XAI faithfulness, FastAPI auth/RBAC/CRUD/PDF endpoints, and Render/Vercel cloud config |
+| **Verification** | [`tests/`](tests) | `81` automated `unittest` cases spanning splits, preprocessing, unimodal experts, multimodal fusion, XAI faithfulness, FastAPI auth/RBAC/CRUD/PDF endpoints, and Render/Vercel cloud config |
 
 ---
 
@@ -338,7 +339,7 @@ npm run dev                  # Opens at http://127.0.0.1:5173
 ## Testing & Verification
 
 ```bash
-# 1. Full 62-test suite (data splits, pipeline, 7 experts, fusion, XAI, FastAPI Auth/RBAC/CRUD, cloud readiness)
+# 1. Full 81-test suite (data splits, pipeline, 7 experts, fusion, XAI, FastAPI Auth/RBAC/CRUD, cloud readiness)
 python -m unittest discover -s tests -v
 
 # 2. Live Uvicorn end-to-end HTTP + inference smoke check
@@ -412,8 +413,8 @@ BreastCancer-Multimodal-AI/
 ├── src/                         # Frozen ML research framework (data, models, fusion, XAI, calibration)
 ├── configs/                     # YAML pipeline, model, training, and XAI configs
 ├── outputs/final_experiments/   # Frozen verified checkpoints, evaluation CSVs & scientific plots
-├── tests/                       # 62-test automated verification suite
-├── docs/                        # API, architecture, model cards, deployment & reproducibility docs
+├── tests/                       # 81-test automated verification suite
+├── docs/                        # API, architecture, model cards, deployment, reproducibility & docs/research/ IEEE package
 ├── BreastCancer_Multimodal_AI_Master.ipynb
 ├── CITATION.cff
 ├── LICENSE
@@ -435,6 +436,50 @@ BreastCancer-Multimodal-AI/
 2. **Ultrasound Noise Sensitivity (`n = 116`):** Clean `BUSI` achieves `0.7689` ROC-AUC, while heavy synthetic Gaussian/Salt & Pepper/Speckle corruptions lower sensitivity and trigger clinician escalation.
 3. **Backup & Disaster Recovery:** Documented WAL SQLite online backups, PostgreSQL `pg_dump`, SHA-256 MLOps verification, and RTO/RPO procedures live in [`docs/operations/BACKUP_AND_RECOVERY.md`](docs/operations/BACKUP_AND_RECOVERY.md).
 4. **Roadmap:** Multi-institutional prospective federated validation (`N > 500`), managed PostgreSQL + encrypted object archival for audit snapshots, speckle-aware ultrasound augmentation, and DICOM/HL7 FHIR adapters.
+
+---
+
+## IEEE Research Publication
+
+**IEEE Manuscript Status:** **Publication Package Complete & Independently Audited (`[1]`–`[19]` Sequential Citations, 13 Vector/300-DPI Figures, 12 Markdown & LaTeX Tables)**
+
+### Research Highlights
+- **Leak-Free Two-Track Consolidation:** Harmonizes `2,685` clean patients (`477,815` clean records; collision `8913` prevented; `train∩val = train∩test = val∩test = 0`), strictly separating naturally paired `TCGA-BRCA` (`n = 122`, $k \in \{2,3,4\}$) from standalone Track B clinical cohorts (`k = 1`).
+- **Detached Lightweight Fusion (`Unified7ModalityFusionNet`):** `85,638` core parameters (`0.327 MB`), `0.4356 MFLOPs`, and `1.579 ms` mean CPU latency (`2.601 ms` p95) on an Intel CPU host—over `160×` smaller than the isolated `GSE45827` microarray encoder (`14.11M` params).
+- **Mathematically Verified Masking & Fold-Isolated PCA-16:** `-inf` logit masking enforces $w_{\text{absent}} = 0.0$ verbatim across all missing modalities (`75` absent EHR, `7` absent histopathology), lifting 5-fold TCGA CV ROC-AUC from `0.4962 ± 0.0629` (`raw_331`) to `0.5701 ± 0.1027` (`OOF AUC 0.5286`, `PR-AUC 0.6426`, `F1 0.6443`) while disclosing non-significant DeLong tests (`p = 0.0958` vs Concat, `p = 0.5476` vs LateFusion at `n = 122`).
+- **Calibration & Causal XAI Faithfulness:** Validation-fit temperature scaling lowers OOF ECE by `63.3%` (`0.3408` → `0.1250`), 20-pass MC dropout routes `46.72%` of uncertain cases to Tier 3 escalation, and drop-one perturbation confirms `26.5×` sensitivity for top-weighted slots (`36.07%` vs `0.82%` decision flips).
+
+### IEEE Publication Artifacts (`docs/research/`)
+- **Complete IEEE Paper Draft:** [`docs/research/IEEE_MANUSCRIPT.md`](docs/research/IEEE_MANUSCRIPT.md)
+- **Claim Validation Matrix (`Claim → Evidence → Experiment → Result`):** [`docs/research/CLAIM_VALIDATION_MATRIX.md`](docs/research/CLAIM_VALIDATION_MATRIX.md)
+- **Experimental & Statistical Validation Reports:** [`docs/research/EXPERIMENTAL_VALIDATION_REPORT.md`](docs/research/EXPERIMENTAL_VALIDATION_REPORT.md) &bull; [`docs/research/STATISTICAL_VALIDATION_REPORT.md`](docs/research/STATISTICAL_VALIDATION_REPORT.md)
+- **12 Publication Tables (Markdown & LaTeX):** [`docs/research/tables/PUBLICATION_TABLES.md`](docs/research/tables/PUBLICATION_TABLES.md) &bull; [`docs/research/tables/publication_tables.tex`](docs/research/tables/publication_tables.tex)
+- **Peer-Review Audit, Reproducibility & Checklists:** [`docs/research/IEEE_REVIEWER_AUDIT.md`](docs/research/IEEE_REVIEWER_AUDIT.md) &bull; [`docs/research/REPRODUCIBILITY_PACKAGE.md`](docs/research/REPRODUCIBILITY_PACKAGE.md) &bull; [`docs/research/PUBLICATION_AND_REVIEWER_CHECKLIST.md`](docs/research/PUBLICATION_AND_REVIEWER_CHECKLIST.md)
+
+### Selected Publication Figures (`docs/research/figures/`, Vector SVG + 300-DPI PNG)
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Fig. 1 — System &amp; CDSS Architecture</strong><br />
+      <img src="docs/research/figures/fig01_system_architecture.png" alt="System Architecture" />
+    </td>
+    <td align="center" width="50%">
+      <strong>Fig. 2 — Masked Gated Attention Core</strong><br />
+      <img src="docs/research/figures/fig02_fusion_architecture.png" alt="Fusion Architecture" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Fig. 6 — Track A &amp; Track B ROC / PR Curves</strong><br />
+      <img src="docs/research/figures/fig06_roc_and_pr_curves.png" alt="ROC and PR Curves" />
+    </td>
+    <td align="center" width="50%">
+      <strong>Fig. 12 — Attention, Faithfulness &amp; SHAP XAI</strong><br />
+      <img src="docs/research/figures/fig12_xai_attention_faithfulness_shap.png" alt="Multimodal XAI Suite" />
+    </td>
+  </tr>
+</table>
 
 ---
 

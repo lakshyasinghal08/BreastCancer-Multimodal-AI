@@ -5,19 +5,23 @@ from __future__ import annotations
 import csv
 import io
 import json
-import os
+import queue
 import shutil
 import sqlite3
+import tempfile
 import threading
+import time
 import uuid
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Deque, Dict, List, Optional
 
 from src.utils.paths import get_project_root
 
 from ..core.config import get_settings
 from ..core.logging import get_logger
+from ..database.connection import resolve_sqlite_path
 from ..database.session import db_session_scope
 from ..schemas.operations import (
     AdminOverviewResponse,
@@ -31,32 +35,102 @@ from ..schemas.operations import (
 
 logger = get_logger("mammosense.observability")
 
-_IN_FLIGHT_LOCK = threading.Lock()
+_STATE_LOCK = threading.Lock()
 _IN_FLIGHT_COUNT = 0
 _RECENT_LATENCIES: Deque[float] = deque(maxlen=500)
+_LIVE_LOGS_BY_DB: Dict[str, Deque[Dict[str, Any]]] = defaultdict(lambda: deque(maxlen=1000))
+_LIVE_METRICS_BY_DB: Dict[str, Deque[Dict[str, Any]]] = defaultdict(lambda: deque(maxlen=2000))
+
+_PERSIST_QUEUE: "queue.SimpleQueue[tuple[Optional[str], Dict[str, Any], Dict[str, Any]]]" = queue.SimpleQueue()
+_WRITER_STARTED = False
+
+
+def _ensure_writer_thread() -> None:
+    global _WRITER_STARTED
+    with _STATE_LOCK:
+        if _WRITER_STARTED:
+            return
+        _WRITER_STARTED = True
+        t = threading.Thread(target=_background_db_writer, name="mammosense-obs-writer", daemon=True)
+        t.start()
+
+
+def _background_db_writer() -> None:
+    """Persist queued HTTP telemetry cleanly on one dedicated background thread after response commit."""
+    while True:
+        db_url, metric_row, log_row = _PERSIST_QUEUE.get()
+        time.sleep(0.02)  # Allow request-scoped get_db() transaction to close cleanly
+        try:
+            with db_session_scope(db_url) as conn:
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO request_metrics (
+                        id, request_id, user_id, method, endpoint, status_code,
+                        latency_ms, model_time_ms, is_prediction, error_code, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        metric_row["id"],
+                        metric_row["request_id"],
+                        metric_row["user_id"],
+                        metric_row["method"],
+                        metric_row["endpoint"],
+                        metric_row["status_code"],
+                        metric_row["latency_ms"],
+                        metric_row["model_time_ms"],
+                        metric_row["is_prediction"],
+                        metric_row["error_code"],
+                        metric_row["created_at"],
+                    ),
+                )
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO audit_logs (
+                        id, event_type, request_id, user_id, endpoint, method,
+                        status_code, latency_ms, model_time_ms, level, message, detail_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        log_row["id"],
+                        log_row["event_type"],
+                        log_row["request_id"],
+                        log_row["user_id"],
+                        log_row["endpoint"],
+                        log_row["method"],
+                        log_row["status_code"],
+                        log_row["latency_ms"],
+                        log_row["model_time_ms"],
+                        log_row["level"],
+                        log_row["message"],
+                        log_row["detail_json"],
+                        log_row["created_at"],
+                    ),
+                )
+        except Exception as exc:
+            logger.debug("Non-fatal background observability write skip: %s", exc)
 
 
 def increment_in_flight() -> int:
     global _IN_FLIGHT_COUNT
-    with _IN_FLIGHT_LOCK:
+    with _STATE_LOCK:
         _IN_FLIGHT_COUNT += 1
         return _IN_FLIGHT_COUNT
 
 
 def decrement_in_flight() -> int:
     global _IN_FLIGHT_COUNT
-    with _IN_FLIGHT_LOCK:
+    with _STATE_LOCK:
         _IN_FLIGHT_COUNT = max(0, _IN_FLIGHT_COUNT - 1)
         return _IN_FLIGHT_COUNT
 
 
 def get_queue_depth() -> int:
-    with _IN_FLIGHT_LOCK:
+    with _STATE_LOCK:
         return _IN_FLIGHT_COUNT
 
 
 def get_live_latency_stats() -> tuple[Optional[float], Optional[float]]:
-    with _IN_FLIGHT_LOCK:
+    with _STATE_LOCK:
         vals = sorted(_RECENT_LATENCIES)
     if not vals:
         return None, None
@@ -99,15 +173,21 @@ def record_http_observation(
     error_code: Optional[str],
     database_url: Optional[str] = None,
 ) -> None:
-    """Persist structured HTTP audit & monitoring metrics cleanly without blocking caller."""
-    with _IN_FLIGHT_LOCK:
-        _RECENT_LATENCIES.append(float(latency_ms))
-
-    # Avoid logging noise from polling /health or /ready every 30s unless anomalous (>=400)
-    if endpoint in ("/health", "/ready") and status_code < 400:
-        return
+    """Record lock-free in-memory telemetry immediately and queue SQLite persistence asynchronously."""
+    db_url = database_url or get_settings().database_url
+    try:
+        db_key = str(resolve_sqlite_path(db_url))
+    except Exception:
+        db_key = db_url
 
     now_iso = datetime.now(timezone.utc).isoformat()
+    with _STATE_LOCK:
+        _RECENT_LATENCIES.append(float(latency_ms))
+
+    # Avoid logging routine healthy probe polls unless anomalous (>=400)
+    if endpoint in ("/health", "/ready", "/api/v1/health", "/api/v2/health") and status_code < 400:
+        return
+
     is_pred = 1 if (endpoint.endswith("/predict") or endpoint.startswith("/demo/run/")) and status_code < 400 else 0
     level = "ERROR" if status_code >= 500 else ("WARNING" if status_code >= 400 else "INFO")
     event_type = (
@@ -121,98 +201,122 @@ def record_http_observation(
     if error_code:
         msg += f" code={error_code}"
 
-    detail_obj = {"error_code": error_code} if error_code else None
-    try:
-        with db_session_scope(database_url) as conn:
-            conn.execute(
-                """
-                INSERT INTO request_metrics (
-                    id, request_id, user_id, method, endpoint, status_code,
-                    latency_ms, model_time_ms, is_prediction, error_code, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    uuid.uuid4().hex,
-                    request_id,
-                    user_id,
-                    method,
-                    endpoint,
-                    int(status_code),
-                    round(float(latency_ms), 2),
-                    round(float(model_time_ms), 2) if model_time_ms is not None else None,
-                    is_pred,
-                    error_code,
-                    now_iso,
-                ),
-            )
-            conn.execute(
-                """
-                INSERT INTO audit_logs (
-                    id, event_type, request_id, user_id, endpoint, method,
-                    status_code, latency_ms, model_time_ms, level, message, detail_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    uuid.uuid4().hex,
-                    event_type,
-                    request_id,
-                    user_id,
-                    endpoint,
-                    method,
-                    int(status_code),
-                    round(float(latency_ms), 2),
-                    round(float(model_time_ms), 2) if model_time_ms is not None else None,
-                    level,
-                    msg,
-                    json.dumps(detail_obj) if detail_obj else None,
-                    now_iso,
-                ),
-            )
-    except Exception as exc:
-        logger.debug("Non-fatal observability DB write skip: %s", exc)
+    detail_str = json.dumps({"error_code": error_code}) if error_code else None
+    metric_row: Dict[str, Any] = {
+        "id": uuid.uuid4().hex,
+        "request_id": request_id,
+        "user_id": user_id,
+        "method": method,
+        "endpoint": endpoint,
+        "status_code": int(status_code),
+        "latency_ms": round(float(latency_ms), 2),
+        "model_time_ms": round(float(model_time_ms), 2) if model_time_ms is not None else None,
+        "is_prediction": is_pred,
+        "error_code": error_code,
+        "created_at": now_iso,
+    }
+    log_row: Dict[str, Any] = {
+        "id": uuid.uuid4().hex,
+        "event_type": event_type,
+        "request_id": request_id,
+        "user_id": user_id,
+        "endpoint": endpoint,
+        "method": method,
+        "status_code": int(status_code),
+        "latency_ms": round(float(latency_ms), 2),
+        "model_time_ms": round(float(model_time_ms), 2) if model_time_ms is not None else None,
+        "level": level,
+        "message": msg,
+        "detail_json": detail_str,
+        "created_at": now_iso,
+    }
+
+    with _STATE_LOCK:
+        _LIVE_METRICS_BY_DB[db_key].append(metric_row)
+        _LIVE_LOGS_BY_DB[db_key].append(log_row)
+
+    # Only persist async to non-ephemeral DBs so temp test dirs never hold open file handles on Windows
+    tmp_prefix = str(Path(tempfile.gettempdir()).resolve()).lower()
+    if ":memory:" not in db_key.lower() and tmp_prefix not in db_key.lower():
+        _ensure_writer_thread()
+        _PERSIST_QUEUE.put((db_url, metric_row, log_row))
 
 
 class ObservabilityService:
-    """Queries structured audit logs, usage metrics, and admin overviews from SQLite."""
+    """Queries structured audit logs, usage metrics, and admin overviews seamlessly across live + DB state."""
 
     @staticmethod
+    def _active_db_key() -> str:
+        try:
+            return str(resolve_sqlite_path(get_settings().database_url))
+        except Exception:
+            return get_settings().database_url
+
+    @classmethod
+    def _merged_logs(cls, db: sqlite3.Connection) -> List[Dict[str, Any]]:
+        db_key = cls._active_db_key()
+        db_rows = [dict(r) for r in db.execute("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 1000").fetchall()]
+        seen_ids = {str(r["id"]) for r in db_rows}
+        with _STATE_LOCK:
+            live_rows = list(_LIVE_LOGS_BY_DB.get(db_key, ()))
+        for row in live_rows:
+            if str(row["id"]) not in seen_ids:
+                db_rows.append(dict(row))
+                seen_ids.add(str(row["id"]))
+        db_rows.sort(key=lambda r: str(r["created_at"]), reverse=True)
+        return db_rows
+
+    @classmethod
+    def _merged_metrics(cls, db: sqlite3.Connection) -> List[Dict[str, Any]]:
+        db_key = cls._active_db_key()
+        db_rows = [
+            dict(r)
+            for r in db.execute(
+                "SELECT id, status_code, latency_ms, model_time_ms, is_prediction, created_at FROM request_metrics ORDER BY created_at ASC"
+            ).fetchall()
+        ]
+        seen_ids = {str(r["id"]) for r in db_rows}
+        with _STATE_LOCK:
+            live_rows = list(_LIVE_METRICS_BY_DB.get(db_key, ()))
+        for row in live_rows:
+            if str(row["id"]) not in seen_ids:
+                db_rows.append(dict(row))
+                seen_ids.add(str(row["id"]))
+        db_rows.sort(key=lambda r: str(r["created_at"]))
+        return db_rows
+
+    @classmethod
     def get_audit_logs(
+        cls,
         db: sqlite3.Connection,
         *,
         level: Optional[str] = None,
         search: Optional[str] = None,
         limit: int = 100,
     ) -> AuditLogsResponse:
-        total_logs = int(db.execute("SELECT COUNT(*) FROM audit_logs").fetchone()[0])
-        error_count = int(db.execute("SELECT COUNT(*) FROM audit_logs WHERE level = 'ERROR'").fetchone()[0])
-        warning_count = int(db.execute("SELECT COUNT(*) FROM audit_logs WHERE level = 'WARNING'").fetchone()[0])
+        all_rows = cls._merged_logs(db)
+        error_count = sum(1 for r in all_rows if str(r["level"]) == "ERROR")
+        warning_count = sum(1 for r in all_rows if str(r["level"]) == "WARNING")
 
-        clauses: List[str] = []
-        params: List[Any] = []
+        filtered = all_rows
         if level and level.strip():
-            clauses.append("level = ?")
-            params.append(level.strip().upper())
+            lvl_up = level.strip().upper()
+            filtered = [r for r in filtered if str(r["level"]).upper() == lvl_up]
         if search and search.strip():
-            like = f"%{search.strip()}%"
-            clauses.append("(endpoint LIKE ? OR message LIKE ? OR COALESCE(request_id, '') LIKE ? OR COALESCE(user_id, '') LIKE ?)")
-            params.extend([like, like, like, like])
+            q = search.strip().lower()
+            filtered = [
+                r
+                for r in filtered
+                if q in str(r["endpoint"]).lower()
+                or q in str(r["message"]).lower()
+                or q in str(r.get("request_id") or "").lower()
+                or q in str(r.get("user_id") or "").lower()
+            ]
 
-        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        filtered_count = int(db.execute(f"SELECT COUNT(*) FROM audit_logs {where_sql}", params).fetchone()[0])
         bounded_limit = max(1, min(500, int(limit)))
-        rows = db.execute(
-            f"""
-            SELECT * FROM audit_logs
-            {where_sql}
-            ORDER BY created_at DESC
-            LIMIT ?
-            """,
-            [*params, bounded_limit],
-        ).fetchall()
-
         logs: List[AuditLogItem] = []
-        for r in rows:
-            raw_detail = r["detail_json"]
+        for r in filtered[:bounded_limit]:
+            raw_detail = r.get("detail_json")
             parsed_detail: Optional[Dict[str, Any]] = None
             if raw_detail:
                 try:
@@ -223,13 +327,13 @@ class ObservabilityService:
                 AuditLogItem(
                     id=str(r["id"]),
                     event_type=str(r["event_type"]),
-                    request_id=r["request_id"],
-                    user_id=r["user_id"],
+                    request_id=r.get("request_id"),
+                    user_id=r.get("user_id"),
                     endpoint=str(r["endpoint"]),
                     method=str(r["method"]),
                     status_code=int(r["status_code"]),
                     latency_ms=float(r["latency_ms"]),
-                    model_time_ms=float(r["model_time_ms"]) if r["model_time_ms"] is not None else None,
+                    model_time_ms=float(r["model_time_ms"]) if r.get("model_time_ms") is not None else None,
                     level=str(r["level"]),
                     message=str(r["message"]),
                     detail_json=parsed_detail,
@@ -238,8 +342,8 @@ class ObservabilityService:
             )
 
         return AuditLogsResponse(
-            total_logs=total_logs,
-            filtered_count=filtered_count,
+            total_logs=len(all_rows),
+            filtered_count=len(filtered),
             error_count=error_count,
             warning_count=warning_count,
             logs=logs,
@@ -259,9 +363,7 @@ class ObservabilityService:
 
     @classmethod
     def get_monitoring_metrics(cls, db: sqlite3.Connection) -> MonitoringMetricsResponse:
-        req_rows = db.execute(
-            "SELECT status_code, latency_ms, model_time_ms, is_prediction, created_at FROM request_metrics ORDER BY created_at ASC"
-        ).fetchall()
+        req_rows = cls._merged_metrics(db)
 
         total_reqs = len(req_rows)
         pred_reqs = sum(1 for r in req_rows if int(r["is_prediction"]) == 1)
@@ -271,10 +373,9 @@ class ObservabilityService:
         latencies = sorted(float(r["latency_ms"]) for r in req_rows)
         avg_lat = round(sum(latencies) / len(latencies), 2) if latencies else 0.0
         p95_lat = round(latencies[min(len(latencies) - 1, int(round(0.95 * (len(latencies) - 1))))], 2) if latencies else 0.0
-        model_times = [float(r["model_time_ms"]) for r in req_rows if r["model_time_ms"] is not None]
+        model_times = [float(r["model_time_ms"]) for r in req_rows if r.get("model_time_ms") is not None]
         avg_model = round(sum(model_times) / len(model_times), 2) if model_times else None
 
-        # Bucket by Day, ISO Week, and Month purely from real timestamps
         daily_map: Dict[str, List[int]] = {}
         weekly_map: Dict[str, List[int]] = {}
         monthly_map: Dict[str, List[int]] = {}
@@ -336,8 +437,9 @@ class ObservabilityService:
             triage_distribution=cls._to_dist_buckets(triage_counts),
         )
 
-    @staticmethod
+    @classmethod
     def get_admin_overview(
+        cls,
         db: sqlite3.Connection,
         *,
         model_ready: bool,
@@ -370,7 +472,7 @@ class ObservabilityService:
         total_patients = int(db.execute("SELECT COUNT(*) FROM patients").fetchone()[0])
         total_cases = int(db.execute("SELECT COUNT(*) FROM clinical_cases").fetchone()[0])
         total_reports = int(db.execute("SELECT COUNT(*) FROM diagnostic_reports").fetchone()[0])
-        total_logs = int(db.execute("SELECT COUNT(*) FROM audit_logs").fetchone()[0])
+        total_logs = len(cls._merged_logs(db))
 
         recent_reps = [
             {
