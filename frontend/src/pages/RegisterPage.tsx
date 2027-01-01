@@ -11,6 +11,8 @@ export function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("doctor");
+  const [organizationName, setOrganizationName] = useState("");
+  const [hospitalCode, setHospitalCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -32,6 +34,8 @@ export function RegisterPage() {
         email: email.trim(),
         password,
         role,
+        organization_name: organizationName.trim() || undefined,
+        hospital_code: hospitalCode.trim().toUpperCase() || undefined,
       });
       navigate("/workspace", { replace: true });
     } catch (err) {
@@ -93,7 +97,7 @@ export function RegisterPage() {
 
           <div className="form-group">
             <label htmlFor="reg-role" className="form-label">
-              Clinical Role
+              Healthcare Role
             </label>
             <select
               id="reg-role"
@@ -101,10 +105,43 @@ export function RegisterPage() {
               value={role}
               onChange={(e) => setRole(e.target.value as UserRole)}
             >
-              <option value="doctor">Doctor (Clinician / Radiologist)</option>
-              <option value="researcher">Researcher (Oncology Evaluation)</option>
-              <option value="admin">Admin (Workspace Supervisor)</option>
+              <option value="doctor">Doctor (Attending Oncologist / Clinician)</option>
+              <option value="radiologist">Radiologist (Imaging Specialist)</option>
+              <option value="researcher">Researcher (Anonymized Validation)</option>
+              <option value="nurse">Nurse / Care Assistant</option>
+              <option value="org_admin">Organization Admin (Hospital Lead)</option>
+              <option value="admin">Workspace Admin</option>
+              <option value="demo_user">Demo User (Read-Only)</option>
             </select>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: "0.65rem" }}>
+            <div className="form-group">
+              <label htmlFor="reg-org" className="form-label">
+                Hospital / Organization (Optional)
+              </label>
+              <input
+                id="reg-org"
+                type="text"
+                className="input-field"
+                placeholder="e.g., Metro Oncology Hospital"
+                value={organizationName}
+                onChange={(e) => setOrganizationName(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="reg-code" className="form-label">
+                Hospital Code (Opt)
+              </label>
+              <input
+                id="reg-code"
+                type="text"
+                className="input-field"
+                placeholder="METRO-01"
+                value={hospitalCode}
+                onChange={(e) => setHospitalCode(e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="form-group">

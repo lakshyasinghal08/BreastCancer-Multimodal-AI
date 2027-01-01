@@ -23,7 +23,44 @@ Clean layered FastAPI backend cleanly separated from ML training scripts:
 
 ## 3. Production SaaS Frontend (`frontend/src/`)
 Code-split React + TypeScript + Vite architecture:
-- `context/` & `hooks/`: `AuthContext` (JWT session management), `ToastContext` (`aria-live` feedback), `useResearchDemo` (one-click flagship demo runner), `useHealthStatus`, `useAsyncResource`.
-- `layouts/` (`MainLayout.tsx` with skip-to-content link, transitions & `GuidedTour`) & `components/` (`Navbar`, `Footer`, `SampleCaseModal`, `GuidedTour`, `clinical-assistant/*`, `research/*`, `explainability/*`, `ProtectedRoute`, `MissingModalityPanel`, `CalibrationUncertaintyPanel`, `ClinicalSafetyBanner`, `ErrorBoundary`).
-- `pages/` (lazy-loaded with `lazyWithRetry`): `HomePage`, `DemoPatientsPage` (`/demo-patients`), `LoginPage`, `RegisterPage`, `WorkspacePage`, `PatientsPage`, `CasesPage`, `AnalyzePage`, `ResultPage`, `ExplainabilityPage`, `AdvancedExplainabilityPage` (`/advanced-explainability`), `ReportsPage`, `ResearchPage`, `ResearchDashboardPage` (`/research-dashboard`), `DatasetExplorerPage` (`/dataset-explorer`), `ArchitecturePage`, `SystemStatusPage`, `ProfilePage`.
-- `services/api.ts`: Centralized HTTP client with request timeout, transient cold-start retries, client-side caching (`models`, `benchmarks`, `demo/cases`), and Blob PDF downloads.
+- `context/` & `hooks/`: `AuthContext` (JWT session + enterprise permissions), `ToastContext` (`aria-live` feedback), `useResearchDemo` (one-click flagship demo runner), `useHealthStatus`, `useAsyncResource`.
+- `layouts/` (`MainLayout.tsx` with skip-to-content link, transitions & `GuidedTour`) & `components/` (`Navbar`, `Footer`, `Breadcrumbs`, `SampleCaseModal`, `GuidedTour`, `clinical-assistant/*`, `research/*`, `explainability/*`, `ProtectedRoute`, `MissingModalityPanel`, `CalibrationUncertaintyPanel`, `ClinicalSafetyBanner`, `ErrorBoundary`).
+- `features/` (Enterprise Hospital SaaS modules):
+  - `features/organization/`: `OrganizationDashboardPage`, `DepartmentsPage`, `UserManagementPage`, `RolePermissionsPage`.
+  - `features/workflow/`: `CaseWorkflowPanel` (Specialist assignment, Doctor/Radiologist review approval, chronological case timeline).
+  - `features/collaboration/`: `CollaborationPanel` (Structured versioned clinical notes & organization-private `@mention` discussion threads).
+  - `features/audit/`: `EnterpriseAuditDashboardPage` (Searchable hospital audit ledger).
+- `pages/` (lazy-loaded with `lazyWithRetry`): `HomePage`, `DemoPatientsPage`, `LoginPage`, `RegisterPage`, `WorkspacePage`, `PatientsPage`, `CasesPage`, `AnalyzePage`, `ResultPage`, `ExplainabilityPage`, `AdvancedExplainabilityPage`, `ReportsPage`, `ResearchPage`, `ResearchDashboardPage`, `DatasetExplorerPage`, `ArchitecturePage`, `SystemStatusPage`, `AdminDashboardPage`, `MonitoringPage`, `MLOpsPage`, `LogsPage`, `ProfilePage`.
+- `services/api.ts`: Centralized HTTP client with request timeout, transient cold-start retries, client-side caching, Blob PDF/CSV downloads, and typed enterprise REST methods.
+
+## 4. Enterprise Multi-Tenancy, Role & Database Diagrams
+
+```mermaid
+flowchart TB
+    PLATFORM[Platform / Super Admin] --> ORGA[Organization A - Hospital]
+    PLATFORM --> ORGB[Organization B - Clinic]
+    ORGA --> DEPT1[Radiology / Oncology / Pathology]
+    DEPT1 --> USERSA[Org Admin · Doctors · Radiologists · Nurses · Researchers]
+    USERSA --> PATSA[Org-Isolated Patients]
+    PATSA --> CASESA[Clinical Cases -> Assignment -> AI -> Review -> Approved]
+    CASESA --> COLLAB[Notes · Comments · Timeline · PDF Reports · Audit Trail]
+```
+
+```mermaid
+erDiagram
+    organizations ||--o{ departments : has
+    organizations ||--o{ users : employs
+    organizations ||--o{ patients : owns
+    departments ||--o{ department_members : groups
+    users ||--o{ department_members : joins
+    patients ||--o{ clinical_cases : contains
+    clinical_cases ||--o{ case_assignments : assigns
+    clinical_cases ||--o{ clinical_notes : records
+    clinical_cases ||--o{ case_comments : discusses
+    clinical_cases ||--o{ case_timeline_events : tracks
+    clinical_cases ||--o{ diagnostic_reports : produces
+    users ||--o{ notifications : receives
+    organizations ||--o{ enterprise_audit_logs : logs
+```
+
+For deep RBAC matrices and isolation contracts, see [`ENTERPRISE_ARCHITECTURE.md`](ENTERPRISE_ARCHITECTURE.md).

@@ -36,7 +36,7 @@ def get_admin_logs(
     level: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
-    _admin=Depends(require_roles("admin")),
+    _admin=Depends(require_roles("admin", "org_admin", "super_admin")),
     db: sqlite3.Connection = Depends(get_db),
 ) -> AuditLogsResponse:
     """Admin-only structured HTTP, inference & security audit log stream."""
@@ -45,7 +45,7 @@ def get_admin_logs(
 
 @router.get("/monitoring/metrics", response_model=MonitoringMetricsResponse)
 def get_monitoring_metrics(
-    _user=Depends(require_roles("doctor", "researcher", "admin")),
+    _user=Depends(require_roles("doctor", "radiologist", "researcher", "nurse", "admin", "org_admin", "super_admin")),
     db: sqlite3.Connection = Depends(get_db),
 ) -> MonitoringMetricsResponse:
     """Return real usage metrics, latency, success/failure rates, and prediction distributions."""
@@ -54,7 +54,7 @@ def get_monitoring_metrics(
 
 @router.get("/admin/overview", response_model=AdminOverviewResponse)
 def get_admin_overview(
-    _admin=Depends(require_roles("admin")),
+    _admin=Depends(require_roles("admin", "org_admin", "super_admin")),
     service: CDSSInferenceService = Depends(get_cdss_service),
     db: sqlite3.Connection = Depends(get_db),
 ) -> AdminOverviewResponse:
@@ -64,7 +64,7 @@ def get_admin_overview(
 
 @router.get("/admin/export")
 def export_admin_statistics(
-    _admin=Depends(require_roles("admin")),
+    _admin=Depends(require_roles("admin", "org_admin", "super_admin")),
     db: sqlite3.Connection = Depends(get_db),
 ) -> Response:
     """Admin-only CSV export of persisted operational summaries (no patient images/passwords)."""
@@ -87,7 +87,7 @@ def get_mlops_registry(
 @router.post("/mlops/switch-preview", response_model=MLOpsSwitchPreviewResponse)
 def preview_model_switch(
     payload: MLOpsSwitchPreviewRequest,
-    _admin=Depends(require_roles("admin")),
+    _admin=Depends(require_roles("admin", "org_admin", "super_admin")),
     mlops: MLOpsService = Depends(_get_mlops_service),
 ) -> MLOpsSwitchPreviewResponse:
     """Admin-only validation preview for blue/green model checkpoint promotion (zero live weight mutation)."""

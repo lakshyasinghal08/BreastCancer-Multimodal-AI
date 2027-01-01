@@ -104,7 +104,17 @@ class BackendSettings:
     gzip_minimum_size: int = 1024
     allowed_image_extensions: Tuple[str, ...] = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff")
     allowed_tasks: Tuple[str, ...] = ("diagnosis", "t_stage", "survival")
-    allowed_roles: Tuple[str, ...] = ("doctor", "researcher", "admin")
+    allowed_roles: Tuple[str, ...] = (
+        "super_admin",
+        "org_admin",
+        "admin",
+        "doctor",
+        "radiologist",
+        "researcher",
+        "nurse",
+        "demo_user",
+        "guest",
+    )
 
     @property
     def uses_default_jwt_secret(self) -> bool:

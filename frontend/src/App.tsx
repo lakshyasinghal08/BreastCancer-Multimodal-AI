@@ -57,6 +57,21 @@ const NotFoundPage = lazyWithRetry(() =>
 const ProfilePage = lazyWithRetry(() =>
   import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
 );
+const OrganizationDashboardPage = lazyWithRetry(() =>
+  import("./features/organization/OrganizationDashboardPage").then((m) => ({ default: m.OrganizationDashboardPage }))
+);
+const DepartmentsPage = lazyWithRetry(() =>
+  import("./features/organization/DepartmentsPage").then((m) => ({ default: m.DepartmentsPage }))
+);
+const UserManagementPage = lazyWithRetry(() =>
+  import("./features/organization/UserManagementPage").then((m) => ({ default: m.UserManagementPage }))
+);
+const RolePermissionsPage = lazyWithRetry(() =>
+  import("./features/organization/RolePermissionsPage").then((m) => ({ default: m.RolePermissionsPage }))
+);
+const EnterpriseAuditDashboardPage = lazyWithRetry(() =>
+  import("./features/audit/EnterpriseAuditDashboardPage").then((m) => ({ default: m.EnterpriseAuditDashboardPage }))
+);
 
 export function App() {
   const { health, healthError, refreshHealth } = useHealthStatus();
@@ -163,6 +178,46 @@ export function App() {
                     element={
                       <ProtectedRoute>
                         <LogsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/organization"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationDashboardPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/departments"
+                    element={
+                      <ProtectedRoute>
+                        <DepartmentsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/users"
+                    element={
+                      <ProtectedRoute>
+                        <UserManagementPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/roles"
+                    element={
+                      <ProtectedRoute>
+                        <RolePermissionsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/audit"
+                    element={
+                      <ProtectedRoute>
+                        <EnterpriseAuditDashboardPage />
                       </ProtectedRoute>
                     }
                   />

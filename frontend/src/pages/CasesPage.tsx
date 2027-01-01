@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PageSkeleton, RetryableError } from "../components/ErrorBoundary";
+import { CollaborationPanel } from "../features/collaboration/CollaborationPanel";
+import { CaseWorkflowPanel } from "../features/workflow/CaseWorkflowPanel";
 import { useToast } from "../hooks/useToast";
 import {
   createCase,
@@ -446,6 +448,15 @@ export function CasesPage() {
               </table>
             </div>
           )}
+
+          <CaseWorkflowPanel
+            caseDetail={selectedCase}
+            onCaseUpdated={() => {
+              void handleInspectCase(selectedCase.id);
+              void loadData();
+            }}
+          />
+          <CollaborationPanel caseId={selectedCase.id} />
         </div>
       )}
     </div>

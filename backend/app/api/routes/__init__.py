@@ -7,6 +7,7 @@ from .auth import router as auth_router
 from .cases import router as cases_router
 from .counterfactual import router as counterfactual_router
 from .demo import router as demo_router
+from .enterprise import router as enterprise_router
 from .inference import router as inference_router
 from .ops import router as ops_router
 from .patients import router as patients_router
@@ -27,4 +28,5 @@ api_router.include_router(demo_router)
 api_router.include_router(assistant_router)
 api_router.include_router(research_router)
 api_router.include_router(ops_router)
+api_router.include_router(enterprise_router)
 api_router.include_router(inference_router)

@@ -14,8 +14,19 @@ import {
 } from "../components/ui";
 import { useAuth } from "../hooks/useAuth";
 import { useResearchDemo } from "../hooks/useResearchDemo";
-import { fetchBenchmarks, fetchHealth, fetchWorkspaceSummary } from "../services/api";
-import type { BenchmarksResponse, HealthResponse, WorkspaceSummaryResponse } from "../types";
+import {
+  fetchBenchmarks,
+  fetchEnterpriseWorkspace,
+  fetchHealth,
+  fetchWorkspaceSummary,
+  markNotificationRead,
+} from "../services/api";
+import type {
+  BenchmarksResponse,
+  EnterpriseWorkspaceResponse,
+  HealthResponse,
+  WorkspaceSummaryResponse,
+} from "../types";
 import { formatPercent } from "../utils/formatters";
 import { formatModalityLabel } from "../utils/validators";
 
@@ -23,6 +34,7 @@ export function WorkspacePage() {
   const { user, logout } = useAuth();
   const { launchingResearchDemo, launchResearchDemo } = useResearchDemo();
   const [summary, setSummary] = useState<WorkspaceSummaryResponse | null>(null);
+  const [entWorkspace, setEntWorkspace] = useState<EnterpriseWorkspaceResponse | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [bench, setBench] = useState<BenchmarksResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,14 +44,16 @@ export function WorkspacePage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [ws, h, b] = await Promise.all([
+      const [ws, h, b, ent] = await Promise.all([
         fetchWorkspaceSummary(),
         fetchHealth(),
         fetchBenchmarks(),
+        fetchEnterpriseWorkspace().catch(() => null),
       ]);
       setSummary(ws);
       setHealth(h);
       setBench(b);
+      setEntWorkspace(ent);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load clinical dashboard.");
     } finally {
@@ -128,22 +142,74 @@ export function WorkspacePage() {
   return (
     <div>
       <SectionHeader
-        eyebrow={`Role: ${user?.role?.toUpperCase() ?? "OPERATOR"} • ${summary?.today_utc ?? "UTC Today"}`}
-        title="Clinical Operations Dashboard"
+        eyebrow={`${entWorkspace?.organization_name ?? user?.organization_name ?? "MammoSense Network"}${entWorkspace?.department_name ? ` • ${entWorkspace.department_name}` : ""} • Role: ${user?.role?.toUpperCase() ?? "OPERATOR"}`}
+        title="Enterprise Clinical Operations Workspace"
         subtitle={
           <>
-            Signed in as <strong>{user?.name}</strong>. Every statistic below reflects live database records and verified PyTorch telemetry.
+            Signed in as <strong>{user?.name}</strong>. Personalized assigned cases, pending reviews, clinical notifications, and live model telemetry.
           </>
         }
         actions={
           <>
+            <Link to="/organization" className="btn">Organization</Link>
             <Link to="/patients" className="btn">Patients</Link>
+            <Link to="/cases" className="btn">Cases</Link>
             <Link to="/reports" className="btn">Reports</Link>
-            <Link to="/research" className="btn">Research</Link>
             <Link to="/analyze" className="btn-primary-nav">+ New Analysis →</Link>
           </>
         }
       />
+
+      {entWorkspace && (
+        <SaasCard className="">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.7rem" }}>
+            <h2 className="card-h" style={{ margin: 0 }}>Personalized Role Queue &amp; Collaboration Alerts</h2>
+            <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+              <StatusBadge tone="info">Pending Reviews: {entWorkspace.pending_reviews_count}</StatusBadge>
+              <StatusBadge tone={entWorkspace.high_risk_cases_count > 0 ? "danger" : "success"}>
+                High Risk: {entWorkspace.high_risk_cases_count}
+              </StatusBadge>
+              <StatusBadge tone="warning">Unread Alerts: {entWorkspace.unread_notifications_count}</StatusBadge>
+            </div>
+          </div>
+
+          {entWorkspace.notifications.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+              {entWorkspace.notifications.slice(0, 4).map((n) => (
+                <div
+                  key={n.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "0.65rem",
+                    padding: "0.55rem 0.75rem",
+                    borderRadius: "8px",
+                    background: n.is_read ? "#f8fafc" : "#eff6ff",
+                    border: "1px solid #e2e8f0",
+                  }}
+                >
+                  <div style={{ fontSize: "0.81rem" }}>
+                    <strong>{n.title}:</strong> {n.message}
+                  </div>
+                  {!n.is_read && (
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      onClick={async () => {
+                        await markNotificationRead(n.id);
+                        void loadDashboard();
+                      }}
+                    >
+                      Mark Read
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </SaasCard>
+      )}
 
       {errorMsg && <ErrorState message={errorMsg} onRetry={() => void loadDashboard()} />}
 

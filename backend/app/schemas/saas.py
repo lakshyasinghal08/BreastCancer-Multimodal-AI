@@ -6,16 +6,41 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-UserRoleLiteral = Literal["doctor", "researcher", "admin"]
+UserRoleLiteral = Literal[
+    "super_admin",
+    "org_admin",
+    "admin",
+    "doctor",
+    "radiologist",
+    "researcher",
+    "nurse",
+    "demo_user",
+    "guest",
+]
 TaskTypeLiteral = Literal["diagnosis", "t_stage", "survival"]
-CaseStatusLiteral = Literal["created", "analyzed", "reviewed", "archived"]
+CaseStatusLiteral = Literal[
+    "created",
+    "analyzed",
+    "reviewed",
+    "archived",
+    "new",
+    "assigned",
+    "processing",
+    "ai_completed",
+    "under_review",
+    "approved",
+]
 
 
 class RegisterRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=120)
     email: str = Field(..., min_length=5, max_length=254)
     password: str = Field(..., min_length=8, max_length=128)
-    role: UserRoleLiteral = Field("doctor", description="Clinical workspace role: doctor | researcher | admin")
+    role: UserRoleLiteral = Field("doctor", description="Healthcare workspace role")
+    organization_id: Optional[str] = Field(None, max_length=120)
+    organization_name: Optional[str] = Field(None, max_length=160)
+    hospital_code: Optional[str] = Field(None, max_length=64)
+    department_id: Optional[str] = Field(None, max_length=120)
 
 
 class LoginRequest(BaseModel):
@@ -28,6 +53,12 @@ class UserPublic(BaseModel):
     name: str
     email: str
     role: str
+    organization_id: str = "org-default"
+    organization_name: Optional[str] = None
+    department_id: Optional[str] = None
+    department_name: Optional[str] = None
+    status: str = "active"
+    permissions: List[str] = Field(default_factory=list)
     created_at: str
 
 
@@ -46,12 +77,18 @@ class LogoutResponse(BaseModel):
 class CreatePatientRequest(BaseModel):
     patient_identifier: str = Field(..., min_length=2, max_length=120)
     notes: Optional[str] = Field(None, max_length=1000)
+    department_id: Optional[str] = Field(None, max_length=120)
+    assigned_doctor_id: Optional[str] = Field(None, max_length=120)
 
 
 class PatientSummaryResponse(BaseModel):
     id: str
     patient_identifier: str
     created_by: str
+    organization_id: str = "org-default"
+    department_id: Optional[str] = None
+    assigned_doctor_id: Optional[str] = None
+    status: str = "active"
     notes: Optional[str] = None
     created_at: str
     case_count: int = 0
@@ -69,6 +106,9 @@ class CreateCaseRequest(BaseModel):
     task_type: TaskTypeLiteral = "diagnosis"
     available_modalities: List[str] = Field(default_factory=list)
     notes: Optional[str] = Field(None, max_length=1000)
+    department_id: Optional[str] = Field(None, max_length=120)
+    assigned_doctor_id: Optional[str] = Field(None, max_length=120)
+    assigned_radiologist_id: Optional[str] = Field(None, max_length=120)
 
 
 class UpdateCaseRequest(BaseModel):
@@ -151,9 +191,14 @@ class CaseSummaryResponse(BaseModel):
     patient_id: str
     patient_identifier: str
     created_by: str
+    organization_id: str = "org-default"
+    department_id: Optional[str] = None
+    assigned_doctor_id: Optional[str] = None
+    assigned_radiologist_id: Optional[str] = None
     available_modalities: List[str]
     task_type: str
     status: str
+    workflow_stage: str = "NEW"
     notes: Optional[str] = None
     created_at: str
     report_count: int = 0
@@ -167,6 +212,10 @@ class PatientDetailResponse(BaseModel):
     id: str
     patient_identifier: str
     created_by: str
+    organization_id: str = "org-default"
+    department_id: Optional[str] = None
+    assigned_doctor_id: Optional[str] = None
+    status: str = "active"
     notes: Optional[str] = None
     created_at: str
     cases: List[CaseSummaryResponse] = Field(default_factory=list)
@@ -177,9 +226,18 @@ class CaseDetailResponse(BaseModel):
     patient_id: str
     patient_identifier: str
     created_by: str
+    organization_id: str = "org-default"
+    department_id: Optional[str] = None
+    assigned_doctor_id: Optional[str] = None
+    assigned_radiologist_id: Optional[str] = None
     available_modalities: List[str]
     task_type: str
     status: str
+    workflow_stage: str = "NEW"
+    reviewed_by: Optional[str] = None
+    reviewed_at: Optional[str] = None
+    approved_by: Optional[str] = None
+    approved_at: Optional[str] = None
     notes: Optional[str] = None
     created_at: str
     reports: List[DiagnosticReportSummary] = Field(default_factory=list)

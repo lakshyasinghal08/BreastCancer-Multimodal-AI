@@ -1,6 +1,25 @@
 export type TaskType = "diagnosis" | "t_stage" | "survival";
-export type UserRole = "doctor" | "researcher" | "admin";
-export type CaseStatus = "created" | "analyzed" | "reviewed" | "archived";
+export type UserRole =
+  | "super_admin"
+  | "org_admin"
+  | "admin"
+  | "doctor"
+  | "radiologist"
+  | "researcher"
+  | "nurse"
+  | "demo_user"
+  | "guest";
+export type CaseStatus =
+  | "created"
+  | "analyzed"
+  | "reviewed"
+  | "archived"
+  | "new"
+  | "assigned"
+  | "processing"
+  | "ai_completed"
+  | "under_review"
+  | "approved";
 
 export interface SplitVerificationSummary {
   train_patients: number;
@@ -170,6 +189,12 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  organization_id?: string;
+  organization_name?: string | null;
+  department_id?: string | null;
+  department_name?: string | null;
+  status?: string;
+  permissions?: string[];
   created_at: string;
 }
 
@@ -185,6 +210,8 @@ export interface RegisterPayload {
   email: string;
   password: string;
   role: UserRole;
+  organization_name?: string;
+  hospital_code?: string;
 }
 
 export interface LoginPayload {
@@ -355,9 +382,14 @@ export interface CaseSummaryResponse {
   patient_id: string;
   patient_identifier: string;
   created_by: string;
+  organization_id?: string;
+  department_id?: string | null;
+  assigned_doctor_id?: string | null;
+  assigned_radiologist_id?: string | null;
   available_modalities: string[];
   task_type: TaskType;
   status: CaseStatus | string;
+  workflow_stage?: string;
   notes?: string | null;
   created_at: string;
   report_count: number;
@@ -371,6 +403,10 @@ export interface PatientDetailResponse {
   id: string;
   patient_identifier: string;
   created_by: string;
+  organization_id?: string;
+  department_id?: string | null;
+  assigned_doctor_id?: string | null;
+  status?: string;
   notes?: string | null;
   created_at: string;
   cases: CaseSummaryResponse[];
@@ -381,9 +417,18 @@ export interface CaseDetailResponse {
   patient_id: string;
   patient_identifier: string;
   created_by: string;
+  organization_id?: string;
+  department_id?: string | null;
+  assigned_doctor_id?: string | null;
+  assigned_radiologist_id?: string | null;
   available_modalities: string[];
   task_type: TaskType;
   status: CaseStatus | string;
+  workflow_stage?: string;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
   notes?: string | null;
   created_at: string;
   reports: DiagnosticReportSummary[];
@@ -1260,4 +1305,143 @@ export interface ApiVersionInfo {
   v1_prefix: string;
   v2_prefix: string;
   capabilities: Record<string, string[]>;
+}
+
+// ---------------- Phase 11 Enterprise Hospital SaaS Types ----------------
+export interface OrganizationSummary {
+  id: string;
+  name: string;
+  org_type: string;
+  hospital_code: string;
+  address?: string | null;
+  contact_info?: string | null;
+  status: "active" | "inactive" | "suspended" | string;
+  subscription_plan: string;
+  created_by?: string | null;
+  created_at: string;
+  users_count: number;
+  departments_count: number;
+  patients_count: number;
+  cases_count: number;
+  reports_count: number;
+}
+
+export interface DepartmentSummary {
+  id: string;
+  organization_id: string;
+  name: string;
+  head_user_id?: string | null;
+  head_user_name?: string | null;
+  description?: string | null;
+  created_at: string;
+  member_count: number;
+  case_count: number;
+  patient_count: number;
+  members: Array<{ id: string; name: string; email: string; role: string }>;
+}
+
+export interface OrganizationUserItem {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  organization_id: string;
+  department_id?: string | null;
+  department_name?: string | null;
+  status: string;
+  invited_by?: string | null;
+  created_at: string;
+}
+
+export interface PermissionMatrixResponse {
+  all_permissions: string[];
+  roles: Record<string, string[]>;
+  role_descriptions: Record<string, string>;
+}
+
+export interface ClinicalNoteItem {
+  id: string;
+  case_id: string;
+  organization_id: string;
+  author_id: string;
+  author_name: string;
+  author_role: string;
+  note_type: "clinical" | "radiology" | "research" | "review" | string;
+  content: string;
+  visibility: "organization" | "department" | "private" | string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CaseCommentItem {
+  id: string;
+  case_id: string;
+  organization_id: string;
+  author_id: string;
+  author_name: string;
+  author_role: string;
+  parent_comment_id?: string | null;
+  content: string;
+  mentions: string[];
+  is_internal: boolean;
+  created_at: string;
+}
+
+export interface CaseTimelineEventItem {
+  id: string;
+  case_id: string;
+  organization_id: string;
+  actor_id?: string | null;
+  actor_name?: string | null;
+  event_type: string;
+  title: string;
+  description: string;
+  metadata?: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  user_id: string;
+  organization_id: string;
+  title: string;
+  message: string;
+  resource_type?: string | null;
+  resource_id?: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface EnterpriseAuditLogItem {
+  id: string;
+  organization_id: string;
+  user_id?: string | null;
+  user_email?: string | null;
+  user_role?: string | null;
+  action: string;
+  resource_type: string;
+  resource_id?: string | null;
+  ip_address: string;
+  status: string;
+  detail?: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface EnterpriseWorkspaceResponse {
+  user_role: string;
+  organization_id: string;
+  organization_name: string;
+  department_id?: string | null;
+  department_name?: string | null;
+  permissions: string[];
+  today_cases_count: number;
+  high_risk_cases_count: number;
+  pending_reviews_count: number;
+  unread_notifications_count: number;
+  assigned_cases: Array<Record<string, unknown>>;
+  pending_reviews: Array<Record<string, unknown>>;
+  recent_activity: CaseTimelineEventItem[];
+  notifications: NotificationItem[];
+  recent_reports: Array<Record<string, unknown>>;
 }

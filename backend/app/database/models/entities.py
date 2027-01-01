@@ -26,9 +26,14 @@ class User:
     hashed_password: str
     role: str
     created_at: str
+    organization_id: str = "org-default"
+    department_id: Optional[str] = None
+    status: str = "active"
+    invited_by: Optional[str] = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "User":
+        keys = row.keys()
         return cls(
             id=str(row["id"]),
             name=str(row["name"]),
@@ -36,6 +41,10 @@ class User:
             hashed_password=str(row["hashed_password"]),
             role=str(row["role"]),
             created_at=str(row["created_at"]),
+            organization_id=str(row["organization_id"]) if "organization_id" in keys and row["organization_id"] else "org-default",
+            department_id=str(row["department_id"]) if "department_id" in keys and row["department_id"] is not None else None,
+            status=str(row["status"]) if "status" in keys and row["status"] else "active",
+            invited_by=str(row["invited_by"]) if "invited_by" in keys and row["invited_by"] is not None else None,
         )
 
 
@@ -46,6 +55,10 @@ class Patient:
     created_by: str
     notes: Optional[str]
     created_at: str
+    organization_id: str = "org-default"
+    department_id: Optional[str] = None
+    assigned_doctor_id: Optional[str] = None
+    status: str = "active"
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "Patient":
@@ -57,6 +70,10 @@ class Patient:
             created_by=str(row["created_by"]),
             notes=str(notes_val) if notes_val is not None else None,
             created_at=str(row["created_at"]),
+            organization_id=str(row["organization_id"]) if "organization_id" in keys and row["organization_id"] else "org-default",
+            department_id=str(row["department_id"]) if "department_id" in keys and row["department_id"] is not None else None,
+            assigned_doctor_id=str(row["assigned_doctor_id"]) if "assigned_doctor_id" in keys and row["assigned_doctor_id"] is not None else None,
+            status=str(row["status"]) if "status" in keys and row["status"] else "active",
         )
 
 
@@ -70,9 +87,19 @@ class ClinicalCase:
     status: str
     notes: Optional[str]
     created_at: str
+    organization_id: str = "org-default"
+    department_id: Optional[str] = None
+    assigned_doctor_id: Optional[str] = None
+    assigned_radiologist_id: Optional[str] = None
+    workflow_stage: str = "NEW"
+    reviewed_by: Optional[str] = None
+    reviewed_at: Optional[str] = None
+    approved_by: Optional[str] = None
+    approved_at: Optional[str] = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "ClinicalCase":
+        keys = row.keys()
         mods = json.loads(str(row["available_modalities"] or "[]"))
         return cls(
             id=str(row["id"]),
@@ -83,6 +110,15 @@ class ClinicalCase:
             status=str(row["status"]),
             notes=str(row["notes"]) if row["notes"] is not None else None,
             created_at=str(row["created_at"]),
+            organization_id=str(row["organization_id"]) if "organization_id" in keys and row["organization_id"] else "org-default",
+            department_id=str(row["department_id"]) if "department_id" in keys and row["department_id"] is not None else None,
+            assigned_doctor_id=str(row["assigned_doctor_id"]) if "assigned_doctor_id" in keys and row["assigned_doctor_id"] is not None else None,
+            assigned_radiologist_id=str(row["assigned_radiologist_id"]) if "assigned_radiologist_id" in keys and row["assigned_radiologist_id"] is not None else None,
+            workflow_stage=str(row["workflow_stage"]) if "workflow_stage" in keys and row["workflow_stage"] else "NEW",
+            reviewed_by=str(row["reviewed_by"]) if "reviewed_by" in keys and row["reviewed_by"] is not None else None,
+            reviewed_at=str(row["reviewed_at"]) if "reviewed_at" in keys and row["reviewed_at"] is not None else None,
+            approved_by=str(row["approved_by"]) if "approved_by" in keys and row["approved_by"] is not None else None,
+            approved_at=str(row["approved_at"]) if "approved_at" in keys and row["approved_at"] is not None else None,
         )
 
 
@@ -103,6 +139,7 @@ class DiagnosticReport:
     latency_ms: float
     result_summary: Optional[Dict[str, Any]]
     created_at: str
+    organization_id: str = "org-default"
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "DiagnosticReport":
@@ -127,12 +164,24 @@ class DiagnosticReport:
             latency_ms=float(row["latency_ms"]),
             result_summary=summary_dict,
             created_at=str(row["created_at"]),
+            organization_id=str(row["organization_id"]) if "organization_id" in keys and row["organization_id"] else "org-default",
         )
 
 
 class UserRepository:
     @staticmethod
-    def create(conn: sqlite3.Connection, *, name: str, email: str, hashed_password: str, role: str) -> User:
+    def create(
+        conn: sqlite3.Connection,
+        *,
+        name: str,
+        email: str,
+        hashed_password: str,
+        role: str,
+        organization_id: str = "org-default",
+        department_id: Optional[str] = None,
+        status: str = "active",
+        invited_by: Optional[str] = None,
+    ) -> User:
         user = User(
             id=_new_id(),
             name=name.strip(),
@@ -140,14 +189,37 @@ class UserRepository:
             hashed_password=hashed_password,
             role=role.strip().lower(),
             created_at=_utc_now_iso(),
+            organization_id=organization_id.strip() or "org-default",
+            department_id=department_id.strip() if department_id and department_id.strip() else None,
+            status=status.strip().lower() or "active",
+            invited_by=invited_by,
         )
         conn.execute(
             """
-            INSERT INTO users (id, name, email, hashed_password, role, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO users (
+                id, name, email, hashed_password, role,
+                organization_id, department_id, status, invited_by, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (user.id, user.name, user.email, user.hashed_password, user.role, user.created_at),
+            (
+                user.id,
+                user.name,
+                user.email,
+                user.hashed_password,
+                user.role,
+                user.organization_id,
+                user.department_id,
+                user.status,
+                user.invited_by,
+                user.created_at,
+            ),
         )
+        if user.department_id:
+            conn.execute(
+                "INSERT OR IGNORE INTO department_members (department_id, user_id, assigned_at) VALUES (?, ?, ?)",
+                (user.department_id, user.id, user.created_at),
+            )
         return user
 
     @staticmethod
@@ -172,6 +244,9 @@ class PatientRepository:
         patient_identifier: str,
         created_by: str,
         notes: Optional[str] = None,
+        organization_id: str = "org-default",
+        department_id: Optional[str] = None,
+        assigned_doctor_id: Optional[str] = None,
     ) -> Patient:
         patient = Patient(
             id=_new_id(),
@@ -179,13 +254,30 @@ class PatientRepository:
             created_by=created_by,
             notes=notes.strip() if notes and notes.strip() else None,
             created_at=_utc_now_iso(),
+            organization_id=organization_id.strip() or "org-default",
+            department_id=department_id.strip() if department_id and department_id.strip() else None,
+            assigned_doctor_id=assigned_doctor_id.strip() if assigned_doctor_id and assigned_doctor_id.strip() else created_by,
+            status="active",
         )
         conn.execute(
             """
-            INSERT INTO patients (id, patient_identifier, created_by, notes, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO patients (
+                id, patient_identifier, created_by, organization_id,
+                department_id, assigned_doctor_id, status, notes, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (patient.id, patient.patient_identifier, patient.created_by, patient.notes, patient.created_at),
+            (
+                patient.id,
+                patient.patient_identifier,
+                patient.created_by,
+                patient.organization_id,
+                patient.department_id,
+                patient.assigned_doctor_id,
+                patient.status,
+                patient.notes,
+                patient.created_at,
+            ),
         )
         return patient
 
@@ -204,6 +296,9 @@ class PatientRepository:
         patient_identifier: str,
         created_by: str,
         notes: Optional[str] = None,
+        organization_id: str = "org-default",
+        department_id: Optional[str] = None,
+        assigned_doctor_id: Optional[str] = None,
     ) -> Patient:
         existing = PatientRepository.get_by_identifier(
             conn, patient_identifier=patient_identifier, created_by=created_by
@@ -215,6 +310,9 @@ class PatientRepository:
             patient_identifier=patient_identifier,
             created_by=created_by,
             notes=notes,
+            organization_id=organization_id,
+            department_id=department_id,
+            assigned_doctor_id=assigned_doctor_id,
         )
 
     @staticmethod
@@ -228,6 +326,7 @@ class PatientRepository:
         *,
         user_id: str,
         include_all: bool = False,
+        organization_id: Optional[str] = None,
         search: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         query = """
@@ -239,9 +338,12 @@ class PatientRepository:
             WHERE 1=1
         """
         params: List[Any] = []
+        if organization_id and organization_id.strip():
+            query += " AND p.organization_id = ?"
+            params.append(organization_id.strip())
         if not include_all:
-            query += " AND p.created_by = ?"
-            params.append(user_id)
+            query += " AND (p.created_by = ? OR p.assigned_doctor_id = ?)"
+            params.extend([user_id, user_id])
         if search and search.strip():
             query += " AND (LOWER(p.patient_identifier) LIKE ? OR LOWER(COALESCE(p.notes, '')) LIKE ?)"
             q_like = f"%{search.strip().lower()}%"
@@ -274,7 +376,13 @@ class CaseRepository:
         available_modalities: List[str],
         notes: Optional[str] = None,
         status: str = "created",
+        organization_id: str = "org-default",
+        department_id: Optional[str] = None,
+        assigned_doctor_id: Optional[str] = None,
+        assigned_radiologist_id: Optional[str] = None,
+        workflow_stage: str = "NEW",
     ) -> ClinicalCase:
+        eff_stage = "ASSIGNED" if (assigned_doctor_id or assigned_radiologist_id) else workflow_stage
         case = ClinicalCase(
             id=_new_id(),
             patient_id=patient_id,
@@ -284,19 +392,33 @@ class CaseRepository:
             status=status,
             notes=notes.strip() if notes and notes.strip() else None,
             created_at=_utc_now_iso(),
+            organization_id=organization_id.strip() or "org-default",
+            department_id=department_id.strip() if department_id and department_id.strip() else None,
+            assigned_doctor_id=assigned_doctor_id.strip() if assigned_doctor_id and assigned_doctor_id.strip() else None,
+            assigned_radiologist_id=assigned_radiologist_id.strip() if assigned_radiologist_id and assigned_radiologist_id.strip() else None,
+            workflow_stage=eff_stage,
         )
         conn.execute(
             """
-            INSERT INTO clinical_cases (id, patient_id, created_by, available_modalities, task_type, status, notes, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO clinical_cases (
+                id, patient_id, created_by, organization_id, department_id,
+                assigned_doctor_id, assigned_radiologist_id,
+                available_modalities, task_type, status, workflow_stage, notes, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 case.id,
                 case.patient_id,
                 case.created_by,
+                case.organization_id,
+                case.department_id,
+                case.assigned_doctor_id,
+                case.assigned_radiologist_id,
                 json.dumps(case.available_modalities),
                 case.task_type,
                 case.status,
+                case.workflow_stage,
                 case.notes,
                 case.created_at,
             ),
@@ -327,6 +449,7 @@ class CaseRepository:
         *,
         user_id: str,
         include_all: bool = False,
+        organization_id: Optional[str] = None,
         patient_id: Optional[str] = None,
         search: Optional[str] = None,
         status: Optional[str] = None,
@@ -346,9 +469,12 @@ class CaseRepository:
             WHERE 1=1
         """
         params: List[Any] = []
+        if organization_id and organization_id.strip():
+            query += " AND c.organization_id = ?"
+            params.append(organization_id.strip())
         if not include_all:
-            query += " AND c.created_by = ?"
-            params.append(user_id)
+            query += " AND (c.created_by = ? OR c.assigned_doctor_id = ? OR c.assigned_radiologist_id = ?)"
+            params.extend([user_id, user_id, user_id])
         if patient_id and patient_id.strip():
             query += " AND c.patient_id = ?"
             params.append(patient_id.strip())
@@ -418,7 +544,7 @@ class CaseRepository:
         conn.execute(
             """
             UPDATE clinical_cases
-            SET available_modalities = ?, status = 'analyzed'
+            SET available_modalities = ?, status = 'analyzed', workflow_stage = 'AI_COMPLETED'
             WHERE id = ?
             """,
             (json.dumps(available_modalities), case_id),
@@ -448,7 +574,12 @@ class ReportRepository:
         model_version: str,
         latency_ms: float,
         result_summary: Optional[Dict[str, Any]] = None,
+        organization_id: Optional[str] = None,
     ) -> DiagnosticReport:
+        eff_org = organization_id
+        if not eff_org:
+            c_row = conn.execute("SELECT organization_id FROM clinical_cases WHERE id = ?", (case_id,)).fetchone()
+            eff_org = str(c_row["organization_id"]) if c_row and c_row["organization_id"] else "org-default"
         report = DiagnosticReport(
             id=_new_id(),
             case_id=case_id,
@@ -465,20 +596,22 @@ class ReportRepository:
             latency_ms=float(latency_ms),
             result_summary=result_summary,
             created_at=_utc_now_iso(),
+            organization_id=eff_org,
         )
         conn.execute(
             """
             INSERT INTO diagnostic_reports (
-                id, case_id, user_id, modalities_used, missing_modalities, prediction, predicted_label,
+                id, case_id, user_id, organization_id, modalities_used, missing_modalities, prediction, predicted_label,
                 confidence, uncertainty, triage_tier, agreement_pct, model_version, latency_ms,
                 result_summary_json, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 report.id,
                 report.case_id,
                 report.user_id,
+                report.organization_id,
                 json.dumps(report.modalities_used),
                 json.dumps(report.missing_modalities),
                 report.prediction,
@@ -499,7 +632,8 @@ class ReportRepository:
     def get_by_id(conn: sqlite3.Connection, report_id: str) -> Optional[Dict[str, Any]]:
         row = conn.execute(
             """
-            SELECT r.*, c.task_type, c.status AS case_status, p.id AS patient_id, p.patient_identifier
+            SELECT r.*, c.task_type, c.status AS case_status, c.assigned_doctor_id, c.assigned_radiologist_id,
+                   p.id AS patient_id, p.patient_identifier
             FROM diagnostic_reports r
             JOIN clinical_cases c ON c.id = r.case_id
             JOIN patients p ON p.id = c.patient_id
@@ -515,6 +649,8 @@ class ReportRepository:
             "case_status": str(row["case_status"]),
             "patient_id": str(row["patient_id"]),
             "patient_identifier": str(row["patient_identifier"]),
+            "assigned_doctor_id": str(row["assigned_doctor_id"]) if row["assigned_doctor_id"] else None,
+            "assigned_radiologist_id": str(row["assigned_radiologist_id"]) if row["assigned_radiologist_id"] else None,
         }
 
     @staticmethod
@@ -531,6 +667,7 @@ class ReportRepository:
         *,
         user_id: str,
         include_all: bool = False,
+        organization_id: Optional[str] = None,
         search: Optional[str] = None,
         task_type: Optional[str] = None,
         triage_tier: Optional[str] = None,
@@ -543,9 +680,12 @@ class ReportRepository:
             WHERE 1=1
         """
         params: List[Any] = []
+        if organization_id and organization_id.strip():
+            query += " AND r.organization_id = ?"
+            params.append(organization_id.strip())
         if not include_all:
-            query += " AND r.user_id = ?"
-            params.append(user_id)
+            query += " AND (r.user_id = ? OR c.assigned_doctor_id = ? OR c.assigned_radiologist_id = ?)"
+            params.extend([user_id, user_id, user_id])
         if task_type and task_type.strip():
             query += " AND c.task_type = ?"
             params.append(task_type.strip().lower())

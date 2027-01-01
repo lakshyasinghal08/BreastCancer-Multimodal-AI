@@ -8,9 +8,12 @@ import type {
   AuthTokenResponse,
   AuthUser,
   BenchmarksResponse,
+  CaseCommentItem,
   CaseDetailResponse,
   CaseSummaryResponse,
+  CaseTimelineEventItem,
   ClinicalAssistantReportResponse,
+  ClinicalNoteItem,
   CounterfactualResponse,
   CreateCasePayload,
   CreatePatientPayload,
@@ -20,8 +23,11 @@ import type {
   DemoExplainabilityResponse,
   DemoReportResponse,
   DemoRunResponse,
+  DepartmentSummary,
   DiagnosticReportDetail,
   DiagnosticReportSummary,
+  EnterpriseAuditLogItem,
+  EnterpriseWorkspaceResponse,
   ExplainabilitySummaryResponse,
   HealthResponse,
   LoginPayload,
@@ -31,8 +37,12 @@ import type {
   ModalityImpactResponse,
   ModelsResponse,
   MonitoringMetricsResponse,
+  NotificationItem,
+  OrganizationSummary,
+  OrganizationUserItem,
   PatientDetailResponse,
   PatientSummaryResponse,
+  PermissionMatrixResponse,
   PredictResponse,
   PresetCaseResponse,
   RegisterPayload,
@@ -658,4 +668,182 @@ export function previewMLOpsSwitch(targetModelId: string): Promise<MLOpsSwitchPr
 
 export function fetchApiVersionInfo(): Promise<ApiVersionInfo> {
   return requestJson<ApiVersionInfo>("/version");
+}
+
+// ---------------- Phase 11 Enterprise Hospital SaaS APIs ----------------
+export function fetchOrganizations(): Promise<OrganizationSummary[]> {
+  return requestJson<OrganizationSummary[]>("/organizations");
+}
+
+export function createOrganization(payload: {
+  name: string;
+  org_type?: string;
+  hospital_code: string;
+  address?: string;
+  contact_info?: string;
+  subscription_plan?: string;
+}): Promise<OrganizationSummary> {
+  return requestJson<OrganizationSummary>("/organizations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateOrganization(
+  orgId: string,
+  payload: { status?: string; subscription_plan?: string; address?: string; contact_info?: string }
+): Promise<OrganizationSummary> {
+  return requestJson<OrganizationSummary>(`/organizations/${encodeURIComponent(orgId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchDepartments(orgId?: string): Promise<DepartmentSummary[]> {
+  const qs = orgId ? `?organization_id=${encodeURIComponent(orgId)}` : "";
+  return requestJson<DepartmentSummary[]>(`/departments${qs}`);
+}
+
+export function createDepartment(payload: {
+  name: string;
+  organization_id?: string;
+  head_user_id?: string;
+  description?: string;
+}): Promise<DepartmentSummary> {
+  return requestJson<DepartmentSummary>("/departments", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteDepartment(deptId: string): Promise<{ deleted: boolean; department_id: string }> {
+  return requestJson(`/departments/${encodeURIComponent(deptId)}`, { method: "DELETE" });
+}
+
+export function assignDepartmentMember(deptId: string, userId: string): Promise<DepartmentSummary> {
+  return requestJson<DepartmentSummary>(`/departments/${encodeURIComponent(deptId)}/members`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: userId }),
+  });
+}
+
+export function fetchOrganizationUsers(orgId?: string): Promise<OrganizationUserItem[]> {
+  const qs = orgId ? `?organization_id=${encodeURIComponent(orgId)}` : "";
+  return requestJson<OrganizationUserItem[]>(`/users${qs}`);
+}
+
+export function inviteOrganizationUser(payload: {
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+  organization_id?: string;
+  department_id?: string;
+}): Promise<OrganizationUserItem> {
+  return requestJson<OrganizationUserItem>("/users/invite", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchPermissionsMatrix(): Promise<PermissionMatrixResponse> {
+  return requestJson<PermissionMatrixResponse>("/permissions");
+}
+
+export function updateRolePermissions(role: string, permissions: string[]): Promise<{ role: string; permissions: string[] }> {
+  return requestJson("/permissions/update", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role, permissions }),
+  });
+}
+
+export function assignCase(
+  caseId: string,
+  payload: { assigned_to_user_id: string; department_id?: string; role_focus?: "doctor" | "radiologist" | "nurse"; notes?: string }
+): Promise<{ assignment_id: string; case_id: string; assigned_to: string; role_focus: string; workflow_stage: string }> {
+  return requestJson(`/cases/${encodeURIComponent(caseId)}/assign`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function reviewCase(
+  caseId: string,
+  payload: { decision: "under_review" | "approved" | "revision_requested" | "archived"; review_notes: string }
+): Promise<{ case_id: string; status: string; workflow_stage: string; reviewed_by: string }> {
+  return requestJson(`/cases/${encodeURIComponent(caseId)}/review`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchCaseNotes(caseId: string): Promise<ClinicalNoteItem[]> {
+  return requestJson<ClinicalNoteItem[]>(`/cases/${encodeURIComponent(caseId)}/notes`);
+}
+
+export function addCaseNote(
+  caseId: string,
+  payload: { note_type: string; content: string; visibility?: string }
+): Promise<ClinicalNoteItem> {
+  return requestJson<ClinicalNoteItem>(`/cases/${encodeURIComponent(caseId)}/notes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchCaseComments(caseId: string): Promise<CaseCommentItem[]> {
+  return requestJson<CaseCommentItem[]>(`/cases/${encodeURIComponent(caseId)}/comments`);
+}
+
+export function addCaseComment(
+  caseId: string,
+  payload: { content: string; parent_comment_id?: string; mentions?: string[]; is_internal?: boolean }
+): Promise<CaseCommentItem> {
+  return requestJson<CaseCommentItem>(`/cases/${encodeURIComponent(caseId)}/comments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchCaseTimeline(caseId: string): Promise<CaseTimelineEventItem[]> {
+  return requestJson<CaseTimelineEventItem[]>(`/cases/${encodeURIComponent(caseId)}/timeline`);
+}
+
+export function fetchEnterpriseAuditLogs(filters?: {
+  action?: string;
+  search?: string;
+  organization_id?: string;
+  limit?: number;
+}): Promise<EnterpriseAuditLogItem[]> {
+  const qs = filters
+    ? toQueryString({
+        action: filters.action,
+        search: filters.search,
+        organization_id: filters.organization_id,
+        limit: filters.limit != null ? String(filters.limit) : undefined,
+      })
+    : "";
+  return requestJson<EnterpriseAuditLogItem[]>(`/audit/logs${qs}`);
+}
+
+export function fetchNotifications(limit = 30): Promise<NotificationItem[]> {
+  return requestJson<NotificationItem[]>(`/notifications?limit=${limit}`);
+}
+
+export function markNotificationRead(notificationId: string): Promise<{ marked_read: boolean }> {
+  return requestJson(`/notifications/${encodeURIComponent(notificationId)}/read`, { method: "POST" });
+}
+
+export function fetchEnterpriseWorkspace(): Promise<EnterpriseWorkspaceResponse> {
+  return requestJson<EnterpriseWorkspaceResponse>("/workspace/enterprise");
 }

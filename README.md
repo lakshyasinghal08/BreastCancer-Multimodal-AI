@@ -107,7 +107,7 @@ flowchart TD
 | **API Backend** | [`backend/`](backend) | FastAPI app factory, startup validation (`ensure_ephemeral_runtime_dirs`, `run_startup_validation`), PBKDF2-HMAC-SHA256 + HS256 JWT + SQLite `revoked_tokens`, sliding-window rate limiter, in-memory Pillow Grad-CAM overlays, 2-page Matplotlib PDF report generator |
 | **Cloud Artifacts** | [`backend/artifacts/`](backend/artifacts) | Pre-fitted non-PHI tabular scalers (`tabular_runtime_meta.json`, `tabular_runtime_state.npz`) + `4` held-out demo preset JSONs backing `7` showcase cases |
 | **Web Frontend** | [`frontend/`](frontend) | React 19 + TypeScript + Vite SPA, `lazyWithRetry` + `vite:preloadError` chunk recovery, `ErrorBoundary` recovery UI, URL/retry hardening (`env.ts`, `api.ts`), and custom SaaS component library |
-| **Verification** | [`tests/`](tests) | `81` automated `unittest` cases spanning splits, preprocessing, unimodal experts, multimodal fusion, XAI faithfulness, FastAPI auth/RBAC/CRUD/PDF endpoints, and Render/Vercel cloud config |
+| **Verification** | [`tests/`](tests) | `84` automated `unittest` cases spanning splits, preprocessing, unimodal experts, multimodal fusion, XAI faithfulness, FastAPI auth/RBAC/CRUD/PDF endpoints, enterprise multi-tenancy, and Render/Vercel cloud config |
 
 ---
 
@@ -254,10 +254,11 @@ MammoSense exposes two seamless clinical user journeys inside the same React 19 
    - `![Screenshot Placeholder: Sample Case Selector Modal & 10-Patient Demo Library](docs/assets/demo_library_placeholder.png)` — *Interactive Patient A–J cards, search/filter & preview*
    - `![Screenshot Placeholder: Explainable AI Grad-CAM & SHAP View](docs/assets/xai_dashboard_placeholder.png)` — *Missing-modality 0% bar chart, Grad-CAM overlay & SHAP drivers*
    - `![GIF Placeholder: End-to-End One-Click Demo & PDF Export Flow](docs/assets/demo_walkthrough_placeholder.gif)` — *5-step Guided Tour → Run Demo → XAI → Demo PDF download*
-2. **Authenticated Clinical Workspace (`/workspace`, `/patients`, `/cases`, `/analyze`, `/reports`):**
-   - **Operator Access & Demo Accounts Policy:** Anyone can evaluate full live AI inference, XAI, and PDF downloads immediately without credentials via `/analyze?mode=sample` or `/demo-patients`. To persist longitudinal clinical patients/cases inside the encrypted workspace, register an operator on `/register` (`doctor`, `researcher`, or `admin`)—no default seeded admin credentials are hardcoded in source for security.
-   - **Security:** Salted PBKDF2-HMAC-SHA256 (`310,000` iterations), HS256 JWT with server-side `revoked_tokens` invalidation on `/auth/logout`, owner/admin RBAC isolation (`doctor`, `researcher`, `admin`), and `no-store` privacy cache headers.
-   - **Privacy-First Persistence & PDFs:** Raw medical scans and heatmap bitmaps are **never** stored on disk or in SQLite; `GET /reports/{id}/pdf` and `POST /demo/report/pdf` render clean 2-page A4 audit summaries directly in memory.
+2. **Enterprise Hospital SaaS Platform (`/workspace`, `/organization`, `/departments`, `/users`, `/roles`, `/audit`, `/patients`, `/cases`, `/analyze`, `/reports`):**
+   - **Multi-Tenant Isolation:** Supports isolated Organizations/Hospitals (`organizations`), hospital Departments (`Radiology`, `Oncology`, `Pathology`, `Research`), and strict cross-tenant guards (`403 TENANT_ISOLATION_VIOLATION` verified).
+   - **Healthcare Role System & Dynamic Permission Matrix:** Supports `super_admin`, `org_admin`, `admin`, `doctor`, `radiologist`, `researcher`, `nurse`, `demo_user`, and `guest` enforced server-side against granular permissions (`VIEW_PATIENT`, `CREATE_CASE`, `ASSIGN_CASE`, `RUN_PREDICTION`, `REVIEW_CASE`, `APPROVE_CASE`, `ADD_NOTES`, `MANAGE_USERS`, `VIEW_AUDIT_LOGS`, etc.).
+   - **Clinical Collaboration Workflow:** Full case lifecycle (`NEW` → `ASSIGNED` → `AI_COMPLETED` → `UNDER_REVIEW` → `APPROVED` → `ARCHIVED`) with specialist assignment, structured versioned Clinical Notes, organization-private `@mention` discussion threads, notifications, chronological Case Timelines, and immutable Enterprise Audit Trails (`GET /audit/logs`). See [`docs/architecture/ENTERPRISE_ARCHITECTURE.md`](docs/architecture/ENTERPRISE_ARCHITECTURE.md).
+   - **Security & Privacy:** Salted PBKDF2-HMAC-SHA256 (`310,000` iterations), HS256 JWT with server-side `revoked_tokens` invalidation, and memory-rendered 2-page PDF reports (raw scans are never written to disk).
    - **Dual-Perspective Explainability (`/explainability/:id`):** Toggle seamlessly between **For Clinicians** (plain-English dominant driver & action steps) and **For Researchers** (exact attention weights, logits, entropy, mutual information, and SHAP magnitudes).
 3. **AI Clinical Assistant & Intelligent Reasoning Layer (`ResultPage` & `ExplainabilityPage`):**
    - **Purpose:** Bridges raw predictions and clinical workflow by dynamically synthesizing *why* a classification occurred, *how reliable* it is (`Grade A–D` trust scorecard combining AI confidence, MC stability, 7-modality completeness, and XAI grounding), *counter-evidence* (`"Why not the opposite prediction?"`), and missing-data improvement recommendations.
@@ -339,7 +340,7 @@ npm run dev                  # Opens at http://127.0.0.1:5173
 ## Testing & Verification
 
 ```bash
-# 1. Full 81-test suite (data splits, pipeline, 7 experts, fusion, XAI, FastAPI Auth/RBAC/CRUD, cloud readiness)
+# 1. Full 84-test suite (data splits, pipeline, 7 experts, fusion, XAI, FastAPI Auth/RBAC/CRUD, enterprise SaaS, cloud readiness)
 python -m unittest discover -s tests -v
 
 # 2. Live Uvicorn end-to-end HTTP + inference smoke check
@@ -381,6 +382,9 @@ Interactive OpenAPI/Swagger documentation is served automatically at `/docs`, `/
 | **API v1 & v2 Governance** | `GET /version`, `GET /capabilities`, `/api/v1/*`, `/api/v2/*` | Public | Versioned API prefixes (`X-API-Version`) preserving root backwards compatibility |
 | **System Health & MLOps** | `GET /system/status`, `GET /mlops/registry`, `POST /mlops/switch-preview` | Public / Admin | Live CPU, RSS memory, storage GB, queue depth, SHA-256 checkpoint hashes & promotion checks |
 | **Monitoring, Admin & Logs** | `GET /monitoring/metrics`, `GET /admin/overview`, `GET /admin/export`, `GET /logs` | Auth / Admin RBAC | Real usage buckets, failure rate, operator/role governance, CSV statistics export & trace logs |
+| **Enterprise Multi-Tenancy** | `POST/GET /organizations`, `PATCH /organizations/{id}`, `POST/GET/DELETE /departments`, `POST /departments/{id}/members`, `GET /users`, `POST /users/invite` | Bearer / Org RBAC | Isolated hospital management, departments, staff invitations & org-scoped directory |
+| **RBAC Permissions & Workspace** | `GET /permissions`, `POST /permissions/update`, `GET /workspace/enterprise`, `GET /notifications`, `POST /notifications/{id}/read` | Bearer / Admin RBAC | Dynamic granular permission matrix, role workspace queues & collaboration alerts |
+| **Workflow, Notes & Audit** | `POST /cases/{id}/assign`, `POST /cases/{id}/review`, `POST/GET /cases/{id}/notes`, `POST/GET /cases/{id}/comments`, `GET /cases/{id}/timeline`, `GET /audit/logs` | Bearer / Case & Org RBAC | Specialist assignment, 7-stage clinical review, structured notes, `@mention` threads, timelines & audit trail |
 | **Models & Benchmarks** | `GET /models`, `GET /benchmarks`, `GET /presets/{preset_id}` | Public | Verified checkpoint inventory, frozen evaluation CSVs, and held-out test presets |
 
 ---
@@ -413,7 +417,7 @@ BreastCancer-Multimodal-AI/
 ├── src/                         # Frozen ML research framework (data, models, fusion, XAI, calibration)
 ├── configs/                     # YAML pipeline, model, training, and XAI configs
 ├── outputs/final_experiments/   # Frozen verified checkpoints, evaluation CSVs & scientific plots
-├── tests/                       # 81-test automated verification suite
+├── tests/                       # 84-test automated verification suite
 ├── docs/                        # API, architecture, model cards, deployment, reproducibility & docs/research/ IEEE package
 ├── BreastCancer_Multimodal_AI_Master.ipynb
 ├── CITATION.cff

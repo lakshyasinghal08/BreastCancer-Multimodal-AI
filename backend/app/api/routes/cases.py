@@ -7,10 +7,10 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
-from ...auth import require_roles
+from ...auth import get_current_user
 from ...core.exceptions import MammoSenseAPIError, PayloadValidationError, ResourceNotFoundError
 from ...core.logging import get_logger
 from ...database.models import (
@@ -33,7 +33,11 @@ from ...schemas import (
     UpdateCaseRequest,
     WorkspaceSummaryResponse,
 )
+from ...services.audit_service import AuditService
+from ...services.organization_service import OrganizationService
 from ...services.pdf_service import generate_clinical_report_pdf
+from ...services.permission_service import PermissionService
+from ...services.workflow_service import WorkflowService
 from ...utils.validators import validate_task_type
 
 logger = get_logger("mammosense.cases")
@@ -48,7 +52,18 @@ _ALLOWED_MODALITY_KEYS = {
     "ehr",
     "rna_cnv",
 }
-_ALLOWED_STATUSES = {"created", "analyzed", "reviewed", "archived"}
+_ALLOWED_STATUSES = {
+    "created",
+    "analyzed",
+    "reviewed",
+    "archived",
+    "new",
+    "assigned",
+    "processing",
+    "ai_completed",
+    "under_review",
+    "approved",
+}
 
 
 def _to_report_summary(
@@ -81,13 +96,37 @@ def _to_report_summary(
     )
 
 
-def _assert_case_access(record_created_by: str, current_user: User) -> None:
-    if record_created_by != current_user.id and current_user.role.lower() != "admin":
-        raise MammoSenseAPIError(
-            detail="You do not have permission to access this clinical case.",
-            status_code=403,
-            error_code="CASE_ACCESS_DENIED",
-        )
+def _client_ip(request: Optional[Request]) -> str:
+    if request is None:
+        return "unknown"
+    return request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (
+        request.client.host if request.client else "unknown"
+    )
+
+
+def _assert_case_access(
+    record_created_by: str,
+    current_user: User,
+    *,
+    organization_id: str = "org-default",
+    assigned_doctor_id: Optional[str] = None,
+    assigned_radiologist_id: Optional[str] = None,
+) -> None:
+    OrganizationService.assert_org_access(current_user, organization_id)
+    role_low = current_user.role.lower()
+    if role_low in {"super_admin", "org_admin", "admin"}:
+        return
+    if (
+        record_created_by == current_user.id
+        or (assigned_doctor_id and assigned_doctor_id == current_user.id)
+        or (assigned_radiologist_id and assigned_radiologist_id == current_user.id)
+    ):
+        return
+    raise MammoSenseAPIError(
+        detail="You do not have permission to access this clinical case.",
+        status_code=403,
+        error_code="CASE_ACCESS_DENIED",
+    )
 
 
 def _clean_modalities(modalities: List[str]) -> List[str]:
@@ -105,10 +144,12 @@ def _clean_modalities(modalities: List[str]) -> List[str]:
 @router.post("/cases", response_model=CaseDetailResponse, status_code=201)
 def create_case(
     payload: CreateCaseRequest,
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    request: Request,
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> CaseDetailResponse:
-    """Create a real persisted patient case scoped to an existing patient_id or patient_identifier."""
+    """Create a real persisted patient case scoped to caller's organization and patient ownership."""
+    PermissionService.require_permission(db, current_user.role, "CREATE_CASE")
     task_clean = validate_task_type(payload.task_type)
     clean_mods = _clean_modalities(payload.available_modalities)
 
@@ -119,7 +160,13 @@ def create_case(
                 f"Patient {payload.patient_id!r} not found.",
                 error_code="PATIENT_NOT_FOUND",
             )
-        if patient.created_by != current_user.id and current_user.role.lower() != "admin":
+        OrganizationService.assert_org_access(current_user, patient.organization_id)
+        role_low = current_user.role.lower()
+        if (
+            patient.created_by != current_user.id
+            and patient.assigned_doctor_id != current_user.id
+            and role_low not in {"super_admin", "org_admin", "admin"}
+        ):
             raise MammoSenseAPIError(
                 detail="You do not have permission to create a case for this patient.",
                 status_code=403,
@@ -133,6 +180,9 @@ def create_case(
             db,
             patient_identifier=ident,
             created_by=current_user.id,
+            organization_id=current_user.organization_id,
+            department_id=payload.department_id or current_user.department_id,
+            assigned_doctor_id=payload.assigned_doctor_id or current_user.id,
         )
     else:
         raise PayloadValidationError(
@@ -149,16 +199,46 @@ def create_case(
         available_modalities=clean_mods,
         notes=payload.notes,
         status="created",
+        organization_id=patient.organization_id,
+        department_id=payload.department_id or patient.department_id or current_user.department_id,
+        assigned_doctor_id=payload.assigned_doctor_id,
+        assigned_radiologist_id=payload.assigned_radiologist_id,
     )
-    logger.info("Created case_id=%s patient=%s by user_id=%s", case.id, patient.patient_identifier, current_user.id)
+    WorkflowService.record_timeline_event(
+        db,
+        case_id=case.id,
+        organization_id=case.organization_id,
+        actor_id=current_user.id,
+        event_type="CASE_CREATED",
+        title="Clinical Case Created",
+        description=f"Opened {case.task_type} case for patient {patient.patient_identifier}.",
+    )
+    AuditService.record_event(
+        db,
+        organization_id=case.organization_id,
+        user_id=current_user.id,
+        user_email=current_user.email,
+        user_role=current_user.role,
+        action="CASE_CREATED",
+        resource_type="case",
+        resource_id=case.id,
+        ip_address=_client_ip(request),
+        detail={"patient_identifier": patient.patient_identifier, "task_type": case.task_type},
+    )
+    logger.info("Created case_id=%s patient=%s org=%s", case.id, patient.patient_identifier, case.organization_id)
     return CaseDetailResponse(
         id=case.id,
         patient_id=case.patient_id,
         patient_identifier=patient.patient_identifier,
         created_by=case.created_by,
+        organization_id=case.organization_id,
+        department_id=case.department_id,
+        assigned_doctor_id=case.assigned_doctor_id,
+        assigned_radiologist_id=case.assigned_radiologist_id,
         available_modalities=case.available_modalities,
         task_type=case.task_type,
         status=case.status,
+        workflow_stage=case.workflow_stage,
         notes=case.notes,
         created_at=case.created_at,
         reports=[],
@@ -171,14 +251,17 @@ def list_cases(
     status: Optional[str] = Query(None),
     task_type: Optional[str] = Query(None),
     patient_id: Optional[str] = Query(None),
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> List[CaseSummaryResponse]:
-    """List persisted cases owned by the user (or all cases for Admin) with optional filters."""
+    """List persisted cases owned or assigned to caller within their organization."""
+    PermissionService.require_permission(db, current_user.role, "VIEW_PATIENT")
+    role_low = current_user.role.lower()
     rows = CaseRepository.list_for_user(
         db,
         user_id=current_user.id,
-        include_all=(current_user.role.lower() == "admin"),
+        include_all=role_low in {"super_admin", "org_admin", "admin"},
+        organization_id=None if role_low == "super_admin" else current_user.organization_id,
         patient_id=patient_id,
         search=search,
         status=status,
@@ -190,9 +273,14 @@ def list_cases(
             patient_id=item["case"].patient_id,
             patient_identifier=item["patient_identifier"],
             created_by=item["case"].created_by,
+            organization_id=item["case"].organization_id,
+            department_id=item["case"].department_id,
+            assigned_doctor_id=item["case"].assigned_doctor_id,
+            assigned_radiologist_id=item["case"].assigned_radiologist_id,
             available_modalities=item["case"].available_modalities,
             task_type=item["case"].task_type,
             status=item["case"].status,
+            workflow_stage=item["case"].workflow_stage,
             notes=item["case"].notes,
             created_at=item["case"].created_at,
             report_count=item["report_count"],
@@ -208,24 +296,40 @@ def list_cases(
 @router.get("/cases/{case_id}", response_model=CaseDetailResponse)
 def get_case_details(
     case_id: str,
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> CaseDetailResponse:
     """Retrieve stored metadata and diagnostic reports for a single case."""
+    PermissionService.require_permission(db, current_user.role, "VIEW_PATIENT")
     found = CaseRepository.get_by_id(db, case_id)
     if found is None:
         raise ResourceNotFoundError(f"Clinical case {case_id!r} not found.", error_code="CASE_NOT_FOUND")
     case = found["case"]
-    _assert_case_access(case.created_by, current_user)
+    _assert_case_access(
+        case.created_by,
+        current_user,
+        organization_id=case.organization_id,
+        assigned_doctor_id=case.assigned_doctor_id,
+        assigned_radiologist_id=case.assigned_radiologist_id,
+    )
     reports = ReportRepository.list_for_case(db, case.id)
     return CaseDetailResponse(
         id=case.id,
         patient_id=case.patient_id,
         patient_identifier=found["patient_identifier"],
         created_by=case.created_by,
+        organization_id=case.organization_id,
+        department_id=case.department_id,
+        assigned_doctor_id=case.assigned_doctor_id,
+        assigned_radiologist_id=case.assigned_radiologist_id,
         available_modalities=case.available_modalities,
         task_type=case.task_type,
         status=case.status,
+        workflow_stage=case.workflow_stage,
+        reviewed_by=case.reviewed_by,
+        reviewed_at=case.reviewed_at,
+        approved_by=case.approved_by,
+        approved_at=case.approved_at,
         notes=case.notes,
         created_at=case.created_at,
         reports=[
@@ -245,15 +349,22 @@ def get_case_details(
 def update_case(
     case_id: str,
     payload: UpdateCaseRequest,
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> CaseDetailResponse:
     """Update clinical case status, task_type, notes, or declared modalities."""
+    PermissionService.require_permission(db, current_user.role, "VIEW_PATIENT")
     found = CaseRepository.get_by_id(db, case_id)
     if found is None:
         raise ResourceNotFoundError(f"Clinical case {case_id!r} not found.", error_code="CASE_NOT_FOUND")
     existing_case = found["case"]
-    _assert_case_access(existing_case.created_by, current_user)
+    _assert_case_access(
+        existing_case.created_by,
+        current_user,
+        organization_id=existing_case.organization_id,
+        assigned_doctor_id=existing_case.assigned_doctor_id,
+        assigned_radiologist_id=existing_case.assigned_radiologist_id,
+    )
 
     next_status: Optional[str] = None
     if payload.status is not None:
@@ -303,15 +414,22 @@ def update_case(
 @router.delete("/cases/{case_id}", response_model=DeleteCaseResponse)
 def delete_case(
     case_id: str,
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> DeleteCaseResponse:
     """Delete a persisted clinical case and cascade its diagnostic reports."""
+    PermissionService.require_permission(db, current_user.role, "VIEW_PATIENT")
     found = CaseRepository.get_by_id(db, case_id)
     if found is None:
         raise ResourceNotFoundError(f"Clinical case {case_id!r} not found.", error_code="CASE_NOT_FOUND")
     case = found["case"]
-    _assert_case_access(case.created_by, current_user)
+    _assert_case_access(
+        case.created_by,
+        current_user,
+        organization_id=case.organization_id,
+        assigned_doctor_id=case.assigned_doctor_id,
+        assigned_radiologist_id=case.assigned_radiologist_id,
+    )
     deleted = CaseRepository.delete(db, case_id)
     logger.info("Deleted case_id=%s by user_id=%s", case_id, current_user.id)
     return DeleteCaseResponse(deleted=deleted, case_id=case_id)
@@ -322,14 +440,17 @@ def list_reports(
     search: Optional[str] = Query(None),
     task_type: Optional[str] = Query(None),
     triage_tier: Optional[str] = Query(None),
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> List[DiagnosticReportSummary]:
     """List persisted diagnostic reports generated from real PyTorch inference runs."""
+    PermissionService.require_permission(db, current_user.role, "VIEW_PATIENT")
+    role_low = current_user.role.lower()
     rows = ReportRepository.list_for_user(
         db,
         user_id=current_user.id,
-        include_all=(current_user.role.lower() == "admin"),
+        include_all=role_low in {"super_admin", "org_admin", "admin"},
+        organization_id=None if role_low == "super_admin" else current_user.organization_id,
         search=search,
         task_type=task_type,
         triage_tier=triage_tier,
@@ -349,15 +470,22 @@ def list_reports(
 @router.get("/reports/{report_id}", response_model=DiagnosticReportDetail)
 def get_report_detail(
     report_id: str,
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> DiagnosticReportDetail:
     """Retrieve a persisted clinical report including structured XAI & risk details."""
+    PermissionService.require_permission(db, current_user.role, "VIEW_PATIENT")
     found = ReportRepository.get_by_id(db, report_id)
     if found is None:
         raise ResourceNotFoundError(f"Diagnostic report {report_id!r} not found.", error_code="REPORT_NOT_FOUND")
     rep: DiagnosticReport = found["report"]
-    _assert_case_access(rep.user_id, current_user)
+    _assert_case_access(
+        rep.user_id,
+        current_user,
+        organization_id=rep.organization_id,
+        assigned_doctor_id=found.get("assigned_doctor_id"),
+        assigned_radiologist_id=found.get("assigned_radiologist_id"),
+    )
     return DiagnosticReportDetail(
         id=rep.id,
         case_id=rep.case_id,
@@ -384,15 +512,22 @@ def get_report_detail(
 @router.get("/explainability/{report_id}", response_model=ExplainabilitySummaryResponse)
 def get_explainability_summary(
     report_id: str,
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> ExplainabilitySummaryResponse:
     """Return human-readable clinical reasoning, dominant modality, weights, and SHAP evidence."""
+    PermissionService.require_permission(db, current_user.role, "VIEW_PATIENT")
     found = ReportRepository.get_by_id(db, report_id)
     if found is None:
         raise ResourceNotFoundError(f"Diagnostic report {report_id!r} not found.", error_code="REPORT_NOT_FOUND")
     rep: DiagnosticReport = found["report"]
-    _assert_case_access(rep.user_id, current_user)
+    _assert_case_access(
+        rep.user_id,
+        current_user,
+        organization_id=rep.organization_id,
+        assigned_doctor_id=found.get("assigned_doctor_id"),
+        assigned_radiologist_id=found.get("assigned_radiologist_id"),
+    )
 
     summary = rep.result_summary or {}
     breakdown = list(summary.get("modality_breakdown") or [])
@@ -449,21 +584,40 @@ def get_explainability_summary(
 @router.get("/reports/{report_id}/pdf")
 def download_report_pdf(
     report_id: str,
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    request: Request,
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> Response:
     """Generate and download a real clinical PDF summary for a persisted report."""
+    PermissionService.require_permission(db, current_user.role, "DOWNLOAD_REPORT")
     found = ReportRepository.get_by_id(db, report_id)
     if found is None:
         raise ResourceNotFoundError(f"Diagnostic report {report_id!r} not found.", error_code="REPORT_NOT_FOUND")
     rep: DiagnosticReport = found["report"]
-    _assert_case_access(rep.user_id, current_user)
+    _assert_case_access(
+        rep.user_id,
+        current_user,
+        organization_id=rep.organization_id,
+        assigned_doctor_id=found.get("assigned_doctor_id"),
+        assigned_radiologist_id=found.get("assigned_radiologist_id"),
+    )
 
     pdf_bytes = generate_clinical_report_pdf(
         report=rep,
         patient_identifier=found["patient_identifier"],
         task_type=found["task_type"],
         case_status=found["case_status"],
+    )
+    AuditService.record_event(
+        db,
+        organization_id=rep.organization_id,
+        user_id=current_user.id,
+        user_email=current_user.email,
+        user_role=current_user.role,
+        action="REPORT_DOWNLOADED",
+        resource_type="report",
+        resource_id=rep.id,
+        ip_address=_client_ip(request),
     )
     filename = f"MammoSense_Report_{rep.id[:10]}.pdf"
     return Response(
@@ -475,16 +629,18 @@ def download_report_pdf(
 
 @router.get("/workspace/summary", response_model=WorkspaceSummaryResponse)
 def get_workspace_summary(
-    current_user: User = Depends(require_roles("doctor", "researcher", "admin")),
+    current_user: User = Depends(get_current_user),
     db: sqlite3.Connection = Depends(get_db),
 ) -> WorkspaceSummaryResponse:
     """Return live dashboard summary aggregated strictly from persisted SQLite rows."""
-    include_all = current_user.role.lower() == "admin"
+    role_low = current_user.role.lower()
+    include_all = role_low in {"super_admin", "org_admin", "admin"}
+    org_filter = None if role_low == "super_admin" else current_user.organization_id
     today_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-    patient_rows = PatientRepository.list_for_user(db, user_id=current_user.id, include_all=include_all)
-    case_rows = CaseRepository.list_for_user(db, user_id=current_user.id, include_all=include_all)
-    report_rows = ReportRepository.list_for_user(db, user_id=current_user.id, include_all=include_all)
+    patient_rows = PatientRepository.list_for_user(db, user_id=current_user.id, include_all=include_all, organization_id=org_filter)
+    case_rows = CaseRepository.list_for_user(db, user_id=current_user.id, include_all=include_all, organization_id=org_filter)
+    report_rows = ReportRepository.list_for_user(db, user_id=current_user.id, include_all=include_all, organization_id=org_filter)
 
     triage_counts: Counter[str] = Counter()
     prediction_counts: Counter[str] = Counter()

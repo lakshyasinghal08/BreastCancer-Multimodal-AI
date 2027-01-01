@@ -18,6 +18,9 @@ export function Navbar({
   const { launchingResearchDemo, launchResearchDemo } = useResearchDemo();
   const navigate = useNavigate();
 
+  const isOrgAdmin =
+    user?.role === "admin" || user?.role === "org_admin" || user?.role === "super_admin";
+
   const navLinks: Array<{ to: string; label: string; end?: boolean }> = isAuthenticated
     ? [
         { to: "/workspace", label: "Dashboard" },
@@ -25,10 +28,13 @@ export function Navbar({
         { to: "/cases", label: "Cases" },
         { to: "/analyze", label: "Analysis" },
         { to: "/reports", label: "Reports" },
-        { to: "/research-dashboard", label: "Validation" },
-        ...(user?.role === "admin"
-          ? [{ to: "/admin", label: "Admin" }]
-          : [{ to: "/system-status", label: "System" }]),
+        { to: "/organization", label: "Organization" },
+        ...(isOrgAdmin
+          ? [
+              { to: "/audit", label: "Audit" },
+              { to: "/admin", label: "Admin" },
+            ]
+          : [{ to: "/research-dashboard", label: "Validation" }]),
       ]
     : [
         { to: "/", label: "Platform", end: true },

@@ -60,9 +60,14 @@ export function AdminDashboardPage() {
           <button type="button" className="btn btn-navy btn-xs" disabled={exporting} onClick={() => void handleExport()}>
             {exporting ? "Exporting CSV..." : "Export Statistics CSV"}
           </button>
-          <Link to="/logs" className="btn btn-xs">Audit Logs &rarr;</Link>
+          <Link to="/organization" className="btn btn-xs">Organizations &rarr;</Link>
+          <Link to="/departments" className="btn btn-xs">Departments</Link>
+          <Link to="/users" className="btn btn-xs">Users</Link>
+          <Link to="/roles" className="btn btn-xs">Permissions</Link>
+          <Link to="/audit" className="btn btn-xs">Enterprise Audit</Link>
+          <Link to="/logs" className="btn btn-xs">System Logs</Link>
           <Link to="/monitoring" className="btn btn-xs">Monitoring</Link>
-          <Link to="/mlops" className="btn btn-xs">MLOps Registry</Link>
+          <Link to="/mlops" className="btn btn-xs">MLOps</Link>
         </div>
       </header>
 
