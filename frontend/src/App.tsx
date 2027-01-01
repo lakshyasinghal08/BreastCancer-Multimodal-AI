@@ -39,6 +39,21 @@ const ArchitecturePage = lazyWithRetry(() =>
 const SystemStatusPage = lazyWithRetry(() =>
   import("./pages/SystemStatusPage").then((m) => ({ default: m.SystemStatusPage }))
 );
+const MonitoringPage = lazyWithRetry(() =>
+  import("./pages/MonitoringPage").then((m) => ({ default: m.MonitoringPage }))
+);
+const AdminDashboardPage = lazyWithRetry(() =>
+  import("./pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage }))
+);
+const LogsPage = lazyWithRetry(() =>
+  import("./pages/LogsPage").then((m) => ({ default: m.LogsPage }))
+);
+const MLOpsPage = lazyWithRetry(() =>
+  import("./pages/MLOpsPage").then((m) => ({ default: m.MLOpsPage }))
+);
+const NotFoundPage = lazyWithRetry(() =>
+  import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
+);
 const ProfilePage = lazyWithRetry(() =>
   import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
 );
@@ -126,6 +141,31 @@ export function App() {
                   <Route path="/dataset-explorer" element={<DatasetExplorerPage />} />
                   <Route path="/architecture" element={<ArchitecturePage />} />
                   <Route path="/system-status" element={<SystemStatusPage />} />
+                  <Route path="/mlops" element={<MLOpsPage />} />
+                  <Route
+                    path="/monitoring"
+                    element={
+                      <ProtectedRoute>
+                        <MonitoringPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin"
+                    element={
+                      <ProtectedRoute>
+                        <AdminDashboardPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/logs"
+                    element={
+                      <ProtectedRoute>
+                        <LogsPage />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route
                     path="/profile"
                     element={
@@ -134,7 +174,7 @@ export function App() {
                       </ProtectedRoute>
                     }
                   />
-                  <Route path="*" element={<Navigate to="/" replace />} />
+                  <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </Suspense>
             </MainLayout>

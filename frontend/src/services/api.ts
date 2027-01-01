@@ -1,7 +1,10 @@
 import type {
+  AdminOverviewResponse,
   ApiErrorDetail,
+  ApiVersionInfo,
   AssistantChatMessage,
   AssistantChatResponse,
+  AuditLogsResponse,
   AuthTokenResponse,
   AuthUser,
   BenchmarksResponse,
@@ -23,8 +26,11 @@ import type {
   HealthResponse,
   LoginPayload,
   MissingModalityResponse,
+  MLOpsRegistryResponse,
+  MLOpsSwitchPreviewResponse,
   ModalityImpactResponse,
   ModelsResponse,
+  MonitoringMetricsResponse,
   PatientDetailResponse,
   PatientSummaryResponse,
   PredictResponse,
@@ -599,4 +605,57 @@ export function runWhatIfSimulation(
 
 export function fetchModalityImpact(reportId: string): Promise<ModalityImpactResponse> {
   return requestJson<ModalityImpactResponse>(`/explainability/modality-impact/${encodeURIComponent(reportId)}`);
+}
+
+// ---------------- Phase 10 Monitoring, Logs, Admin & MLOps ----------------
+export function fetchAuditLogs(filters?: {
+  level?: string;
+  search?: string;
+  limit?: number;
+}): Promise<AuditLogsResponse> {
+  const qs = filters
+    ? toQueryString({
+        level: filters.level,
+        search: filters.search,
+        limit: filters.limit != null ? String(filters.limit) : undefined,
+      })
+    : "";
+  return requestJson<AuditLogsResponse>(`/logs${qs}`);
+}
+
+export function fetchMonitoringMetrics(): Promise<MonitoringMetricsResponse> {
+  return requestJson<MonitoringMetricsResponse>("/monitoring/metrics");
+}
+
+export function fetchAdminOverview(): Promise<AdminOverviewResponse> {
+  return requestJson<AdminOverviewResponse>("/admin/overview");
+}
+
+export async function downloadAdminCsvExport(): Promise<void> {
+  const resp = await performFetchWithRetry("/admin/export", { method: "GET" });
+  const blob = await resp.blob();
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "mammosense_admin_statistics.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+export function fetchMLOpsRegistry(): Promise<MLOpsRegistryResponse> {
+  return requestJson<MLOpsRegistryResponse>("/mlops/registry");
+}
+
+export function previewMLOpsSwitch(targetModelId: string): Promise<MLOpsSwitchPreviewResponse> {
+  return requestJson<MLOpsSwitchPreviewResponse>("/mlops/switch-preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target_model_id: targetModelId }),
+  });
+}
+
+export function fetchApiVersionInfo(): Promise<ApiVersionInfo> {
+  return requestJson<ApiVersionInfo>("/version");
 }

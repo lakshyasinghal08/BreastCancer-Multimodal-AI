@@ -17,7 +17,8 @@
   <a href="#deployment-render--vercel"><img src="https://img.shields.io/badge/Web%20App-Vercel%20React%2019-0284c7?style=for-the-badge&logo=vercel&logoColor=white" alt="React on Vercel" /></a>
   <a href="#verified-model-performance"><img src="https://img.shields.io/badge/Fusion%20Core-85%2C638%20Params%20(0.327%20MB)-1e3a8a?style=for-the-badge&logo=pytorch&logoColor=white" alt="PyTorch Fusion Core" /></a>
   <a href="#verified-model-performance"><img src="https://img.shields.io/badge/CPU%20Latency-1.579%20ms-4338ca?style=for-the-badge" alt="CPU Latency 1.579 ms" /></a>
-  <a href="#testing--verification"><img src="https://img.shields.io/badge/Automated%20Tests-62%20Passing-15803d?style=for-the-badge" alt="62 Passing Tests" /></a>
+  <a href="#testing--verification"><img src="https://img.shields.io/badge/Automated%20Tests-Passing%20Unit%20%26%20API-15803d?style=for-the-badge" alt="Automated Tests Passing" /></a>
+  <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-1e293b?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-334155?style=for-the-badge" alt="MIT License" /></a>
 </p>
 
@@ -26,9 +27,10 @@
   <a href="#system-architecture">Architecture</a> &bull;
   <a href="#real-datasets--leak-free-splits">Datasets</a> &bull;
   <a href="#verified-model-performance">Benchmarks &amp; Figures</a> &bull;
-  <a href="#enterprise-saas-platform">SaaS Workflow</a> &bull;
+  <a href="#enterprise-saas-platform">SaaS &amp; MLOps</a> &bull;
+  <a href="#advanced-explainable-ai">Counterfactual XAI</a> &bull;
   <a href="#quickstart-local-setup">Quickstart</a> &bull;
-  <a href="#api-reference">API Docs</a>
+  <a href="#api-reference">API v1/v2</a>
 </p>
 
 </div>
@@ -37,7 +39,7 @@
 
 > [!IMPORTANT]
 > **Clinical Safety & Scientific Integrity Notice**
-> MammoSense is a research **Clinical Decision Support System (CDSS)** and is **not** approved for standalone clinical diagnosis. Every predicted likelihood, uncertainty interval, triage tier, and visual explanation requires confirmation by a board-certified radiologist, pathologist, or multidisciplinary tumor board. Built-in showcase patients (`Patient A`–`Patient G`) pair controlled synthetic personas with real held-out test records and are labeled **`Synthetic Demo Data - Not For Clinical Use`**. Every number in this README originates directly from verified files in [`datasets/`](datasets) and frozen evaluation logs in [`outputs/final_experiments/`](outputs/final_experiments).
+> MammoSense is a research **Clinical Decision Support System (CDSS)** and is **not** approved for standalone clinical diagnosis. Every predicted likelihood, uncertainty interval, triage tier, and visual explanation requires confirmation by a board-certified radiologist, pathologist, or multidisciplinary tumor board. Built-in showcase patients (`Patient A`–`Patient J`) pair controlled synthetic personas with real held-out test records and are labeled **`Synthetic Demo Data - Not For Clinical Use`**. Every number in this README originates directly from verified files in [`datasets/`](datasets) and frozen evaluation logs in [`outputs/final_experiments/`](outputs/final_experiments).
 
 ---
 
@@ -60,7 +62,8 @@ In real oncology clinics, a patient almost never arrives with all seven imaging,
 - **Any-Subset 7-Modality Fusion (`M_i` Gate + Stochastic Modality Dropout):** Accepts any non-empty subset (`1` to `7`) of Mammography, Ultrasound, Histopathology, Breast MRI, Clinical Biomarkers, EHR, and Genomic `RNA_CNV`, dynamically re-normalizing attention weights across only the present exams.
 - **Mathematically Verified Zero-Weight Exclusion:** Across all held-out missing-modality audits (`75` absent EHR cases, `7` absent Histopathology cases), `max_weight_when_absent == 0.0`.
 - **Quantitative XAI Faithfulness:** Removing the highest-weighted modality ($w_{\max}$) shifts predicted risk by **`0.3049`** (`36.07%` decision flip rate) versus **`0.0115`** (`0.82%` flip rate) when removing the lowest-weighted modality ($w_{\min}$).
-- **Instant Zero-Login Demo Library + Full Clinical SaaS:** Try `7` realistic clinical scenarios (`Patient A`–`Patient G`) immediately on `/analyze?mode=sample`, or sign in (`doctor` / `researcher` / `admin`) for patient registries, longitudinal case tracking, and downloadable 2-page A4 PDF reports.
+- **Instant Zero-Login Demo Library + Full Clinical SaaS:** Try `10` realistic clinical scenarios (`Patient A`–`Patient J`) immediately on `/analyze?mode=sample`, or sign in (`doctor` / `researcher` / `admin`) for patient registries, longitudinal case tracking, and downloadable 2-page A4 PDF reports.
+- **Production Operations, MLOps & Security:** Exposes SHA-256 checkpoint verification (`/mlops`), Admin-only governance & structured audit logs (`/admin`, `/logs`), real usage/latency monitoring (`/monitoring`), System Status (`/system-status`), `/api/v1` + `/api/v2` versioning, sliding-window rate limiting, and structured Trace ID error recovery.
 - **Cloud-Native & 512 MB Container Resilient:** Uses detached pre-fitted runtime artifacts in [`backend/artifacts/`](backend/artifacts) so FastAPI boots in low-memory containers (Render Free) without requiring multi-gigabyte raw `datasets/` on disk.
 
 ---
@@ -374,6 +377,9 @@ Interactive OpenAPI/Swagger documentation is served automatically at `/docs`, `/
 | **AI Clinical Assistant** | `GET /assistant/report/{report_id}`, `POST /assistant/chat/{report_id}`, `GET /assistant/demo/{id}`, `POST /assistant/demo/chat/{id}` | Bearer RBAC / Demo Read-Only | Grounded clinical reasoning, `Grade A–D` reliability scorecard, counter-evidence, & safe Q&A |
 | **Research Validation & Dataset** | `GET /research/metrics`, `GET /research/comparison`, `GET /research/ablation`, `GET /research/missing-modality`, `GET /research/dataset` | Public (Aggregated) | Interactive ROC/PR curves, confusion matrices, calibration bins, ablations, & anonymized dataset statistics |
 | **Advanced Explainable AI & What-If** | `GET /explainability/counterfactual/{id}`, `POST /explainability/simulation/{id}`, `GET /explainability/modality-impact/{id}` | Bearer RBAC / Demo Read-Only | Real PyTorch counterfactual search, live missing-modality/feature simulation, & modality sensitivity |
+| **API v1 & v2 Governance** | `GET /version`, `GET /capabilities`, `/api/v1/*`, `/api/v2/*` | Public | Versioned API prefixes (`X-API-Version`) preserving root backwards compatibility |
+| **System Health & MLOps** | `GET /system/status`, `GET /mlops/registry`, `POST /mlops/switch-preview` | Public / Admin | Live CPU, RSS memory, storage GB, queue depth, SHA-256 checkpoint hashes & promotion checks |
+| **Monitoring, Admin & Logs** | `GET /monitoring/metrics`, `GET /admin/overview`, `GET /admin/export`, `GET /logs` | Auth / Admin RBAC | Real usage buckets, failure rate, operator/role governance, CSV statistics export & trace logs |
 | **Models & Benchmarks** | `GET /models`, `GET /benchmarks`, `GET /presets/{preset_id}` | Public | Verified checkpoint inventory, frozen evaluation CSVs, and held-out test presets |
 
 ---
@@ -417,17 +423,26 @@ BreastCancer-Multimodal-AI/
 
 ---
 
-## Known Limitations & Roadmap
+## Known Limitations, FAQ & Roadmap
 
+### Frequently Asked Questions (FAQ)
+- **Can I test live PyTorch inference without uploading private DICOM/PNG scans?** Yes. Visit `/analyze?mode=sample` or `/demo-patients` to run any of the `10` synthetic clinical personas (`Patient A`–`Patient J`) backed by real held-out test split records.
+- **How does MammoSense avoid fabricating predictions when MRI or EHR is missing?** `Unified7ModalityFusionNet` applies `-inf` logit masking before softmax wherever the 7-bit binary availability mask $M_k = 0$, mathematically enforcing $w_k = 0.0$ without zero-padding distortion.
+- **Are clinical predictions standalone diagnoses?** No. Every prediction, uncertainty check, counterfactual, and clinical assistant response explicitly defers clinical decisions to qualified physicians.
+
+### Known Limitations & Roadmap
 1. **Paired Sample Size (`N = 122`):** Overlapping real multimodal modalities (`k = 2..4`) occur only within `TCGA-BRCA`, constraining statistical power on subgroup DeLong comparisons.
 2. **Ultrasound Noise Sensitivity (`n = 116`):** Clean `BUSI` achieves `0.7689` ROC-AUC, while heavy synthetic Gaussian/Salt & Pepper/Speckle corruptions lower sensitivity and trigger clinician escalation.
-3. **Roadmap:** Multi-institutional prospective federated validation (`N > 500`), managed PostgreSQL + encrypted object archival for audit snapshots, speckle-aware ultrasound augmentation, and DICOM/HL7 FHIR adapters.
+3. **Backup & Disaster Recovery:** Documented WAL SQLite online backups, PostgreSQL `pg_dump`, SHA-256 MLOps verification, and RTO/RPO procedures live in [`docs/operations/BACKUP_AND_RECOVERY.md`](docs/operations/BACKUP_AND_RECOVERY.md).
+4. **Roadmap:** Multi-institutional prospective federated validation (`N > 500`), managed PostgreSQL + encrypted object archival for audit snapshots, speckle-aware ultrasound augmentation, and DICOM/HL7 FHIR adapters.
 
 ---
 
-## License & Citation
+## Contributors, Acknowledgements & License
 
-Released under the [MIT License](LICENSE). See [`CITATION.cff`](CITATION.cff) or cite:
+- **Lead Architect & Research Author:** **Lakshya Singhal** ([GitHub](https://github.com/lakshyasinghal08/BreastCancer-Multimodal-AI))
+- **Acknowledgements:** Open-access research cohorts including TCGA-BRCA, CBIS-DDSM, BUSI, Kaggle IDC Histopathology, Wisconsin Diagnostic Breast Cancer (WBCD), and NCBI GEO `GSE45827`.
+- **License:** Released under the [MIT License](LICENSE). See [`CITATION.cff`](CITATION.cff) or cite:
 
 ```bibtex
 @article{mammosense2026,

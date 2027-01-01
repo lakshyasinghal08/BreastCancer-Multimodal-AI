@@ -100,7 +100,7 @@ class BackendSettings:
     mc_passes: int = 20
     max_image_bytes: int = 26_214_400
     max_tabular_bytes: int = 2_097_152
-    rate_limit_per_minute: int = 120
+    rate_limit_per_minute: int = 360
     gzip_minimum_size: int = 1024
     allowed_image_extensions: Tuple[str, ...] = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff")
     allowed_tasks: Tuple[str, ...] = ("diagnosis", "t_stage", "survival")
@@ -161,7 +161,7 @@ def get_settings() -> BackendSettings:
         max_tabular_bytes=_parse_int(("MAMMOSENSE_MAX_TABULAR_BYTES",), 2_097_152, minimum=64),
         rate_limit_per_minute=_parse_int(
             ("MAMMOSENSE_RATE_LIMIT_PER_MIN",),
-            0 if detected_env == "testing" else 120,
+            0 if detected_env == "testing" else 360,
             minimum=0,
         ),
         gzip_minimum_size=_parse_int(("MAMMOSENSE_GZIP_MIN_BYTES",), 1024, minimum=256),

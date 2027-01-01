@@ -126,3 +126,29 @@ def parse_and_validate_tabular_payload(raw_text: str, max_bytes: int = 2_097_152
         raise PayloadValidationError("Tabular payload contains headers with zero patient data rows.", status_code=422)
     df.columns = pd.Index([str(c).strip().lstrip("\ufeff") for c in df.columns])
     return df
+
+
+def sanitize_text_input(raw: Optional[str], max_length: int = 1000) -> Optional[str]:
+    """Strip dangerous control bytes and neutralize basic script/HTML angle brackets safely."""
+    if raw is None:
+        return None
+    cleaned = "".join(ch for ch in str(raw) if ch in ("\n", "\t") or ord(ch) >= 32)
+    cleaned = cleaned.replace("<script", "&lt;script").replace("</script>", "&lt;/script&gt;").strip()
+    if len(cleaned) > max_length:
+        cleaned = cleaned[:max_length]
+    return cleaned or None
+
+
+def safe_resolve_under_root(root_dir: Path, relative_or_name: str) -> Path:
+    """Resolve user-supplied subpath strictly inside root_dir, blocking path traversal ('..')."""
+    base = Path(root_dir).resolve()
+    candidate = (base / str(relative_or_name).strip()).resolve()
+    try:
+        candidate.relative_to(base)
+    except ValueError as exc:
+        raise PayloadValidationError(
+            "Invalid path parameter: directory traversal is not permitted.",
+            status_code=422,
+            error_code="PATH_TRAVERSAL_BLOCKED",
+        ) from exc
+    return candidate

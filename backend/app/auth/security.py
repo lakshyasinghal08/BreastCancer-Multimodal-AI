@@ -13,10 +13,21 @@ _SALT_BYTES = 16
 _SCHEME_PREFIX = "pbkdf2_sha256"
 
 
-def hash_password(plain_password: str) -> str:
-    """Hash a plain-text password using a cryptographically random 16-byte salt."""
+def validate_password_policy(plain_password: str) -> None:
+    """Enforce healthcare-grade password complexity (>=8 chars, upper, lower, digit)."""
     if not plain_password or len(plain_password) < 8:
         raise ValueError("Password must be at least 8 characters long.")
+    if not any(ch.isupper() for ch in plain_password):
+        raise ValueError("Password must contain at least one uppercase letter.")
+    if not any(ch.islower() for ch in plain_password):
+        raise ValueError("Password must contain at least one lowercase letter.")
+    if not any(ch.isdigit() for ch in plain_password):
+        raise ValueError("Password must contain at least one numeric digit.")
+
+
+def hash_password(plain_password: str) -> str:
+    """Hash a plain-text password using a cryptographically random 16-byte salt."""
+    validate_password_policy(plain_password)
     salt = secrets.token_bytes(_SALT_BYTES)
     dk = hashlib.pbkdf2_hmac(
         _PBKDF2_ALGORITHM,

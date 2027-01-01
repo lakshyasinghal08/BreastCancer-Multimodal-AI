@@ -345,12 +345,23 @@ class SystemStatusResponse(BaseModel):
     backend_status: str
     database_status: str
     database_backend: str
+    database_version: str = "SQLite 3 WAL"
     api_status: str
     inference_engine_status: str
     device: str
     active_parameters: int
     detached_pipeline_parameters: int
     memory_rss_mb: Optional[float] = None
+    cpu_usage_pct: Optional[float] = None
+    storage_total_gb: Optional[float] = None
+    storage_used_gb: Optional[float] = None
+    storage_free_gb: Optional[float] = None
+    avg_response_ms: Optional[float] = None
+    p95_response_ms: Optional[float] = None
+    queue_depth: int = 0
+    cache_status: str = "active"
+    last_restart: Optional[str] = None
+    frontend_expected_version: str = "1.0.0"
     gse45827_excluded: bool
     datasets_mode: str
 

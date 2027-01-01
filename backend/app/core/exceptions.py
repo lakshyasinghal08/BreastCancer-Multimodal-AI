@@ -1,8 +1,9 @@
-"""Typed API exceptions and FastAPI global error handlers for MammoSense."""
+"""Typed API exceptions and FastAPI global error handlers with structured recovery metadata."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Dict
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -11,6 +12,21 @@ from fastapi.responses import JSONResponse
 from .logging import get_logger
 
 logger = get_logger("mammosense.exceptions")
+
+_RECOVERY_SUGGESTIONS: Dict[str, str] = {
+    "RATE_LIMIT_EXCEEDED": "Wait 60 seconds before retrying and reduce polling frequency.",
+    "AUTH_REQUIRED": "Sign in or include a valid Authorization: Bearer <token> header.",
+    "INVALID_CREDENTIALS": "Verify email and password, or register a new clinical operator account.",
+    "ROLE_FORBIDDEN": "Sign in with an account carrying the required RBAC role (e.g., admin).",
+    "REPORT_NOT_FOUND": "Check the diagnostic report ID in Reports History before retrying.",
+    "CASE_NOT_FOUND": "Check the clinical case ID in Cases Registry before retrying.",
+    "PATIENT_NOT_FOUND": "Register or select an existing patient before creating a case.",
+    "EMPTY_SUBMISSION": "Upload at least one image scan or supply tabular clinical/EHR/genomic values.",
+    "INVALID_MODALITY_KEY": "Supply valid modality keys: mammography, ultrasound, histopathology, mri, clinical, ehr, rna_cnv.",
+    "PATH_TRAVERSAL_BLOCKED": "Use clean relative identifiers without parent directory ('..') segments.",
+    "RESEARCH_ARTIFACT_UNAVAILABLE": "Verify outputs/final_experiments/ files are present on disk and retry.",
+    "MODEL_UNAVAILABLE": "Confirm checkpoint files exist under outputs/final_experiments/ and check /ready.",
+}
 
 
 class MammoSenseAPIError(Exception):
@@ -44,14 +60,39 @@ class ModelInferenceError(MammoSenseAPIError):
         super().__init__(detail=detail, status_code=500, error_code=error_code)
 
 
+def _derive_recovery(error_code: str, status_code: int) -> str:
+    if error_code in _RECOVERY_SUGGESTIONS:
+        return _RECOVERY_SUGGESTIONS[error_code]
+    if status_code == 401:
+        return _RECOVERY_SUGGESTIONS["AUTH_REQUIRED"]
+    if status_code == 403:
+        return "Verify workspace ownership or administrator role permissions."
+    if status_code == 404:
+        return "Verify the requested resource identifier or endpoint path."
+    if status_code == 422 or status_code == 400:
+        return "Review request payload fields, file formats, and parameter bounds before retrying."
+    return "Inspect server logs with the attached Trace ID or contact the system administrator."
+
+
 def _error_payload(request: Request, status_code: int, error_code: str, detail: object) -> dict:
+    req_id = getattr(request.state, "request_id", None)
+    request.state.error_code = error_code
+    user_msg = (
+        str(detail)
+        if isinstance(detail, str) and status_code < 500
+        else ("Validation failed on the submitted request fields." if status_code == 422 else "The server encountered an unexpected issue while processing this request.")
+    )
     return {
         "detail": detail,
         "error_code": error_code,
         "status_code": status_code,
         "path": str(request.url.path),
-        "request_id": getattr(request.state, "request_id", None),
+        "request_id": req_id,
+        "trace_id": req_id,
         "timestamp": datetime.now(timezone.utc).isoformat(),
+        "user_message": user_msg,
+        "developer_details": f"{error_code} ({status_code}) on {request.method} {request.url.path}: {detail}",
+        "recovery_suggestion": _derive_recovery(error_code, status_code),
     }
 
 
@@ -71,7 +112,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(HTTPException)
     async def _handle_http_error(request: Request, exc: HTTPException) -> JSONResponse:
-        code = "BAD_REQUEST" if exc.status_code == 400 else "HTTP_ERROR"
+        code = "BAD_REQUEST" if exc.status_code == 400 else ("AUTH_REQUIRED" if exc.status_code == 401 else "HTTP_ERROR")
         return JSONResponse(
             status_code=exc.status_code,
             content=_error_payload(request, exc.status_code, code, exc.detail),

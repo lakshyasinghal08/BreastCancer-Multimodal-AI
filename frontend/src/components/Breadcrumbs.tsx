@@ -82,6 +82,10 @@ function buildCrumbs(pathname: string, search: string): Crumb[] {
   }
   if (pathname === "/architecture") return [{ label: "Home", to: "/" }, { label: "Architecture" }];
   if (pathname === "/system-status") return [{ label: "Home", to: "/" }, { label: "System Status" }];
+  if (pathname === "/mlops") return [{ label: "Home", to: "/" }, { label: "MLOps Model Registry" }];
+  if (pathname === "/monitoring") return [{ label: "Home", to: "/" }, { label: "Dashboard", to: "/workspace" }, { label: "Monitoring" }];
+  if (pathname === "/admin") return [{ label: "Home", to: "/" }, { label: "Admin Dashboard" }];
+  if (pathname === "/logs") return [{ label: "Home", to: "/" }, { label: "Admin", to: "/admin" }, { label: "Audit Logs" }];
   if (pathname === "/profile") {
     return [{ label: "Home", to: "/" }, { label: "Dashboard", to: "/workspace" }, { label: "Operator Profile" }];
   }

@@ -6,7 +6,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ...auth import get_optional_current_user
@@ -71,6 +71,7 @@ def _build_privacy_safe_report_summary(
 
 @router.post("/predict", response_model=PredictResponse)
 async def predict(
+    request: Request,
     task_type: str = Form("diagnosis"),
     case_id: Optional[str] = Form(None),
     patient_identifier: Optional[str] = Form(None),
@@ -136,6 +137,7 @@ async def predict(
         tabular_texts=tabular_texts,
         task_type=task_type,
     )
+    request.state.model_time_ms = result.inference_latency_ms
     used_modalities = [m.modality_key for m in result.modality_breakdown if m.present]
     missing_modalities = [m.modality_key for m in result.modality_breakdown if not m.present]
     result.missing_modalities = missing_modalities

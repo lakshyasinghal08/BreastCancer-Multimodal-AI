@@ -52,9 +52,10 @@ export function SystemStatusPage() {
           <button type="button" className="btn btn-navy" disabled={loading} onClick={() => void loadStatus()}>
             {loading ? "Refreshing..." : "Refresh Telemetry"}
           </button>
-          <Link to="/analyze?mode=sample" className="btn">
-            Try Sample Case →
-          </Link>
+          <Link to="/mlops" className="btn">MLOps Registry</Link>
+          <Link to="/monitoring" className="btn">Usage Monitoring</Link>
+          <Link to="/admin" className="btn">Admin Panel</Link>
+          <Link to="/logs" className="btn">Audit Logs</Link>
         </div>
       </div>
 
@@ -106,12 +107,34 @@ export function SystemStatusPage() {
             </div>
 
             <div className="saas-card stat-mini-card">
-              <div className="stat-mini-label">Process Memory (RSS)</div>
-              <div className="stat-mini-value tabular-nums" style={{ fontSize: "1.25rem" }}>
-                {status.memory_rss_mb != null ? `${status.memory_rss_mb.toFixed(1)} MB` : "Unavailable"}
+              <div className="stat-mini-label">Process Memory &amp; CPU</div>
+              <div className="stat-mini-value tabular-nums" style={{ fontSize: "1.2rem" }}>
+                {status.memory_rss_mb != null ? `${status.memory_rss_mb.toFixed(1)} MB` : "N/A"}
+                {status.cpu_usage_pct != null ? ` · ${status.cpu_usage_pct.toFixed(1)}% CPU` : ""}
               </div>
               <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.2rem" }}>
                 GSE45827 Excluded: <strong>{status.gse45827_excluded ? "Yes" : "No"}</strong>
+              </div>
+            </div>
+
+            <div className="saas-card stat-mini-card">
+              <div className="stat-mini-label">Storage &amp; Response Time</div>
+              <div className="stat-mini-value tabular-nums" style={{ fontSize: "1.2rem" }}>
+                {status.storage_free_gb != null ? `${status.storage_free_gb.toFixed(1)} GB Free` : "N/A"}
+              </div>
+              <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.2rem" }}>
+                Avg API: {status.avg_response_ms != null ? `${status.avg_response_ms.toFixed(1)} ms` : "—"} (p95{" "}
+                {status.p95_response_ms != null ? `${status.p95_response_ms.toFixed(1)} ms` : "—"})
+              </div>
+            </div>
+
+            <div className="saas-card stat-mini-card">
+              <div className="stat-mini-label">Queue &amp; Cache Status</div>
+              <div className="stat-mini-value tabular-nums" style={{ fontSize: "1.2rem" }}>
+                Queue: {status.queue_depth ?? 0} Active
+              </div>
+              <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.2rem" }}>
+                {status.cache_status ?? "Active"}
               </div>
             </div>
           </div>
@@ -123,21 +146,31 @@ export function SystemStatusPage() {
                 <tbody>
                   <tr>
                     <td><strong>Deployment Version</strong></td>
-                    <td><code>v{status.deployment_version}</code></td>
+                    <td><code>v{status.deployment_version}</code> (Frontend {status.frontend_expected_version ?? "1.0.0"})</td>
                     <td><strong>Git Commit</strong></td>
                     <td><code>{status.git_commit ?? "Not exposed in container"}</code></td>
                   </tr>
                   <tr>
                     <td><strong>Model Version</strong></td>
                     <td>{status.model_version}</td>
+                    <td><strong>Database Version</strong></td>
+                    <td><code>{status.database_version ?? status.database_backend}</code></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Storage Usage</strong></td>
+                    <td>
+                      {status.storage_used_gb != null && status.storage_total_gb != null
+                        ? `${status.storage_used_gb.toFixed(1)} / ${status.storage_total_gb.toFixed(1)} GB (${status.storage_free_gb?.toFixed(1)} GB free)`
+                        : "Unavailable"}
+                    </td>
                     <td><strong>Runtime Dataset Mode</strong></td>
                     <td><code>{status.datasets_mode}</code></td>
                   </tr>
                   <tr>
                     <td><strong>Build Time (UTC)</strong></td>
                     <td>{status.build_time ? new Date(status.build_time).toLocaleString() : "N/A"}</td>
-                    <td><strong>Server Started At</strong></td>
-                    <td>{new Date(status.server_started_at).toLocaleString()}</td>
+                    <td><strong>Last Restart (UTC)</strong></td>
+                    <td>{new Date(status.last_restart ?? status.server_started_at).toLocaleString()}</td>
                   </tr>
                   <tr>
                     <td><strong>Live Server Time (UTC)</strong></td>

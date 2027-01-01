@@ -99,6 +99,20 @@ from .counterfactual import (
     SimulationRequest,
     SimulationResponse,
 )
+from .operations import (
+    AdminOverviewResponse,
+    AdminUserSummary,
+    ApiVersionInfo,
+    AuditLogItem,
+    AuditLogsResponse,
+    DistributionBucket,
+    MLOpsModelSpec,
+    MLOpsRegistryResponse,
+    MLOpsSwitchPreviewRequest,
+    MLOpsSwitchPreviewResponse,
+    MonitoringMetricsResponse,
+    UsageBucket,
+)
 
 __all__ = [
     "RootResponse",
@@ -190,4 +204,16 @@ __all__ = [
     "SimulationResponse",
     "ModalityImpactItem",
     "ModalityImpactResponse",
+    "AuditLogItem",
+    "AuditLogsResponse",
+    "UsageBucket",
+    "DistributionBucket",
+    "MonitoringMetricsResponse",
+    "AdminUserSummary",
+    "AdminOverviewResponse",
+    "MLOpsModelSpec",
+    "MLOpsRegistryResponse",
+    "MLOpsSwitchPreviewRequest",
+    "MLOpsSwitchPreviewResponse",
+    "ApiVersionInfo",
 ]

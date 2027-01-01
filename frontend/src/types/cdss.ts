@@ -541,12 +541,23 @@ export interface SystemStatusResponse {
   backend_status: string;
   database_status: string;
   database_backend: string;
+  database_version?: string;
   api_status: string;
   inference_engine_status: string;
   device: string;
   active_parameters: number;
   detached_pipeline_parameters: number;
   memory_rss_mb?: number | null;
+  cpu_usage_pct?: number | null;
+  storage_total_gb?: number | null;
+  storage_used_gb?: number | null;
+  storage_free_gb?: number | null;
+  avg_response_ms?: number | null;
+  p95_response_ms?: number | null;
+  queue_depth?: number;
+  cache_status?: string;
+  last_restart?: string | null;
+  frontend_expected_version?: string;
   gse45827_excluded: boolean;
   datasets_mode: string;
 }
@@ -1112,4 +1123,141 @@ export interface ModalityImpactResponse {
   feature_drivers: TabularAttributionBundle[];
   reasoning_timeline: ReasoningStepItem[];
   safety_notice: string;
+}
+
+// ---------------- Phase 10 Observability, Monitoring, Admin & MLOps ----------------
+export interface AuditLogItem {
+  id: string;
+  event_type: string;
+  request_id?: string | null;
+  user_id?: string | null;
+  endpoint: string;
+  method: string;
+  status_code: number;
+  latency_ms: number;
+  model_time_ms?: number | null;
+  level: string;
+  message: string;
+  detail_json?: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AuditLogsResponse {
+  total_logs: number;
+  filtered_count: number;
+  error_count: number;
+  warning_count: number;
+  logs: AuditLogItem[];
+}
+
+export interface UsageBucket {
+  label: string;
+  requests: number;
+  predictions: number;
+  errors: number;
+}
+
+export interface DistributionBucket {
+  label: string;
+  count: number;
+  pct: number;
+}
+
+export interface MonitoringMetricsResponse {
+  generated_at: string;
+  total_requests: number;
+  total_predictions: number;
+  persisted_reports_count: number;
+  average_latency_ms: number;
+  p95_latency_ms: number;
+  average_model_time_ms?: number | null;
+  average_confidence?: number | null;
+  success_rate_pct: number;
+  failure_rate_pct: number;
+  queue_depth: number;
+  daily_usage: UsageBucket[];
+  weekly_usage: UsageBucket[];
+  monthly_usage: UsageBucket[];
+  prediction_distribution: DistributionBucket[];
+  case_distribution: DistributionBucket[];
+  user_distribution: DistributionBucket[];
+  triage_distribution: DistributionBucket[];
+}
+
+export interface AdminUserSummary {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  created_at: string;
+  case_count: number;
+  report_count: number;
+}
+
+export interface AdminOverviewResponse {
+  generated_at: string;
+  environment: string;
+  deployment_version: string;
+  model_status: string;
+  api_status: string;
+  database_status: string;
+  total_users: number;
+  total_patients: number;
+  total_cases: number;
+  total_reports: number;
+  total_audit_logs: number;
+  role_breakdown: Record<string, number>;
+  users: AdminUserSummary[];
+  recent_reports: Array<Record<string, unknown>>;
+  recent_cases: Array<Record<string, unknown>>;
+}
+
+export interface MLOpsModelSpec {
+  model_id: string;
+  display_name: string;
+  category: string;
+  version: string;
+  is_active: boolean;
+  framework: string;
+  checkpoint_path: string;
+  sha256_hash: string;
+  saved_at_utc: string;
+  dataset_version: string;
+  input_shape: string;
+  output_classes: string[];
+  parameter_count?: number | null;
+  memory_mb: number;
+  cpu_mean_latency_ms?: number | null;
+  evaluated_auc?: string | null;
+  switch_supported: boolean;
+}
+
+export interface MLOpsRegistryResponse {
+  generated_at: string;
+  active_model_id: string;
+  active_model_name: string;
+  framework_version: string;
+  device: string;
+  dataset_version: string;
+  models: MLOpsModelSpec[];
+  switching_architecture_note: string;
+}
+
+export interface MLOpsSwitchPreviewResponse {
+  current_active_model: string;
+  requested_model_id: string;
+  valid_target: boolean;
+  live_hot_swap_enabled: boolean;
+  message: string;
+  target_spec: MLOpsModelSpec;
+}
+
+export interface ApiVersionInfo {
+  service: string;
+  active_api_version: string;
+  supported_versions: string[];
+  legacy_root_routes_active: boolean;
+  v1_prefix: string;
+  v2_prefix: string;
+  capabilities: Record<string, string[]>;
 }

@@ -20,6 +20,12 @@ from ...core.startup import run_startup_validation
 from ...database.session import get_db
 from ...schemas import HealthResponse, ReadinessResponse, RootResponse, SystemStatusResponse
 from ...services.inference_service import CDSSInferenceService
+from ...services.observability_service import (
+    get_live_latency_stats,
+    get_queue_depth,
+    read_cpu_usage_pct,
+    read_storage_stats_gb,
+)
 from ..deps import get_cdss_service
 
 router = APIRouter(tags=["System"])
@@ -198,6 +204,9 @@ def system_status(
     else:
         api_state = "healthy"
 
+    storage_total, storage_used, storage_free = read_storage_stats_gb()
+    avg_resp, p95_resp = get_live_latency_stats()
+
     return SystemStatusResponse(
         deployment_version=settings.app_version,
         environment=settings.env,
@@ -209,12 +218,23 @@ def system_status(
         backend_status="ok" if model_ready else "degraded",
         database_status=db_status,
         database_backend=db_backend,
+        database_version="PostgreSQL" if db_backend == "postgresql" else f"SQLite {sqlite3.sqlite_version} WAL",
         api_status=api_state,
         inference_engine_status=engine_status,
         device=h.device,
         active_parameters=h.active_parameters,
         detached_pipeline_parameters=h.detached_pipeline_parameters,
         memory_rss_mb=_read_process_memory_mb(),
+        cpu_usage_pct=read_cpu_usage_pct(),
+        storage_total_gb=storage_total,
+        storage_used_gb=storage_used,
+        storage_free_gb=storage_free,
+        avg_response_ms=avg_resp,
+        p95_response_ms=p95_resp,
+        queue_depth=get_queue_depth(),
+        cache_status=f"active (curves/demo/benchmarks cached; in-flight={get_queue_depth()})",
+        last_restart=_SERVER_STARTED_AT,
+        frontend_expected_version="1.0.0",
         gse45827_excluded=h.gse45827_excluded,
         datasets_mode="local_datasets" if getattr(service, "_datasets_available", False) else "cloud_runtime_artifacts",
     )

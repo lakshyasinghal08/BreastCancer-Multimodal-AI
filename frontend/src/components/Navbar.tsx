@@ -26,7 +26,9 @@ export function Navbar({
         { to: "/analyze", label: "Analysis" },
         { to: "/reports", label: "Reports" },
         { to: "/research-dashboard", label: "Validation" },
-        { to: "/system-status", label: "System" },
+        ...(user?.role === "admin"
+          ? [{ to: "/admin", label: "Admin" }]
+          : [{ to: "/system-status", label: "System" }]),
       ]
     : [
         { to: "/", label: "Platform", end: true },

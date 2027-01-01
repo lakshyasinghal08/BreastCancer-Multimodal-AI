@@ -53,6 +53,7 @@ export function Footer() {
               <Link to="/dataset-explorer">Dataset Explorer</Link>
               <Link to="/research">Raw Benchmark Tables</Link>
               <Link to="/architecture">Model Architecture</Link>
+              <Link to="/mlops">MLOps Registry</Link>
               <Link to="/system-status">System Status</Link>
             </div>
           </div>
@@ -64,6 +65,9 @@ export function Footer() {
               <Link to="/patients">Patients Registry</Link>
               <Link to="/cases">Clinical Cases</Link>
               <Link to="/reports">Diagnostic Reports</Link>
+              <Link to="/monitoring">Usage Monitoring</Link>
+              <Link to="/admin">Admin Governance</Link>
+              <Link to="/logs">Audit Logs</Link>
               <Link to="/profile">Operator Profile</Link>
             </div>
           </div>

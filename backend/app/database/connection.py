@@ -78,6 +78,41 @@ SCHEMA_STATEMENTS: Tuple[str, ...] = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_revoked_expires ON revoked_tokens(expires_at)",
+    """
+    CREATE TABLE IF NOT EXISTS audit_logs (
+        id TEXT PRIMARY KEY,
+        event_type TEXT NOT NULL,
+        request_id TEXT,
+        user_id TEXT,
+        endpoint TEXT NOT NULL,
+        method TEXT NOT NULL,
+        status_code INTEGER NOT NULL,
+        latency_ms REAL NOT NULL,
+        model_time_ms REAL,
+        level TEXT NOT NULL,
+        message TEXT NOT NULL,
+        detail_json TEXT,
+        created_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_audit_logs_level ON audit_logs(level, created_at DESC)",
+    """
+    CREATE TABLE IF NOT EXISTS request_metrics (
+        id TEXT PRIMARY KEY,
+        request_id TEXT,
+        user_id TEXT,
+        method TEXT NOT NULL,
+        endpoint TEXT NOT NULL,
+        status_code INTEGER NOT NULL,
+        latency_ms REAL NOT NULL,
+        model_time_ms REAL,
+        is_prediction INTEGER NOT NULL DEFAULT 0,
+        error_code TEXT,
+        created_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_request_metrics_created ON request_metrics(created_at DESC)",
 )
 
 _MIGRATIONS: Tuple[Tuple[str, str, str], ...] = (
