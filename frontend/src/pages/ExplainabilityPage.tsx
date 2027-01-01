@@ -238,6 +238,16 @@ export function ExplainabilityPage() {
             {downloadingPdf ? "Generating PDF..." : isDemoRoute ? "Download Demo PDF Report" : "Download PDF Report"}
           </button>
           <Link
+            to={
+              isDemoRoute
+                ? `/advanced-explainability/demo?demoCase=${encodeURIComponent(activeDemo?.demoCase.demo_case_id ?? "demo_high_risk_complete")}`
+                : `/advanced-explainability/${encodeURIComponent(data!.report_id)}`
+            }
+            className="btn"
+          >
+            Counterfactual &amp; What-If Lab →
+          </Link>
+          <Link
             to={isDemoRoute ? "/results/demo" : `/results/${encodeURIComponent(data!.report_id)}`}
             state={activeDemo ? { demoSession: activeDemo } : undefined}
             className="btn"

@@ -30,6 +30,9 @@ const ResearchDashboardPage = lazyWithRetry(() =>
 const DatasetExplorerPage = lazyWithRetry(() =>
   import("./pages/DatasetExplorerPage").then((m) => ({ default: m.DatasetExplorerPage }))
 );
+const AdvancedExplainabilityPage = lazyWithRetry(() =>
+  import("./pages/AdvancedExplainabilityPage").then((m) => ({ default: m.AdvancedExplainabilityPage }))
+);
 const ArchitecturePage = lazyWithRetry(() =>
   import("./pages/ArchitecturePage").then((m) => ({ default: m.ArchitecturePage }))
 );
@@ -84,6 +87,16 @@ export function App() {
                   <Route path="/results/demo" element={<ResultPage />} />
                   <Route path="/explainability" element={<Navigate to="/explainability/demo" replace />} />
                   <Route path="/explainability/demo" element={<ExplainabilityPage />} />
+                  <Route path="/advanced-explainability" element={<Navigate to="/advanced-explainability/demo" replace />} />
+                  <Route path="/advanced-explainability/demo" element={<AdvancedExplainabilityPage />} />
+                  <Route
+                    path="/advanced-explainability/:reportId"
+                    element={
+                      <ProtectedRoute>
+                        <AdvancedExplainabilityPage />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route
                     path="/reports"
                     element={

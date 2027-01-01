@@ -267,6 +267,30 @@ MammoSense exposes two seamless clinical user journeys inside the same React 19 
 
 ---
 
+## Advanced Explainable AI
+
+MammoSense upgrades static explanations into **Interactive Explainable Clinical Intelligence** (`backend/app/services/counterfactual_service.py` + `/advanced-explainability/*`):
+
+- **Counterfactual Explanation Engine (`GET /explainability/counterfactual/{report_id}`):** Executes real leave-one-out modality drops and SHAP-guided tabular perturbations against `Unified7ModalityFusionNet` + `TemperatureScaler` to identify the strongest alternative scenario, decision-boundary margin (`|p - 0.5|`), and potential prediction flips.
+- **Live What-If Simulation Panel (`POST /explainability/simulation/{report_id}`):** Masks any active modality (`w_k = 0.0` via `-inf` logits) and/or adjusts clinical, EHR, or RNA-CNV feature measurements in real time using the exact PyTorch pipeline, displaying Before vs After risk probability, uncertainty (`mc_std`), and triage transitions.
+- **Modality Contribution & Feature Importance Explorers (`GET /explainability/modality-impact/{report_id}`):** Clickable contribution bars revealing softmax attention weights and leave-one-out confidence sensitivity, paired with positive vs protective permutation SHAP driver bars.
+- **Clinician Mode vs Researcher Mode & 6-Step Reasoning Timeline:** Switch seamlessly between jargon-free clinical narratives and raw telemetry (`attention_weight`, logits/calibration, MC Dropout variance, perturbation deltas).
+- **Strict Model-Behaviour Safety Policy:** Outputs describe AI model behavior only and always display `"These explanations describe AI model behaviour and are not medical recommendations."`
+
+```mermaid
+flowchart LR
+    A[Case / Demo Context] --> B[CounterfactualService]
+    B --> C{Real PyTorch Simulation}
+    C -->|Mask Modalities M_i=0| D[Unified7ModalityFusionNet]
+    C -->|Re-encode Tabular Deltas| E[Clinical / EHR / RNA Encoders]
+    E --> D
+    D --> F[TemperatureScaler + 20-Pass MC Dropout]
+    F --> G[Counterfactuals / What-If Deltas / LOO Impact]
+    G --> H[Clinician View / Researcher Telemetry]
+```
+
+---
+
 ## Quickstart (Local Setup)
 
 ### Prerequisites
@@ -349,6 +373,7 @@ Interactive OpenAPI/Swagger documentation is served automatically at `/docs`, `/
 | **Sample Library & Demo** | `GET /demo/cases`, `GET /demo/cases/{id}`, `POST /demo/run/{id}`, `GET /demo/report/{id}`, `GET /demo/report/{id}/pdf`, `GET /demo/explainability/{id}`, `POST /demo/report/pdf` | Public (Read-Only) | 10 curated sample patients (`Patient A–J`), one-click live inference, explainability, & Demo PDF export |
 | **AI Clinical Assistant** | `GET /assistant/report/{report_id}`, `POST /assistant/chat/{report_id}`, `GET /assistant/demo/{id}`, `POST /assistant/demo/chat/{id}` | Bearer RBAC / Demo Read-Only | Grounded clinical reasoning, `Grade A–D` reliability scorecard, counter-evidence, & safe Q&A |
 | **Research Validation & Dataset** | `GET /research/metrics`, `GET /research/comparison`, `GET /research/ablation`, `GET /research/missing-modality`, `GET /research/dataset` | Public (Aggregated) | Interactive ROC/PR curves, confusion matrices, calibration bins, ablations, & anonymized dataset statistics |
+| **Advanced Explainable AI & What-If** | `GET /explainability/counterfactual/{id}`, `POST /explainability/simulation/{id}`, `GET /explainability/modality-impact/{id}` | Bearer RBAC / Demo Read-Only | Real PyTorch counterfactual search, live missing-modality/feature simulation, & modality sensitivity |
 | **Models & Benchmarks** | `GET /models`, `GET /benchmarks`, `GET /presets/{preset_id}` | Public | Verified checkpoint inventory, frozen evaluation CSVs, and held-out test presets |
 
 ---

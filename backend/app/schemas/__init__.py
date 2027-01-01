@@ -88,6 +88,17 @@ from .research import (
     UncertaintyHistogramBin,
     UnimodalBenchmarkRow,
 )
+from .counterfactual import (
+    EXPLAINABILITY_SAFETY_NOTICE,
+    CounterfactualFactorItem,
+    CounterfactualResponse,
+    CounterfactualScenarioState,
+    ModalityImpactItem,
+    ModalityImpactResponse,
+    ReasoningStepItem,
+    SimulationRequest,
+    SimulationResponse,
+)
 
 __all__ = [
     "RootResponse",
@@ -170,4 +181,13 @@ __all__ = [
     "PairingCardinalityRow",
     "CohortClassDistributionRow",
     "DatasetExplorerResponse",
+    "EXPLAINABILITY_SAFETY_NOTICE",
+    "CounterfactualScenarioState",
+    "CounterfactualFactorItem",
+    "ReasoningStepItem",
+    "CounterfactualResponse",
+    "SimulationRequest",
+    "SimulationResponse",
+    "ModalityImpactItem",
+    "ModalityImpactResponse",
 ]

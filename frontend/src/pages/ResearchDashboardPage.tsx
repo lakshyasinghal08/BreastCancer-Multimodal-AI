@@ -336,7 +336,10 @@ export function ResearchDashboardPage() {
                     Aggregate cohort counts, class balances, 7-modality availability, and zero-leakage patient split audits.
                   </p>
                 </div>
-                <Link to="/dataset-explorer" className="btn btn-xs">
+                <Link to="/advanced-explainability/demo" className="btn btn-xs">
+              Counterfactual &amp; What-If Lab &rarr;
+            </Link>
+            <Link to="/dataset-explorer" className="btn btn-xs">
                   Open Dedicated Explorer &rarr;
                 </Link>
               </div>

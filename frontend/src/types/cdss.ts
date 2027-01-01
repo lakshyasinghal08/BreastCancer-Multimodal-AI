@@ -999,3 +999,117 @@ export interface DatasetExplorerResponse {
   class_distributions: CohortClassDistributionRow[];
   privacy_notice: string;
 }
+
+// ---------------- Phase 9 Advanced Explainable AI & What-If Simulation ----------------
+export interface CounterfactualScenarioState {
+  prediction: string;
+  predicted_label: number;
+  confidence: number;
+  confidence_pct: number;
+  raw_probability: number;
+  mc_std: number;
+  agreement_pct: number;
+  triage_tier: string;
+  active_modalities: string[];
+  masked_modalities: string[];
+  modality_weights: Record<string, number>;
+}
+
+export interface CounterfactualFactorItem {
+  factor_type: string;
+  name: string;
+  display_name: string;
+  current_value: string;
+  counterfactual_value: string;
+  probability_delta: number;
+  confidence_delta_pct: number;
+  flips_prediction: boolean;
+  description: string;
+}
+
+export interface ReasoningStepItem {
+  step_number: number;
+  stage: string;
+  title: string;
+  status: string;
+  clinician_description: string;
+  researcher_description: string;
+  metric_badge: string;
+}
+
+export interface CounterfactualResponse {
+  report_id: string;
+  is_demo: boolean;
+  task_type: string;
+  current_prediction: CounterfactualScenarioState;
+  alternative_scenario: CounterfactualScenarioState;
+  confidence_change: number;
+  probability_delta: number;
+  flips_prediction: boolean;
+  decision_boundary_distance: number;
+  robustness_assessment: string;
+  important_factors: CounterfactualFactorItem[];
+  counterfactual_summary: string;
+  clinician_summary: string;
+  researcher_detail: string;
+  reasoning_timeline: ReasoningStepItem[];
+  safety_notice: string;
+}
+
+export interface SimulationRequest {
+  removed_modalities: string[];
+  modified_features: Record<string, number | string>;
+}
+
+export interface SimulationResponse {
+  report_id: string;
+  is_demo: boolean;
+  task_type: string;
+  new_prediction: string;
+  predicted_label: number;
+  confidence: number;
+  confidence_pct: number;
+  difference: number;
+  probability_delta: number;
+  explanation: string;
+  clinician_explanation: string;
+  researcher_explanation: string;
+  before: CounterfactualScenarioState;
+  after: CounterfactualScenarioState;
+  removed_modalities: string[];
+  modified_features: Record<string, number | string>;
+  modality_breakdown_after: ModalityBreakdownItem[];
+  timeline_steps: ReasoningStepItem[];
+  safety_notice: string;
+}
+
+export interface ModalityImpactItem {
+  modality: string;
+  display_name: string;
+  source_type: string;
+  present: boolean;
+  attention_weight: number;
+  importance: number;
+  leave_one_out_confidence_delta?: number | null;
+  leave_one_out_prediction?: string | null;
+  flips_if_removed: boolean;
+  plain_explanation: string;
+  researcher_detail: string;
+  xai_available: boolean;
+}
+
+export interface ModalityImpactResponse {
+  report_id: string;
+  is_demo: boolean;
+  task_type: string;
+  prediction: string;
+  baseline_confidence: number;
+  baseline_confidence_pct: number;
+  modality: string;
+  importance: number;
+  attention_weight: number;
+  impacts: ModalityImpactItem[];
+  feature_drivers: TabularAttributionBundle[];
+  reasoning_timeline: ReasoningStepItem[];
+  safety_notice: string;
+}

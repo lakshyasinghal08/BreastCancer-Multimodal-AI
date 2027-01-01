@@ -10,6 +10,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/analyze": "AI Multimodal Analysis — MammoSense",
   "/results/demo": "Demo Evaluation Result — MammoSense",
   "/explainability/demo": "Demo Explainable AI — MammoSense",
+  "/advanced-explainability/demo": "Counterfactual & What-If Lab — MammoSense",
   "/reports": "Diagnostic Reports — MammoSense",
   "/research": "Verified Research Benchmarks — MammoSense",
   "/research-dashboard": "Research Validation Dashboard — MammoSense",
@@ -33,6 +34,8 @@ export function useDocumentTitle() {
       document.title = "Diagnostic Report Result — MammoSense";
     } else if (pathname.startsWith("/explainability/")) {
       document.title = "Explainable AI Reasoning — MammoSense";
+    } else if (pathname.startsWith("/advanced-explainability/")) {
+      document.title = "Counterfactual & What-If Simulation — MammoSense";
     } else {
       document.title = "MammoSense — Multimodal Breast Cancer AI";
     }

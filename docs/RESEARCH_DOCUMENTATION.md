@@ -47,10 +47,32 @@ Strict guarantees enforced across every endpoint and chart:
 ## 4. Automated Test Coverage
 Run unit and API contract tests via:
 ```bash
-python -m unittest tests/test_research_dashboard.py -v
+python -m unittest tests/test_research_dashboard.py tests/test_advanced_explainability.py -v
 ```
 Tests validate:
 1. All 5 `/research/*` HTTP `200` contracts, finite numeric outputs, curve bounds, and DeLong/McNemar consistency.
 2. Strict zero-PHI privacy compliance in `/research/dataset` (asserting zero individual barcodes, `CLIN_*` IDs, or disk paths).
 3. Structured `503 RESEARCH_ARTIFACT_UNAVAILABLE` error handling when an artifact directory is incomplete.
 4. Presence of frontend TypeScript contracts, API functions, modular research components, and `/research-dashboard` + `/dataset-explorer` routes.
+
+---
+
+## 5. Phase 9: Advanced Explainable AI, Counterfactual Framework & What-If Simulation
+
+### Explainability Methodology
+MammoSense moves beyond post-hoc static explanations to interactive, perturbation-verified model introspection (`backend/app/services/counterfactual_service.py` + `CDSSInferenceService.simulate_from_snapshot`):
+- **Multi-Level Grounding:** Combines spatial vision attribution (Grad-CAM & Grad-CAM++), coalition-level SHAP attributions (`tabular_attributions`), exact softmax gating (`M_i` -> `-inf` masking), and 20-pass MC Dropout epistemic uncertainty (`mc_std`).
+- **6-Stage Reasoning Timeline:** Tracks execution across `Input Data` -> `Feature Extraction` -> `Multimodal Fusion` -> `Attention Weighting` -> `Prediction` -> `Explainability`.
+
+### Counterfactual Framework (`GET /explainability/counterfactual/{report_id}`)
+- Runs **real forward passes** of the frozen `Unified7ModalityFusionNet` over leave-one-out modality subsets and SHAP-guided tabular shifts toward training-cohort background distributions (`clin_bg`, `ehr_*_bg`, neutral PCA coordinates).
+- Reports boundary distance `|p - 0.5|`, `confidence_change`, `flips_prediction`, and ranked `important_factors[]` rather than heuristic or hardcoded counterfactual strings.
+
+### What-If Simulation Approach (`POST /explainability/simulation/{report_id}`)
+- Zeroes and masks any omitted modalities (`mask_flags[idx] = False`, `tokens_7[0, idx] = 0.0`) and re-encodes modified tabular variables through frozen `clinical_expert`, `ehr_expert`, and `rna_scaler`/`pca_components` transforms prior to `Unified7ModalityFusionNet`, `TemperatureScaler`, and `compute_mc_dropout_uncertainty`.
+- Persisted clinical reports capture a compact, non-reversible latent `simulation_snapshot` inside SQLite (never storing raw images), while synthetic demo cases execute directly against held-out inputs.
+
+### Limitations & Safety Boundaries
+- Counterfactual tabular probes operate on supplied tabular biomarkers/PCA coordinates; for purely unimodal imaging cases, image pixel synthesis is intentionally omitted to avoid hallucinated synthetic medical images.
+- Every endpoint and UI panel strictly enforces non-prescriptive behavior: `"These explanations describe AI model behaviour and are not medical recommendations."`
+

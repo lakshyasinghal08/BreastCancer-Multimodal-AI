@@ -8,6 +8,7 @@ import type {
   CaseDetailResponse,
   CaseSummaryResponse,
   ClinicalAssistantReportResponse,
+  CounterfactualResponse,
   CreateCasePayload,
   CreatePatientPayload,
   DatasetExplorerResponse,
@@ -22,6 +23,7 @@ import type {
   HealthResponse,
   LoginPayload,
   MissingModalityResponse,
+  ModalityImpactResponse,
   ModelsResponse,
   PatientDetailResponse,
   PatientSummaryResponse,
@@ -31,6 +33,8 @@ import type {
   ResearchAblationResponse,
   ResearchComparisonResponse,
   ResearchMetricsResponse,
+  SimulationRequest,
+  SimulationResponse,
   SystemStatusResponse,
   TaskType,
   UpdateCasePayload,
@@ -575,4 +579,24 @@ export function fetchResearchDataset(): Promise<DatasetExplorerResponse> {
     });
   }
   return _researchDatasetPromise;
+}
+
+// ---------------- Phase 9 Advanced Explainable AI Endpoints ----------------
+export function fetchCounterfactualExplanation(reportId: string): Promise<CounterfactualResponse> {
+  return requestJson<CounterfactualResponse>(`/explainability/counterfactual/${encodeURIComponent(reportId)}`);
+}
+
+export function runWhatIfSimulation(
+  reportId: string,
+  payload: SimulationRequest
+): Promise<SimulationResponse> {
+  return requestJson<SimulationResponse>(`/explainability/simulation/${encodeURIComponent(reportId)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchModalityImpact(reportId: string): Promise<ModalityImpactResponse> {
+  return requestJson<ModalityImpactResponse>(`/explainability/modality-impact/${encodeURIComponent(reportId)}`);
 }

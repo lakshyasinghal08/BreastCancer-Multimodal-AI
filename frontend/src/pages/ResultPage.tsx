@@ -249,6 +249,16 @@ export function ResultPage() {
           >
             Explainability View →
           </Link>
+          <Link
+            to={
+              isDemoRoute
+                ? `/advanced-explainability/demo?demoCase=${encodeURIComponent(demoSession?.demoCase.demo_case_id ?? "demo_high_risk_complete")}`
+                : `/advanced-explainability/${encodeURIComponent(reportId ?? "")}`
+            }
+            className="btn"
+          >
+            What-If &amp; Counterfactuals →
+          </Link>
           <button
             type="button"
             className="btn"

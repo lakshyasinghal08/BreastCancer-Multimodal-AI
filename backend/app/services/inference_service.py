@@ -765,6 +765,19 @@ class CDSSInferenceService:
         tabular_texts: Dict[str, Optional[str]],
         task_type: str = "t_stage",
     ) -> PredictResponse:
+        response, _snapshot = self.predict_with_snapshot(
+            image_bytes=image_bytes,
+            tabular_texts=tabular_texts,
+            task_type=task_type,
+        )
+        return response
+
+    def predict_with_snapshot(
+        self,
+        image_bytes: Dict[str, Tuple[str, bytes]],
+        tabular_texts: Dict[str, Optional[str]],
+        task_type: str = "t_stage",
+    ) -> Tuple[PredictResponse, Dict[str, Any]]:
         if not self.model_ready:
             raise MammoSenseAPIError(
                 detail=f"Inference engine unavailable: {self.startup_error or 'Checkpoints missing.'}",
@@ -1052,6 +1065,16 @@ class CDSSInferenceService:
         ]
 
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        snapshot = {
+            "task_type": t_clean,
+            "mask_flags": [bool(m) for m in mask_flags],
+            "tokens_7": tokens_7[0].detach().cpu().tolist(),
+            "tabular_texts": {
+                "clinical": clin_txt,
+                "ehr": ehr_txt,
+                "rna_cnv": rna_txt,
+            },
+        }
         logger.info(
             "Inference task=%s active_mods=%d mask=%s cal_prob=%.4f mc_std=%.4f tier=%s latency_ms=%.2f",
             t_clean,
@@ -1062,7 +1085,7 @@ class CDSSInferenceService:
             tier,
             latency_ms,
         )
-        return PredictResponse(
+        response = PredictResponse(
             task_type=t_clean,
             predicted_class=pred_cls,
             predicted_label=pred_label,
@@ -1089,6 +1112,292 @@ class CDSSInferenceService:
             availability_mask=[1 if m else 0 for m in mask_flags],
             modality_breakdown=breakdown,
             gradcam_overlays=gradcam_overlays,
+            tabular_attributions=tabular_attributions,
+            inference_latency_ms=latency_ms,
+            disclaimer=CLINICAL_DISCLAIMER,
+        )
+        return response, snapshot
+
+    def simulate_from_snapshot(
+        self,
+        snapshot: Dict[str, Any],
+        *,
+        removed_modalities: Optional[List[str]] = None,
+        modified_features: Optional[Dict[str, Any]] = None,
+    ) -> PredictResponse:
+        """Run genuine what-if simulation using saved latent tokens, encoders & fusion model."""
+        if not self.model_ready:
+            raise MammoSenseAPIError(
+                detail=f"Inference engine unavailable: {self.startup_error or 'Checkpoints missing.'}",
+                status_code=503,
+                error_code="MODEL_UNAVAILABLE",
+            )
+        t0 = time.perf_counter()
+        t_clean = validate_task_type(str(snapshot.get("task_type") or "diagnosis"), allowed=self.settings.allowed_tasks)
+
+        valid_keys = {m[1] for m in MODALITY_META}
+        removed_set = set()
+        for raw_m in (removed_modalities or []):
+            key_m = str(raw_m).strip().lower()
+            if key_m:
+                if key_m not in valid_keys:
+                    raise PayloadValidationError(
+                        f"Unknown modality key for simulation: {raw_m!r}.",
+                        status_code=422,
+                        error_code="INVALID_MODALITY_KEY",
+                    )
+                removed_set.add(key_m)
+
+        base_mask = [bool(x) for x in list(snapshot.get("mask_flags") or [False] * 7)]
+        if len(base_mask) != 7:
+            raise PayloadValidationError("Corrupt simulation mask length; expected 7.", status_code=422)
+
+        raw_tokens = snapshot.get("tokens_7")
+        if raw_tokens is None:
+            raise PayloadValidationError(
+                "Simulation snapshot tokens unavailable for this historical report.",
+                status_code=422,
+                error_code="SIMULATION_SNAPSHOT_UNAVAILABLE",
+            )
+
+        mod_feats = {str(k): v for k, v in (modified_features or {}).items()}
+        tab_texts = dict(snapshot.get("tabular_texts") or {})
+
+        with self._infer_lock:
+            tokens_7 = torch.tensor(raw_tokens, dtype=torch.float32, device=self.device).unsqueeze(0)
+            mask_flags = list(base_mask)
+            for idx, mod_key, _, _ in MODALITY_META:
+                if mod_key in removed_set:
+                    mask_flags[idx] = False
+                    tokens_7[0, idx] = 0.0
+
+            if not any(mask_flags):
+                raise PayloadValidationError(
+                    "Cannot remove every active modality during simulation; at least one modality must remain.",
+                    status_code=422,
+                    error_code="EMPTY_SIMULATION",
+                )
+
+            raw_ehr_arg: Optional[torch.Tensor] = None
+            raw_rna_arg: Optional[torch.Tensor] = None
+            ehr_ctx: Optional[Tuple[torch.Tensor, torch.Tensor, List[str], np.ndarray]] = None
+            tabular_attributions: List[TabularAttributionBundle] = []
+            shap_jobs: List[
+                Tuple[
+                    str,
+                    str,
+                    Callable[[torch.Tensor], torch.Tensor],
+                    torch.Tensor,
+                    torch.Tensor,
+                    List[str],
+                    np.ndarray,
+                    int,
+                ]
+            ] = []
+
+            def _apply_overrides(df_in: pd.DataFrame, target_mod: str, candidate_cols: Sequence[str]) -> pd.DataFrame:
+                out_df = df_in.copy()
+                col_lookup = {c.lower(): c for c in candidate_cols}
+                for fk, fv in mod_feats.items():
+                    clean_fk = fk.split(".", 1)[1] if fk.startswith(f"{target_mod}.") else fk
+                    if clean_fk in out_df.columns:
+                        out_df.loc[out_df.index[0], clean_fk] = fv
+                    elif clean_fk.lower() in col_lookup:
+                        real_col = col_lookup[clean_fk.lower()]
+                        out_df.loc[out_df.index[0], real_col] = fv
+                return out_df
+
+            if mask_flags[4] and tab_texts.get("clinical"):
+                df_c = parse_and_validate_tabular_payload(str(tab_texts["clinical"]), max_bytes=self.settings.max_tabular_bytes)
+                df_c = _apply_overrides(df_c, "clinical", self.clin_cols)
+                c_emb, x_c, c_names, c_vals = self._encode_clinical(df_c)
+                tokens_7[0, 4] = c_emb
+
+                def _clin_prob(inp: torch.Tensor) -> torch.Tensor:
+                    return F.softmax(self.clinical_expert(inp)[0], dim=-1)[:, 1]
+
+                shap_jobs.append(
+                    ("clinical", "Clinical Biomarkers (WBCD-30)", _clin_prob, x_c, self.clin_bg, c_names, c_vals, 12)
+                )
+
+            if mask_flags[5] and tab_texts.get("ehr"):
+                df_e = parse_and_validate_tabular_payload(str(tab_texts["ehr"]), max_bytes=self.settings.max_tabular_bytes)
+                df_e = _apply_overrides(df_e, "ehr", self.ehr_cols)
+                e_emb, raw_ehr_arg, x_e_val, bg_e_val, e_names_val, e_vals_val = self._encode_ehr(df_e, t_clean)
+                if e_emb is not None:
+                    tokens_7[0, 5] = e_emb
+                ehr_ctx = (x_e_val, bg_e_val, e_names_val, e_vals_val)
+
+            if mask_flags[6] and tab_texts.get("rna_cnv"):
+                df_r = parse_and_validate_tabular_payload(str(tab_texts["rna_cnv"]), max_bytes=self.settings.max_tabular_bytes)
+                df_r = _apply_overrides(df_r, "rna_cnv", self.rna_cols)
+                raw_rna_arg, r_names, r_vals = self._encode_rna_cnv(df_r)
+                # Direct overrides to RNA_PCA_01..16 if supplied
+                for idx_r, r_nm in enumerate(r_names):
+                    override_val = mod_feats.get(r_nm) or mod_feats.get(f"rna_cnv.{r_nm}")
+                    if override_val is not None:
+                        try:
+                            num_r = float(override_val)
+                            raw_rna_arg[0, idx_r] = num_r
+                            r_vals[idx_r] = num_r
+                        except (TypeError, ValueError):
+                            pass
+
+                def _rna_prob(inp: torch.Tensor) -> torch.Tensor:
+                    b = inp.shape[0]
+                    t_rep = tokens_7.repeat(b, 1, 1)
+                    m_rep = torch.tensor([mask_flags], dtype=torch.bool, device=self.device).repeat(b, 1)
+                    e_rep = raw_ehr_arg.repeat(b, 1) if raw_ehr_arg is not None else None
+                    out_b = self.fusion_model(t_rep, m_rep, task_type=t_clean, raw_ehr=e_rep, raw_rna=inp)
+                    return F.softmax(out_b["logits"], dim=-1)[:, 1]
+
+                shap_jobs.append(
+                    ("rna_cnv", "Genomic RNA_CNV (PCA-16)", _rna_prob, raw_rna_arg, self.rna_pca_bg, r_names, r_vals, 10)
+                )
+
+            if ehr_ctx is not None:
+                x_e_in, bg_e_in, e_feat_names, e_feat_vals = ehr_ctx
+                if t_clean == "t_stage":
+                    def _ehr_tstage_prob(inp: torch.Tensor) -> torch.Tensor:
+                        b = inp.shape[0]
+                        t_rep = tokens_7.repeat(b, 1, 1)
+                        m_rep = torch.tensor([mask_flags], dtype=torch.bool, device=self.device).repeat(b, 1)
+                        r_rep = raw_rna_arg.repeat(b, 1) if raw_rna_arg is not None else None
+                        out_b = self.fusion_model(t_rep, m_rep, task_type="t_stage", raw_ehr=inp, raw_rna=r_rep)
+                        return F.softmax(out_b["logits"], dim=-1)[:, 1]
+
+                    pred_fn_e: Callable[[torch.Tensor], torch.Tensor] = _ehr_tstage_prob
+                else:
+                    def _ehr_expert_prob(inp: torch.Tensor) -> torch.Tensor:
+                        return F.softmax(self.ehr_expert(inp)[0], dim=-1)[:, 1]
+
+                    pred_fn_e = _ehr_expert_prob
+
+                shap_jobs.insert(
+                    1 if mask_flags[4] else 0,
+                    ("ehr", "EHR Clinical Record", pred_fn_e, x_e_in, bg_e_in, e_feat_names, e_feat_vals, 10),
+                )
+
+            for mod_k, disp_lbl, fn_shap, x_in, bg_in, feat_names, feat_vals, n_perm in shap_jobs:
+                sv = compute_permutation_shap(fn_shap, x_in, bg_in, n_permutations=n_perm, seed=42)[0]
+                order_top = np.argsort(-np.abs(sv))[:10]
+                tabular_attributions.append(
+                    TabularAttributionBundle(
+                        modality_key=mod_k,
+                        display_name=disp_lbl,
+                        top_features=[
+                            FeatureAttribution(
+                                feature_name=feat_names[idx],
+                                feature_value=round(float(feat_vals[idx]), 4),
+                                shap_value=round(float(sv[idx]), 6),
+                                abs_shap_value=round(float(abs(sv[idx])), 6),
+                            )
+                            for idx in order_top
+                        ],
+                    )
+                )
+
+            mask_t = torch.tensor([mask_flags], dtype=torch.bool, device=self.device)
+            self.fusion_model.eval()
+            with torch.no_grad():
+                out = self.fusion_model(
+                    tokens_7,
+                    mask_t,
+                    task_type=t_clean,
+                    raw_ehr=raw_ehr_arg,
+                    raw_rna=raw_rna_arg,
+                )
+                logits_np = out["logits"].detach().cpu().numpy()
+                prob_raw = float(out["probabilities"][0, 1].item())
+                weights = out["confidence_weights"][0].detach().cpu().numpy()
+
+            temp = self.t_stage_temperature if t_clean == "t_stage" else 1.0
+            scaler = TemperatureScaler(initial_temperature=temp)
+            prob_cal = float(scaler.predict_proba(logits_np)[0])
+
+            def _mc_forward_probs() -> np.ndarray:
+                mc_out = self.fusion_model(
+                    tokens_7,
+                    mask_t,
+                    task_type=t_clean,
+                    raw_ehr=raw_ehr_arg,
+                    raw_rna=raw_rna_arg,
+                )
+                return F.softmax(mc_out["logits"], dim=-1)[:, 1].detach().cpu().numpy()
+
+            mc = compute_mc_dropout_uncertainty(
+                _mc_forward_probs,
+                model=self.fusion_model,
+                n_passes=self.settings.mc_passes,
+                seed=42,
+            )
+
+        mc_mean = float(mc["mc_mean_prob"][0])
+        mc_std = float(mc["mc_std"][0])
+        mc_var = float(mc["mc_variance"][0])
+        pred_entropy = float(mc["predictive_entropy"][0])
+        mut_info = float(mc["mutual_information"][0])
+        active_cnt = sum(1 for m in mask_flags if m)
+        tier, tier_code, action_headline, risk_band, rationale, next_step = self._classify_triage(
+            prob_cal, mc_std, t_clean, active_cnt
+        )
+        agreement_pct = round(max(0.0, min(100.0, (1.0 - mc_std) * 100.0)), 1)
+        conf_lvl = "High" if mc_std <= 0.08 else ("Moderate" if mc_std <= 0.14 else "Low (Uncertain)")
+        conf_headline = f"Model Confidence: {conf_lvl} ({agreement_pct:.0f}% agreement across {self.settings.mc_passes} checks)"
+        pred_label = int(prob_cal >= 0.5)
+        if t_clean == "t_stage":
+            pred_cls = "Pathologic T2+ (Invasive)" if pred_label == 1 else "Pathologic T1 (Early)"
+        elif t_clean == "survival":
+            pred_cls = "Elevated Survival Risk" if pred_label == 1 else "Favorable Survival"
+        else:
+            pred_cls = "Malignant" if pred_label == 1 else "Benign"
+
+        breakdown = [
+            ModalityBreakdownItem(
+                slot_index=idx,
+                modality_key=m_key,
+                display_name=d_name,
+                mask_value=1 if mask_flags[idx] else 0,
+                present=bool(mask_flags[idx]),
+                attention_weight=0.0 if not mask_flags[idx] else round(float(weights[idx]), 6),
+                influence_pct=0.0 if not mask_flags[idx] else round(float(weights[idx]) * 100.0, 1),
+                plain_status=(
+                    f"Provided — {round(float(weights[idx]) * 100.0, 1)}% decision influence"
+                    if mask_flags[idx]
+                    else "Not Provided — Safely Ignored (0% influence)"
+                ),
+                source_type=src_t,
+            )
+            for idx, m_key, d_name, src_t in MODALITY_META
+        ]
+        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return PredictResponse(
+            task_type=t_clean,
+            predicted_class=pred_cls,
+            predicted_label=pred_label,
+            raw_logits=[round(float(logits_np[0, 0]), 4), round(float(logits_np[0, 1]), 4)],
+            raw_probability=round(prob_raw, 6),
+            calibrated_probability=round(prob_cal, 6),
+            temperature_used=round(temp, 4),
+            mc_mean_probability=round(mc_mean, 6),
+            mc_std=round(mc_std, 6),
+            mc_variance=round(mc_var, 6),
+            predictive_entropy=round(pred_entropy, 6),
+            mutual_information=round(mut_info, 6),
+            mc_passes=self.settings.mc_passes,
+            agreement_pct=agreement_pct,
+            confidence_level=conf_lvl,
+            confidence_headline=conf_headline,
+            triage_tier=tier,
+            triage_code=tier_code,
+            triage_action_headline=action_headline,
+            triage_risk_band=risk_band,
+            triage_rationale=rationale,
+            recommended_next_step=next_step,
+            active_modality_count=active_cnt,
+            availability_mask=[1 if m else 0 for m in mask_flags],
+            modality_breakdown=breakdown,
+            gradcam_overlays=[],
             tabular_attributions=tabular_attributions,
             inference_latency_ms=latency_ms,
             disclaimer=CLINICAL_DISCLAIMER,

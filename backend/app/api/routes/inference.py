@@ -24,7 +24,9 @@ router = APIRouter(tags=["Inference"])
 MODEL_VERSION_LABEL = "Unified7ModalityFusionNet (final_proposed_7mod.pt)"
 
 
-def _build_privacy_safe_report_summary(result: PredictResponse) -> Dict[str, Any]:
+def _build_privacy_safe_report_summary(
+    result: PredictResponse, snapshot: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
     """Build persisted clinical & XAI JSON excluding raw image bytes for patient privacy."""
     return {
         "task_type": result.task_type,
@@ -63,6 +65,7 @@ def _build_privacy_safe_report_summary(result: PredictResponse) -> Dict[str, Any
             for g in result.gradcam_overlays
         ],
         "disclaimer": result.disclaimer,
+        "simulation_snapshot": snapshot,
     }
 
 
@@ -127,8 +130,8 @@ async def predict(
             error_code="EMPTY_SUBMISSION",
         )
 
-    result = await run_in_threadpool(
-        service.predict,
+    result, snapshot = await run_in_threadpool(
+        service.predict_with_snapshot,
         image_bytes=image_bytes,
         tabular_texts=tabular_texts,
         task_type=task_type,
@@ -176,7 +179,7 @@ async def predict(
             agreement_pct=result.agreement_pct,
             model_version=MODEL_VERSION_LABEL,
             latency_ms=result.inference_latency_ms,
-            result_summary=_build_privacy_safe_report_summary(result),
+            result_summary=_build_privacy_safe_report_summary(result, snapshot=snapshot),
         )
         result.case_id = target_case_id
         result.report_id = saved_report.id

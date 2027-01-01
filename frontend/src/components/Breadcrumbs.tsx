@@ -52,6 +52,20 @@ function buildCrumbs(pathname: string, search: string): Crumb[] {
       { label: "Explainability" },
     ];
   }
+  if (pathname === "/advanced-explainability/demo") {
+    return [
+      { label: "Home", to: "/" },
+      { label: "Demo Explainability", to: "/explainability/demo" },
+      { label: "Counterfactual & What-If Lab" },
+    ];
+  }
+  if (pathname.startsWith("/advanced-explainability/")) {
+    return [
+      { label: "Home", to: "/" },
+      { label: "Reports", to: "/reports" },
+      { label: "Counterfactual & What-If Lab" },
+    ];
+  }
   if (pathname === "/reports") {
     return [{ label: "Home", to: "/" }, { label: "Dashboard", to: "/workspace" }, { label: "Reports" }];
   }
